@@ -8,9 +8,11 @@ import pathlib
 import subprocess
 from typing import Any
 
+from tracelens.capsule.capsule import export_capsule
 from tracelens.contracts import (
     INVESTIGATION_SCHEMA_VERSION,
     SCHEMA_VERSION,
+    ChangeIntentContract,
     Contradiction,
     DomainAssumption,
     EpistemicStatus,
@@ -38,6 +40,8 @@ from tracelens.correlation.refactor import RefactorVerificationItem, verify_refa
 from tracelens.history_intel.bisect import SemanticBisectResult, semantic_bisect
 from tracelens.history_intel.commits import _extract_callables, analyze_commit_diff
 from tracelens.history_intel.evolution import SymbolEvolutionTimeline, track_symbol_evolution
+from tracelens.intent.evaluator import evaluate_intent
+from tracelens.intent.loader import load_intent_contract
 from tracelens.mutation.coverage import _detect_runner, build_coverage_details
 from tracelens.mutation.operators import find_sites
 from tracelens.mutation.runner import compute_mutation_score, run_mutants
@@ -569,6 +573,31 @@ def _compute_classification_summary(
     }
 
 
+def _resolve_output_path(out_path: str) -> str:
+    """Resolve and validate an output path against NUL/control bytes, traversal, and escaping symlinks."""
+    if not isinstance(out_path, str) or not out_path:
+        raise ValueError("Output path must be a non-empty string")
+    if "\x00" in out_path or any(ord(ch) < 32 or ord(ch) == 127 for ch in out_path):
+        raise ValueError(f"Output path contains forbidden characters: {out_path!r}")
+    if not os.path.isabs(out_path):
+        return safe_resolve_under(os.getcwd(), out_path)
+    parent_abs = os.path.dirname(os.path.abspath(out_path))
+    parent_real = os.path.realpath(parent_abs)
+    resolved = os.path.realpath(out_path)
+    if os.path.islink(out_path) and os.path.commonpath([parent_real, resolved]) != parent_real:
+        raise ValueError(f"Output path symlink escapes directory: {out_path}")
+    return resolved
+
+
+def _validate_output_path(out_path: str) -> str:
+    """Validate an output artifact path and ensure its parent directory exists."""
+    resolved = _resolve_output_path(out_path)
+    parent_dir = os.path.dirname(resolved)
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    return resolved
+
+
 def run_investigation(
     repo_root: str,
     base_rev: str = "HEAD",
@@ -584,6 +613,9 @@ def run_investigation(
     policy: ExecutionPolicy | None = None,
     *,
     read_only: bool = False,
+    intent_contract_path: str | None = None,
+    intent_contract: ChangeIntentContract | None = None,
+    export_capsule_path: str | None = None,
 ) -> InvestigationResult:
     """Orchestrate Departments A-F into a unified, evidence-linked InvestigationResult."""
     if not isinstance(repo_root, str) or "\x00" in repo_root:
@@ -591,6 +623,28 @@ def run_investigation(
     repo_real = os.path.realpath(repo_root)
     if not os.path.isdir(repo_real):
         raise FileNotFoundError(f"Repository directory not found: {repo_root}")
+
+    if intent_contract_path is not None and intent_contract is not None:
+        raise ValueError("Cannot specify both intent_contract_path and intent_contract.")
+    active_contract: ChangeIntentContract | None = intent_contract
+    if intent_contract_path is not None:
+        if (
+            not isinstance(intent_contract_path, str)
+            or not intent_contract_path
+            or "\x00" in intent_contract_path
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in intent_contract_path)
+        ):
+            raise ValueError(f"Invalid intent contract path: {intent_contract_path!r}")
+        active_contract = load_intent_contract(intent_contract_path)
+
+    validated_capsule_out: str | None = None
+    if export_capsule_path is not None:
+        resolved_cap = _resolve_output_path(export_capsule_path)
+        if read_only and os.path.commonpath([repo_real, resolved_cap]) == repo_real:
+            raise ValueError(
+                f"Cannot export capsule inside repo_root when read_only=True: {export_capsule_path}"
+            )
+        validated_capsule_out = resolved_cap
 
     src_abs = safe_resolve_under(repo_real, src)
     tests_abs = safe_resolve_under(repo_real, tests_dir)
@@ -1096,6 +1150,18 @@ def run_investigation(
 
     primary_bisect = bisect_results[0] if bisect_results else None
 
+    verdicts_for_intent: list[tuple[str | None, str, SemanticVerdict]] = []
+    for idx, v in enumerate(semantic_verdicts):
+        meta = semantic_metadata[idx] if idx < len(semantic_metadata) else {}
+        vf = _norm_file(meta.get("file"))
+        vsym = str(meta.get("symbol") or meta.get("context") or f"expr_{idx}")
+        verdicts_for_intent.append((vf, vsym, v))
+
+    raw_intent_assessments = evaluate_intent(active_contract, verdicts_for_intent)
+    intent_assessments_tuple: tuple[dict[str, Any], ...] = tuple(
+        redact_preserving_schema(ia.to_dict(), redaction) for ia in raw_intent_assessments
+    )
+
     correlated_report = build_correlated_report(
         repo_real,
         source_change=source_change,
@@ -1110,6 +1176,7 @@ def run_investigation(
         evolution_timelines=evolution_timelines or None,
         bisect_result=primary_bisect,
         refactor_items=refactor_items or None,
+        intent_assessments=intent_assessments_tuple or None,
     )
 
     changed_tests_files = [
@@ -1158,10 +1225,10 @@ def run_investigation(
     )
 
     investigation_id = (
-        f"INV-{sha256_json({'repo': repo_real, 'base': base_rev, 'head': head_rev, 'findings': [f.to_dict() for f in correlated_report.findings], 'summary_metrics': correlated_report.summary_metrics, 'classifications': classification_summary})[:12]}"
+        f"INV-{sha256_json({'repo': repo_real, 'base': base_rev, 'head': head_rev, 'findings': [f.to_dict() for f in correlated_report.findings], 'summary_metrics': correlated_report.summary_metrics, 'classifications': classification_summary, 'intent_assessments': intent_assessments_tuple})[:12]}"
     )
 
-    return InvestigationResult(
+    result = InvestigationResult(
         investigation_id=investigation_id,
         report_sha256=correlated_report.report_sha256,
         provenance=correlated_report.provenance,
@@ -1181,5 +1248,18 @@ def run_investigation(
         timeline=timeline,
         classification_summary=classification_summary,
         limitations=combined_limitations,
+        intent_assessments=intent_assessments_tuple,
         schema_version=INVESTIGATION_SCHEMA_VERSION,
     )
+
+    if validated_capsule_out is not None:
+        cap_out = _validate_output_path(validated_capsule_out)
+        export_capsule(
+            result,
+            cap_out,
+            base_rev=base_rev,
+            head_rev=head_rev,
+            source_diffs=tree_diff,
+        )
+
+    return result

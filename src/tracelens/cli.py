@@ -8,11 +8,12 @@ import os
 import pathlib
 import sys
 
+from tracelens.capsule.capsule import export_capsule, replay_capsule
 from tracelens.contracts import DomainAssumption
 from tracelens.correlation.refactor import verify_refactor
 from tracelens.history_intel.bisect import semantic_bisect
 from tracelens.history_intel.commits import analyze_commit_diff
-from tracelens.investigate import run_investigation
+from tracelens.investigate import _resolve_output_path, run_investigation
 from tracelens.mutation.coverage import build_coverage
 from tracelens.mutation.operators import find_sites
 from tracelens.mutation.runner import compute_mutation_score, run_mutants
@@ -174,11 +175,26 @@ def main(argv: list[str] | None = None) -> int:
     p_inv.add_argument("--max-commits", type=int, default=20)
     p_inv.add_argument("--bisect", action="store_true")
     p_inv.add_argument("--read-only", action="store_true")
+    p_inv.add_argument("--intent", metavar="PATH")
+    p_inv.add_argument("--export-capsule", metavar="PATH")
     p_inv.add_argument("--html")
     p_inv.add_argument("--pdf")
     p_inv.add_argument("--sarif")
     p_inv.add_argument("--out-json")
     p_inv.add_argument("--json", action="store_true")
+
+    p_exp = subs.add_parser("export-capsule", help="Export a tamper-evident Investigation Capsule")
+    p_exp.add_argument("investigation_json")
+    p_exp.add_argument("--out", required=True)
+    p_exp.add_argument("--base", dest="base_rev")
+    p_exp.add_argument("--head", dest="head_rev")
+    p_exp.add_argument("--json", action="store_true")
+
+    p_rep = subs.add_parser("replay-capsule", help="Verify and replay an Investigation Capsule")
+    p_rep.add_argument("capsule_path")
+    p_rep.add_argument("--authorize-exec", action="store_true")
+    p_rep.add_argument("--repo")
+    p_rep.add_argument("--json", action="store_true")
 
     args = parser.parse_args(cli_args)
 
@@ -297,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
             synth = synthesize_tests_from_mutations(root, originals, results, framework=args.framework, src_dir=rel_src)
             rendered = render_test_file(synth, framework=args.framework)
             if args.out:
-                pathlib.Path(args.out).write_text(rendered, encoding="utf-8")
+                out_path = _validate_output_path(args.out)
+                pathlib.Path(out_path).write_text(rendered, encoding="utf-8")
             print(f"Synthesized {len(synth)} tests ({sum(1 for t in synth if t.verified_kills_mutant)} verified killers).")
             return 0
 
@@ -366,6 +383,17 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.cmd == "investigate":
+            capsule_out: str | None = None
+            if args.export_capsule:
+                resolved_cap = _resolve_output_path(args.export_capsule)
+                if args.read_only:
+                    repo_real = os.path.realpath(args.repo)
+                    if os.path.commonpath([repo_real, resolved_cap]) == repo_real:
+                        raise ValueError(
+                            f"Cannot export capsule inside repo_root when --read-only is set: {args.export_capsule}"
+                        )
+                capsule_out = _validate_output_path(args.export_capsule)
+
             inv = run_investigation(
                 args.repo,
                 base_rev=args.base,
@@ -379,11 +407,15 @@ def main(argv: list[str] | None = None) -> int:
                 max_commits=args.max_commits,
                 bisect_on_regression=args.bisect,
                 read_only=args.read_only,
+                intent_contract_path=args.intent,
+                export_capsule_path=capsule_out,
             )
             report = inv.correlated_report
             call_edges = [edge for rec in inv.runtime_records for edge in rec.call_edges] or None
             exported: list[str] = []
 
+            if capsule_out:
+                exported.append(args.export_capsule)
             if args.html:
                 html_path = _validate_output_path(args.html)
                 pathlib.Path(html_path).write_text(
@@ -425,6 +457,8 @@ def main(argv: list[str] | None = None) -> int:
                     summary_str = ", ".join(f"{k}={v}" for k, v in cls_counts.items() if v)
                     if summary_str:
                         print(f"Classifications: {summary_str}")
+                if inv.intent_assessments:
+                    print(f"Intent Assessments: {len(inv.intent_assessments)}")
                 print("-" * 72)
                 for f in report.findings:
                     loc = f"{f.file}:{f.lineno}" if f.file and f.lineno else (f.file or "project")
@@ -432,6 +466,63 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"      {f.summary}")
                 if exported:
                     print(f"\nExported: {', '.join(exported)}")
+            return 0
+
+        if args.cmd == "export-capsule":
+            from tracelens.contracts import investigation_result_from_dict
+
+            if (
+                not isinstance(args.investigation_json, str)
+                or not args.investigation_json
+                or "\x00" in args.investigation_json
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in args.investigation_json)
+            ):
+                raise ValueError(f"Invalid investigation JSON path: {args.investigation_json!r}")
+            raw_inv = json.loads(pathlib.Path(args.investigation_json).read_text(encoding="utf-8"))
+            if not isinstance(raw_inv, dict):
+                raise ValueError("Investigation JSON must be a JSON object.")
+            inv_obj = investigation_result_from_dict(raw_inv)
+            out_path = _validate_output_path(args.out)
+            cap = export_capsule(
+                inv_obj,
+                out_path,
+                base_rev=args.base_rev,
+                head_rev=args.head_rev,
+            )
+            if args.json:
+                print(json.dumps(cap, indent=2))
+            else:
+                print(
+                    f"Exported capsule {cap['capsule_id']} (sha256={cap['capsule_sha256'][:12]}) -> {out_path}"
+                )
+            return 0
+
+        if args.cmd == "replay-capsule":
+            if (
+                not isinstance(args.capsule_path, str)
+                or not args.capsule_path
+                or "\x00" in args.capsule_path
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in args.capsule_path)
+            ):
+                raise ValueError(f"Invalid capsule path: {args.capsule_path!r}")
+            if args.repo is not None and (
+                not isinstance(args.repo, str)
+                or "\x00" in args.repo
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in args.repo)
+            ):
+                raise ValueError(f"Invalid repo path: {args.repo!r}")
+            res = replay_capsule(
+                args.capsule_path,
+                authorize_exec=args.authorize_exec,
+                repo_root=args.repo,
+            )
+            if args.json:
+                print(json.dumps(res, indent=2))
+            else:
+                print(
+                    f"Capsule {res['capsule_id']} | integrity_ok={res['integrity_ok']} | "
+                    f"witnesses={res['witnesses_replayed']} | confirmed={res['all_witnesses_confirmed']}"
+                )
             return 0
 
     except (RuntimeError, OSError, SyntaxError, ValueError) as exc:

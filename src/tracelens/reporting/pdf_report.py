@@ -77,6 +77,27 @@ def render_pdf_report(
     if tests_input is None and investigation is not None and investigation.synthesized_tests:
         tests_input = investigation.synthesized_tests
 
+    raw_intent: list[dict[str, Any]] = []
+    if investigation is not None and getattr(investigation, "intent_assessments", ()):
+        raw_intent = [dict(x) for x in investigation.intent_assessments if isinstance(x, dict)]
+    else:
+        raw_intent = [
+            dict(n.get("payload") or {})
+            for n in graph_nodes
+            if n.get("kind") == "intent_assessment" and isinstance(n.get("payload"), dict)
+        ]
+    intent_list: list[dict[str, Any]] = redact_preserving_schema(raw_intent, policy)
+
+    integrity_info: dict[str, Any] | None = None
+    raw_ic = (report.summary_metrics or {}).get("integrity_check")
+    if isinstance(raw_ic, dict):
+        integrity_info = redact_preserving_schema(raw_ic, policy)
+    else:
+        for n in graph_nodes:
+            if n.get("kind") == "integrity_check" and isinstance(n.get("payload"), dict):
+                integrity_info = redact_preserving_schema(n["payload"], policy)
+                break
+
     norm_tests: list[dict[str, Any]] = []
     for t in tests_input or ():
         if is_dataclass(t) and not isinstance(t, type):
@@ -163,6 +184,44 @@ def render_pdf_report(
         pdf.cell(100, 6, _pdf_safe(label), border=1)
         pdf.cell(40, 6, str(val), border=1, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(5)
+
+    # Evidence Integrity Check Summary
+    if integrity_info is not None:
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_text_color(15, 23, 42)
+        write_block(8, "Evidence Integrity Check")
+        pdf.set_font("Helvetica", "", 9)
+        pdf.set_text_color(51, 65, 85)
+        ic_valid = bool(integrity_info.get("valid"))
+        ic_status = "VERIFIED" if ic_valid else "ISSUES DETECTED"
+        write_block(
+            5,
+            f"Status: {ic_status} | Nodes: {integrity_info.get('node_count', len(graph_nodes))} | "
+            f"Edges: {integrity_info.get('edge_count', len(graph_edges))} | "
+            f"Issues: {len(integrity_info.get('issues') or ())}",
+        )
+        for iss in (integrity_info.get("issues") or ())[:10]:
+            write_block(4.5, f"  - {iss}")
+        pdf.ln(3)
+
+    # Intent-Aware Classification Summary
+    if intent_list:
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_text_color(15, 23, 42)
+        write_block(8, "Intent-Aware Classification")
+        for ia in intent_list:
+            cls_val = str(ia.get("classification") or "INCONCLUSIVE")
+            loc_str = f"{ia.get('file')}:{ia.get('symbol')}" if ia.get("file") else str(ia.get("symbol") or "symbol")
+            pdf.set_font("Helvetica", "B", 9.5)
+            pdf.set_text_color(15, 23, 42)
+            write_block(5.5, f"[{cls_val}] {loc_str} (semantic={ia.get('semantic_status')})")
+            pdf.set_font("Helvetica", "", 9)
+            pdf.set_text_color(51, 65, 85)
+            write_block(5, f"  {ia.get('explanation', '')}")
+            reqs = ia.get("matched_req_ids") or ()
+            if reqs:
+                write_block(4.5, f"  Requirements: {', '.join(str(r) for r in reqs)}")
+        pdf.ln(3)
 
     # Contradictions
     pdf.set_font("Helvetica", "B", 12)

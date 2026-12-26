@@ -51,6 +51,12 @@ _RULE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "fullDescription": "Reports conflicting claims across static semantic analysis, runtime observations, mutation results, or git history.",
         "level": "warning",
     },
+    "INTENT": {
+        "name": "IntentAwareRegressionClassification",
+        "shortDescription": "Intent-aware regression or requirement conflict finding.",
+        "fullDescription": "Reports behavioural divergences that violate a Change-Intent Contract or reveal conflicting contract requirements.",
+        "level": "warning",
+    },
 }
 
 
@@ -160,6 +166,69 @@ def render_sarif(
         if related_locations:
             res_obj["relatedLocations"] = related_locations
         results.append(res_obj)
+
+    # Emit INTENT results for POTENTIAL_UNINTENDED_REGRESSION and REQUIREMENT_CONFLICT
+    raw_intent: list[dict[str, Any]] = []
+    if investigation is not None and getattr(investigation, "intent_assessments", ()):
+        raw_intent = [dict(x) for x in investigation.intent_assessments if isinstance(x, dict)]
+    else:
+        raw_intent = [
+            dict(n.get("payload") or {})
+            for n in (graph_clean.get("nodes") or ())
+            if isinstance(n, dict) and n.get("kind") == "intent_assessment" and isinstance(n.get("payload"), dict)
+        ]
+
+    intent_level_map = {
+        "POTENTIAL_UNINTENDED_REGRESSION": "error",
+        "REQUIREMENT_CONFLICT": "warning",
+    }
+    for ia_raw in raw_intent:
+        ia = redact_preserving_schema(ia_raw, policy)
+        cls_val = str(ia.get("classification") or "")
+        if cls_val not in intent_level_map:
+            continue
+        lvl = intent_level_map[cls_val]
+        if "INTENT" not in used_rules:
+            rdef = _RULE_DEFINITIONS["INTENT"]
+            used_rules["INTENT"] = {
+                "id": "INTENT",
+                "name": rdef["name"],
+                "shortDescription": {"text": rdef["shortDescription"]},
+                "fullDescription": {"text": rdef["fullDescription"]},
+                "defaultConfiguration": {"level": rdef["level"]},
+            }
+        ia_file = ia.get("file")
+        ia_sym = str(ia.get("symbol") or "?")
+        ia_expl = policy.redact_text(str(ia.get("explanation") or ""))
+        ia_ev_ids = [str(e) for e in (ia.get("evidence_ids") or ()) if e]
+        start_ln = 1
+        for eid in ia_ev_ids:
+            nd = node_by_id.get(eid)
+            if nd and isinstance(nd.get("lineno"), int):
+                start_ln = max(1, int(nd["lineno"]))
+                break
+        ia_res: dict[str, Any] = {
+            "ruleId": "INTENT",
+            "level": lvl,
+            "message": {"text": policy.redact_text(f"[{cls_val}] {ia_sym}: {ia_expl}")},
+            "properties": {
+                "classification": cls_val,
+                "symbol": policy.redact_text(ia_sym),
+                "semanticStatus": ia.get("semantic_status"),
+                "matchedReqIds": list(ia.get("matched_req_ids") or ()),
+                "evidenceIds": ia_ev_ids,
+            },
+        }
+        if ia_file:
+            ia_res["locations"] = [
+                {
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": policy.redact_text(str(ia_file))},
+                        "region": {"startLine": start_ln},
+                    }
+                }
+            ]
+        results.append(ia_res)
 
     prov = report.provenance
     invocations = [

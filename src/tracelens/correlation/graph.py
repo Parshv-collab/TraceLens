@@ -822,6 +822,7 @@ def build_evidence_graph(
     evolution_timelines: Sequence[Any] | None = None,
     bisect_result: Any = None,
     refactor_items: Sequence[Any] | None = None,
+    intent_assessments: Sequence[Any] | None = None,
 ) -> EvidenceGraph:
     """Construct a typed, provenance-justified EvidenceGraph across Departments A–F."""
     policy = RedactionPolicy()
@@ -1519,6 +1520,94 @@ def build_evidence_graph(
                     f"History -> Refactor: exact file+symbol ({rf}:{_norm_symbol(rn.symbol)})",
                     (rf, _norm_symbol(rn.symbol) or ""),
                 )
+
+    # 6. Department B: Intent Assessments & Semantic -> IntentAssessment edges
+    for raw_ia in intent_assessments or ():
+        ia_d = _as_dict(raw_ia)
+        if not ia_d:
+            continue
+        ia_file = _norm_file(ia_d.get("file"))
+        ia_sym = ia_d.get("symbol")
+        ia_sym_str = str(ia_sym) if ia_sym is not None else None
+        ia_cls = str(ia_d.get("classification") or "INCONCLUSIVE")
+        ia_expl = str(ia_d.get("explanation") or "")
+        ia_ev_ids = tuple(str(x) for x in (ia_d.get("evidence_ids") or ()) if x)
+
+        if ia_cls in ("INTENDED_CHANGE", "POTENTIAL_UNINTENDED_REGRESSION"):
+            ia_epi = EpistemicStatus.INDEPENDENTLY_VERIFIED
+            ia_conf = "high"
+            ia_unc: tuple[str, ...] = ()
+        elif ia_cls == "REQUIREMENT_CONFLICT":
+            ia_epi = EpistemicStatus.CORRELATED
+            ia_conf = "medium"
+            ia_unc = tuple(str(c) for c in (ia_d.get("conflicts") or ())) or (
+                "Conflicting requirements matched symbol.",
+            )
+        else:
+            ia_epi = EpistemicStatus.UNKNOWN_UNSUPPORTED
+            ia_conf = "low"
+            ia_unc = (ia_expl or f"Intent classification is {ia_cls}.",)
+
+        ia_id = _ev_id(
+            "B",
+            {
+                "kind": "intent_assessment",
+                "file": ia_file,
+                "symbol": ia_sym_str,
+                "classification": ia_cls,
+            },
+        )
+        ia_node = _add_node(
+            EvidenceNode(
+                evidence_id=ia_id,
+                department="B",
+                epistemic_status=ia_epi,
+                kind="intent_assessment",
+                title=f"Intent {ia_cls}" + (f" ({_norm_symbol(ia_sym_str)})" if ia_sym_str else ""),
+                summary=policy.redact_text(
+                    ia_expl or f"{ia_file or '<unknown>'}:{ia_sym_str or '?'} -> {ia_cls}"
+                ),
+                file=ia_file,
+                symbol=ia_sym_str,
+                confidence=ia_conf,
+                uncertainty=ia_unc,
+                payload=redact_preserving_schema(ia_d, policy),
+            )
+        )
+
+        linked_sem = False
+        for ev_ref in ia_ev_ids:
+            if ev_ref in node_ids_seen:
+                for sem_n in semantic_nodes:
+                    if sem_n.evidence_id == ev_ref:
+                        _add_edge(
+                            sem_n.evidence_id,
+                            ia_node.evidence_id,
+                            "assesses",
+                            f"Semantic -> IntentAssessment: shared evidence_id {ev_ref}",
+                            (sem_n.evidence_id, ia_node.evidence_id),
+                        )
+                        linked_sem = True
+        if not linked_sem:
+            for sem_n in semantic_nodes:
+                sem_file = _norm_file(sem_n.file)
+                file_ok = (ia_file == sem_file) if (ia_file is not None or sem_file is not None) else True
+                if (
+                    file_ok
+                    and ia_sym_str
+                    and sem_n.symbol
+                    and _symbols_match(sem_n.symbol, ia_sym_str, allow_method_co_name=True)
+                ):
+                    _add_edge(
+                        sem_n.evidence_id,
+                        ia_node.evidence_id,
+                        "assesses",
+                        (
+                            f"Semantic -> IntentAssessment: normalized file+symbol "
+                            f"({ia_file or '<none>'}:{_norm_symbol(ia_sym_str)})"
+                        ),
+                        (sem_n.evidence_id, ia_node.evidence_id),
+                    )
 
     # --- Detect Contradictions & Link Contradiction Edges ---
     contradictions = detect_contradictions(

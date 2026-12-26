@@ -219,6 +219,27 @@ def render_html_report(
     if tests_input is None and investigation is not None and investigation.synthesized_tests:
         tests_input = investigation.synthesized_tests
 
+    raw_intent: list[dict[str, Any]] = []
+    if investigation is not None and getattr(investigation, "intent_assessments", ()):
+        raw_intent = [dict(x) for x in investigation.intent_assessments if isinstance(x, dict)]
+    else:
+        raw_intent = [
+            dict(n.get("payload") or {})
+            for n in graph_nodes
+            if n.get("kind") == "intent_assessment" and isinstance(n.get("payload"), dict)
+        ]
+    intent_list: list[dict[str, Any]] = redact_preserving_schema(raw_intent, policy)
+
+    integrity_info: dict[str, Any] | None = None
+    raw_ic = (report.summary_metrics or {}).get("integrity_check")
+    if isinstance(raw_ic, dict):
+        integrity_info = redact_preserving_schema(raw_ic, policy)
+    else:
+        for n in graph_nodes:
+            if n.get("kind") == "integrity_check" and isinstance(n.get("payload"), dict):
+                integrity_info = redact_preserving_schema(n["payload"], policy)
+                break
+
     norm_tests: list[dict[str, Any]] = []
     for t in tests_input or ():
         if is_dataclass(t) and not isinstance(t, type):
@@ -384,6 +405,61 @@ def render_html_report(
         ]
         call_graph_html = f"<h2>Observed Call Graph</h2>{_render_call_graph_svg(clean_edges)}"
 
+    integrity_badge_html = ""
+    if integrity_info is not None:
+        ic_valid = bool(integrity_info.get("valid"))
+        ic_cls = "VERIFIED_OBSERVATION" if ic_valid else "RECOMMENDATION"
+        ic_label = "VERIFIED" if ic_valid else "ISSUES DETECTED"
+        ic_nodes = integrity_info.get("node_count", len(graph_nodes))
+        ic_edges = integrity_info.get("edge_count", len(graph_edges))
+        ic_issues = len(integrity_info.get("issues") or ())
+        integrity_badge_html = (
+            f'<div class="integrity-banner">'
+            f'<span class="badge {_esc(ic_cls)}">Evidence Integrity Check: {_esc(ic_label)}</span>'
+            f'<span class="pill">Nodes: {_esc(ic_nodes)}</span>'
+            f'<span class="pill">Edges: {_esc(ic_edges)}</span>'
+            f'<span class="pill">Issues: {_esc(ic_issues)}</span>'
+            f'</div>'
+        )
+
+    intent_html = ""
+    if intent_list:
+        i_rows: list[str] = []
+        for ia in intent_list:
+            cls_val = str(ia.get("classification") or "INCONCLUSIVE")
+            badge_cls = {
+                "INTENDED_CHANGE": "VERIFIED_OBSERVATION",
+                "POTENTIAL_UNINTENDED_REGRESSION": "RECOMMENDATION",
+                "REQUIREMENT_CONFLICT": "RECOMMENDATION",
+                "DIFFERENT_INTENT_UNKNOWN": "HYPOTHESIS",
+            }.get(cls_val, "SOLVER_RESULT")
+            reqs = ", ".join(str(r) for r in (ia.get("matched_req_ids") or ())) or "-"
+            checks_parts: list[str] = []
+            for s_chk in ia.get("satisfied_checks") or ():
+                checks_parts.append(f"OK: {policy.redact_text(str(s_chk))}")
+            for v_chk in ia.get("violated_checks") or ():
+                checks_parts.append(f"VIOLATED: {policy.redact_text(str(v_chk))}")
+            for c_chk in ia.get("conflicts") or ():
+                checks_parts.append(f"CONFLICT: {policy.redact_text(str(c_chk))}")
+            checks_txt = " | ".join(checks_parts) or "-"
+            i_rows.append(
+                f'<tr>'
+                f'<td><span class="badge {_esc(badge_cls)}">{_esc(cls_val)}</span></td>'
+                f'<td class="mono">{_esc(policy.redact_text(str(ia.get("file") or "-")))}</td>'
+                f'<td class="mono">{_esc(policy.redact_text(str(ia.get("symbol") or "-")))}</td>'
+                f'<td class="mono">{_esc(ia.get("semantic_status") or "-")}</td>'
+                f'<td class="mono">{_esc(policy.redact_text(reqs))}</td>'
+                f'<td>{_esc(policy.redact_text(str(ia.get("explanation") or "")))}</td>'
+                f'<td>{_esc(checks_txt)}</td>'
+                f'</tr>'
+            )
+        intent_html = (
+            "<h2>Intent-Aware Classification</h2>"
+            '<div class="tbl-wrap"><table><thead><tr>'
+            "<th>Classification</th><th>File</th><th>Symbol</th><th>Semantic</th><th>Requirements</th><th>Explanation</th><th>Checks</th>"
+            f"</tr></thead><tbody>{''.join(i_rows)}</tbody></table></div>"
+        )
+
     lim_html = "".join(f"<li>{_esc(policy.redact_text(l))}</li>" for l in report.limitations)
     prov = report.provenance
 
@@ -451,6 +527,7 @@ def render_html_report(
   th{{background:#0f172a;color:#94a3b8;text-transform:uppercase;font-size:11px}}
   .mono{{font-family:monospace}}
   .muted{{color:#94a3b8;font-style:italic}}
+  .integrity-banner{{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 12px;background:#111827;border:1px solid #1e293b;border-radius:8px}}
   pre{{background:#020617;padding:12px;border-radius:6px;overflow-x:auto;border:1px solid #1e293b}}
   ul{{color:#94a3b8}}
 </style>
@@ -464,7 +541,9 @@ def render_html_report(
     Git Rev: {_esc(prov.git_revision or 'N/A')} |
     Python: {_esc(prov.python_version)}
   </div>
+  {integrity_badge_html}
   <div class="grid">{cards_html}</div>
+  {intent_html}
   {call_graph_html}
   {contra_html}
   {prov_graph_html}

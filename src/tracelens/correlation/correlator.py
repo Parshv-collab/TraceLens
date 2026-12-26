@@ -10,6 +10,7 @@ from tracelens.contracts import (
     CorrelatedReport,
     EpistemicStatus,
     EvidenceKind,
+    EvidenceNode,
     MutantStatus,
     MutationResult,
     SemanticVerdict,
@@ -17,14 +18,17 @@ from tracelens.contracts import (
     VerdictStatus,
 )
 from tracelens.correlation.graph import (
+    EvidenceGraph,
     _as_dict,
     _ev_id,
     _is_incomplete_runtime,
     _norm_file,
     _normalize_verdict_item,
     build_evidence_graph,
+    build_timeline,
     redact_preserving_schema,
 )
+from tracelens.correlation.integrity import verify_evidence_integrity
 from tracelens.mutation.runner import compute_mutation_score
 from tracelens.security import RedactionPolicy, build_provenance, sha256_json
 
@@ -67,6 +71,7 @@ def build_correlated_report(
     bisect_result: Any = None,
     refactor_items: Sequence[Any] | None = None,
     semantic_metadata: Sequence[dict[str, Any]] | None = None,
+    intent_assessments: Sequence[Any] | None = None,
 ) -> CorrelatedReport:
     """Correlate outputs across Departments A–E into an integrity-hashed CorrelatedReport."""
     policy = RedactionPolicy()
@@ -86,6 +91,11 @@ def build_correlated_report(
         else None
     )
     clean_bisect = redact_preserving_schema(_as_dict(bisect_result), policy) if bisect_result is not None else None
+    clean_intent = (
+        [redact_preserving_schema(_as_dict(ia), policy) for ia in intent_assessments]
+        if intent_assessments is not None
+        else None
+    )
 
     graph = build_evidence_graph(
         source_change=source_change,
@@ -100,6 +110,7 @@ def build_correlated_report(
         evolution_timelines=clean_evolutions,
         bisect_result=clean_bisect,
         refactor_items=refactor_items,
+        intent_assessments=clean_intent,
     )
 
     # Index nodes and adjacency for related_evidence_ids
@@ -438,6 +449,115 @@ def build_correlated_report(
         "Static expression analysis covers only the declared pure Python subset and explicit domain bounds.",
         "Observed runtime traces reflect executed inputs only and cannot prove general program equivalence.",
     )
+
+    prelim_report = CorrelatedReport(
+        report_sha256="",
+        provenance=prov,
+        findings=tuple(findings),
+        summary_metrics=summary_metrics,
+        limitations=limitations,
+        evidence_graph=graph_dict,
+        contradictions=contradictions_tuple,
+        timeline=timeline_tuple,
+    )
+    prelim_integrity = verify_evidence_integrity(prelim_report)
+    ic_epi = (
+        EpistemicStatus.INDEPENDENTLY_VERIFIED
+        if prelim_integrity.valid
+        else EpistemicStatus.CORRELATED
+    )
+    ic_id = _ev_id(
+        "F",
+        {
+            "kind": "integrity_check",
+            "valid": prelim_integrity.valid,
+            "node_count": prelim_integrity.node_count,
+            "edge_count": prelim_integrity.edge_count,
+        },
+    )
+    if ic_id in node_by_id:
+        ic_id = _ev_id(
+            "F",
+            {
+                "kind": "integrity_check",
+                "valid": prelim_integrity.valid,
+                "node_count": prelim_integrity.node_count,
+                "edge_count": prelim_integrity.edge_count,
+                "salt": len(graph.nodes),
+            },
+        )
+    ic_node = EvidenceNode(
+        evidence_id=ic_id,
+        department="F",
+        epistemic_status=ic_epi,
+        kind="integrity_check",
+        title="Evidence integrity check",
+        summary=(
+            f"Integrity verified: {prelim_integrity.node_count + 1} nodes, "
+            f"{prelim_integrity.edge_count} edges, 0 issues."
+            if prelim_integrity.valid
+            else f"Integrity check found {len(prelim_integrity.issues)} issue(s)."
+        ),
+        confidence="high",
+        uncertainty=tuple(prelim_integrity.issues),
+        payload=redact_preserving_schema(
+            {
+                "valid": prelim_integrity.valid,
+                "node_count": prelim_integrity.node_count + 1,
+                "edge_count": prelim_integrity.edge_count,
+                "dangling_edges": list(prelim_integrity.dangling_edges),
+                "unreferenced_findings": list(prelim_integrity.unreferenced_findings),
+                "issues": list(prelim_integrity.issues),
+            },
+            policy,
+        ),
+    )
+    full_nodes = (*graph.nodes, ic_node)
+    full_timeline = build_timeline(
+        full_nodes,
+        source_change=source_change,
+        runtime_records=clean_runtime_recs,
+        historical_analysis=clean_historical,
+        evolution_timelines=clean_evolutions,
+        bisect_result=clean_bisect,
+        contradictions=graph.contradictions,
+    )
+    full_graph = EvidenceGraph(
+        nodes=full_nodes,
+        edges=graph.edges,
+        contradictions=graph.contradictions,
+        timeline=full_timeline,
+    )
+    graph_dict = redact_preserving_schema(full_graph.to_dict(), policy)
+    timeline_tuple = tuple(redact_preserving_schema(t.to_dict(), policy) for t in full_graph.timeline)
+    summary_metrics["graph_node_count"] = len(full_graph.nodes)
+    summary_metrics["timeline_count"] = len(full_graph.timeline)
+    summary_metrics["epistemic_counts"] = graph_dict.get("summary", {}).get("epistemic_counts", {})
+
+    final_check_report = CorrelatedReport(
+        report_sha256="",
+        provenance=prov,
+        findings=tuple(findings),
+        summary_metrics=summary_metrics,
+        limitations=limitations,
+        evidence_graph=graph_dict,
+        contradictions=contradictions_tuple,
+        timeline=timeline_tuple,
+    )
+    final_integrity = verify_evidence_integrity(final_check_report)
+    summary_metrics["integrity_check"] = redact_preserving_schema(
+        {
+            "valid": final_integrity.valid,
+            "node_count": final_integrity.node_count,
+            "edge_count": final_integrity.edge_count,
+            "dangling_edges": list(final_integrity.dangling_edges),
+            "unreferenced_findings": list(final_integrity.unreferenced_findings),
+            "issues": list(final_integrity.issues),
+            "evidence_id": ic_id,
+        },
+        policy,
+    )
+
     body_for_hash = {
         "provenance": prov.to_dict(),
         "findings": [f.to_dict() for f in findings],
