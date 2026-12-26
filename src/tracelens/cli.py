@@ -17,6 +17,14 @@ from tracelens.flakiness.analyzer import analyze_flakiness
 from tracelens.history_intel.bisect import semantic_bisect
 from tracelens.history_intel.commits import analyze_commit_diff
 from tracelens.impact.scorer import compute_predictive_impact
+from tracelens.integrations import (
+    analyze_pr,
+    format_github_comment,
+    format_gitlab_note,
+    post_github_pr_comment,
+    post_gitlab_mr_note,
+    render_pr_markdown,
+)
 from tracelens.investigate import _resolve_output_path, run_investigation
 from tracelens.mutation.coverage import build_coverage
 from tracelens.mutation.operators import find_sites
@@ -235,6 +243,21 @@ def main(argv: list[str] | None = None) -> int:
     p_dep.add_argument("--head")
     p_dep.add_argument("--src", default=".")
     p_dep.add_argument("--json", action="store_true")
+
+    p_pr = subs.add_parser("pr-analyze", help="Analyze PR/MR changes and optionally render/post review comment")
+    p_pr.add_argument("repo")
+    p_pr.add_argument("--base", default="HEAD~1")
+    p_pr.add_argument("--head", default="HEAD")
+    p_pr.add_argument("--src", default=".")
+    p_pr.add_argument("--tests", default="tests")
+    p_pr.add_argument("--intent", metavar="PATH")
+    p_pr.add_argument("--comment-out", metavar="PATH")
+    p_pr.add_argument("--sarif", metavar="PATH")
+    p_pr.add_argument("--run-runtime", action="store_true")
+    p_pr.add_argument("--run-mutation", action="store_true")
+    p_pr.add_argument("--json", action="store_true")
+    p_pr.add_argument("--post-github", action="store_true")
+    p_pr.add_argument("--post-gitlab", action="store_true")
 
     try:
         args = parser.parse_args(cli_args)
@@ -664,6 +687,141 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 for f in rep.findings:
                     print(f"  [{f.severity.upper()}] {f.package} ({f.risk_kind}): {f.summary}")
+            return 0
+
+        if args.cmd == "pr-analyze":
+            gh_cfg: tuple[str, int, str, str] | None = None
+            gl_cfg: tuple[str, int, str, str] | None = None
+
+            if args.post_github:
+                gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+                gh_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+                raw_pr = os.environ.get("PR_NUMBER", "").strip()
+                missing_gh: list[str] = []
+                if not gh_token:
+                    missing_gh.append("GITHUB_TOKEN")
+                if not gh_repo:
+                    missing_gh.append("GITHUB_REPOSITORY")
+                if not raw_pr:
+                    missing_gh.append("PR_NUMBER")
+                if missing_gh:
+                    raise ValueError(
+                        f"Missing required environment variable(s) for --post-github: {', '.join(missing_gh)}"
+                    )
+                try:
+                    pr_num = int(raw_pr)
+                except ValueError:
+                    raise ValueError(
+                        f"Invalid PR_NUMBER environment variable: {raw_pr!r}; must be a positive integer."
+                    ) from None
+                if pr_num <= 0:
+                    raise ValueError(
+                        f"Invalid PR_NUMBER environment variable: {raw_pr!r}; must be a positive integer."
+                    )
+                gh_api = os.environ.get("GITHUB_API_URL", "https://api.github.com").strip() or "https://api.github.com"
+                gh_cfg = (gh_repo, pr_num, gh_token, gh_api)
+
+            if args.post_gitlab:
+                gl_token = os.environ.get("GITLAB_TOKEN", "").strip()
+                gl_pid = os.environ.get("CI_PROJECT_ID", "").strip()
+                raw_mr = os.environ.get("CI_MERGE_REQUEST_IID", "").strip()
+                missing_gl: list[str] = []
+                if not gl_token:
+                    missing_gl.append("GITLAB_TOKEN")
+                if not gl_pid:
+                    missing_gl.append("CI_PROJECT_ID")
+                if not raw_mr:
+                    missing_gl.append("CI_MERGE_REQUEST_IID")
+                if missing_gl:
+                    raise ValueError(
+                        f"Missing required environment variable(s) for --post-gitlab: {', '.join(missing_gl)}"
+                    )
+                try:
+                    mr_iid = int(raw_mr)
+                except ValueError:
+                    raise ValueError(
+                        f"Invalid CI_MERGE_REQUEST_IID environment variable: {raw_mr!r}; must be a positive integer."
+                    ) from None
+                if mr_iid <= 0:
+                    raise ValueError(
+                        f"Invalid CI_MERGE_REQUEST_IID environment variable: {raw_mr!r}; must be a positive integer."
+                    )
+                gl_api = (
+                    os.environ.get("CI_API_V4_URL", "https://gitlab.com/api/v4").strip()
+                    or "https://gitlab.com/api/v4"
+                )
+                gl_cfg = (gl_pid, mr_iid, gl_token, gl_api)
+
+            comment_out_path = _validate_output_path(args.comment_out) if args.comment_out else None
+            sarif_out_path = _validate_output_path(args.sarif) if args.sarif else None
+
+            res = analyze_pr(
+                args.repo,
+                base_rev=args.base,
+                head_rev=args.head,
+                src=args.src,
+                tests_dir=args.tests,
+                intent_path=args.intent,
+                run_runtime=args.run_runtime,
+                run_mutation=args.run_mutation,
+            )
+
+            markdown_comment = render_pr_markdown(res)
+            if comment_out_path is not None:
+                pathlib.Path(comment_out_path).write_text(markdown_comment, encoding="utf-8")
+            if sarif_out_path is not None:
+                pathlib.Path(sarif_out_path).write_text(
+                    json.dumps(res.sarif, indent=2), encoding="utf-8"
+                )
+
+            gh_post_res: dict[str, object] | None = None
+            if gh_cfg is not None:
+                gh_repo, pr_num, gh_token, gh_api = gh_cfg
+                gh_post_res = post_github_pr_comment(
+                    gh_repo,
+                    pr_num,
+                    format_github_comment(res),
+                    token=gh_token,
+                    api_url=gh_api,
+                    dry_run=False,
+                )
+
+            gl_post_res: dict[str, object] | None = None
+            if gl_cfg is not None:
+                gl_pid, mr_iid, gl_token, gl_api = gl_cfg
+                gl_post_res = post_gitlab_mr_note(
+                    gl_pid,
+                    mr_iid,
+                    format_gitlab_note(res),
+                    token=gl_token,
+                    api_url=gl_api,
+                    dry_run=False,
+                )
+
+            if args.json:
+                payload = res.to_dict()
+                if gh_post_res is not None:
+                    payload["github_post"] = gh_post_res
+                if gl_post_res is not None:
+                    payload["gitlab_post"] = gl_post_res
+                print(json.dumps(payload, indent=2))
+            else:
+                print(
+                    f"TraceLens PR Analysis {res.investigation_id} ({res.base_rev}..{res.head_rev}) "
+                    f"| SHA-256: {res.report_sha256[:12]}"
+                )
+                print(
+                    f"Findings: {res.findings_count} | Contradictions: {res.contradictions_count} | "
+                    f"SARIF results: {res.sarif_summary.get('total_results', 0)}"
+                )
+                if comment_out_path:
+                    print(f"Comment written: {comment_out_path}")
+                if sarif_out_path:
+                    print(f"SARIF written: {sarif_out_path}")
+                if gh_post_res:
+                    print(f"GitHub PR comment posted: {gh_post_res.get('url')}")
+                if gl_post_res:
+                    print(f"GitLab MR note posted: {gl_post_res.get('url')}")
             return 0
 
     except (RuntimeError, OSError, SyntaxError, ValueError) as exc:

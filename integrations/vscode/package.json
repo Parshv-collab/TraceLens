@@ -1,0 +1,92 @@
+{
+  "name": "tracelens-vscode",
+  "displayName": "TraceLens",
+  "description": "Offline-safe behavioural intelligence, semantic regression diagnostics, predictive change impact, and PR analysis for Python repositories.",
+  "version": "0.1.0",
+  "publisher": "tracelens",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Testing",
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:python",
+    "onCommand:tracelens.investigate",
+    "onCommand:tracelens.impact",
+    "onCommand:tracelens.prAnalyze"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "tracelens.investigate",
+        "title": "TraceLens: Run Read-Only Investigation",
+        "category": "TraceLens"
+      },
+      {
+        "command": "tracelens.impact",
+        "title": "TraceLens: Compute Predictive Change Impact",
+        "category": "TraceLens"
+      },
+      {
+        "command": "tracelens.prAnalyze",
+        "title": "TraceLens: Analyze PR / Branch Diff",
+        "category": "TraceLens"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tracelens",
+          "title": "TraceLens",
+          "icon": "$(pulse)"
+        }
+      ]
+    },
+    "views": {
+      "tracelens": [
+        {
+          "id": "tracelensFindings",
+          "name": "TraceLens Findings"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "TraceLens",
+      "properties": {
+        "tracelens.executablePath": {
+          "type": "string",
+          "default": "tracelens",
+          "description": "Path to the tracelens CLI executable."
+        },
+        "tracelens.baseRevision": {
+          "type": "string",
+          "default": "HEAD~1",
+          "description": "Default base git revision for impact and PR analysis."
+        },
+        "tracelens.headRevision": {
+          "type": "string",
+          "default": "HEAD",
+          "description": "Default head git revision for investigation, impact, and PR analysis."
+        },
+        "tracelens.srcDir": {
+          "type": "string",
+          "default": ".",
+          "description": "Relative source directory inside the workspace."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "typecheck": "tsc --noEmit -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.7.3"
+  }
+}

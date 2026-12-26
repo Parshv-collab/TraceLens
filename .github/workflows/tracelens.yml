@@ -1,0 +1,76 @@
+name: TraceLens PR Analysis
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  tracelens-pr-analyze:
+    name: TraceLens PR Behavioural Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install TraceLens
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Run TraceLens PR analysis
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE_REF="${BASE_SHA:-HEAD~1}"
+          HEAD_REF="${HEAD_SHA:-HEAD}"
+          tracelens pr-analyze . \
+            --base "$BASE_REF" \
+            --head "$HEAD_REF" \
+            --comment-out tracelens-pr-comment.md \
+            --sarif tracelens.sarif \
+            --json > tracelens-pr-report.json
+          if [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${PR_NUMBER:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            tracelens pr-analyze . \
+              --base "$BASE_REF" \
+              --head "$HEAD_REF" \
+              --post-github \
+              --json > /dev/null || echo "::warning::Optional GitHub PR comment posting skipped or failed"
+          fi
+
+      - name: Upload SARIF results to GitHub Code Scanning
+        if: always() && hashFiles('tracelens.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
+        with:
+          sarif_file: tracelens.sarif
+          category: tracelens
+
+      - name: Upload TraceLens PR summary and report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracelens-pr-artifacts
+          path: |
+            tracelens-pr-comment.md
+            tracelens-pr-report.json
+            tracelens.sarif
+          if-no-files-found: warn
+          retention-days: 14

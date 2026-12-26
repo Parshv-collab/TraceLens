@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<toolSet name="TraceLens">
+  <tool name="TraceLens Investigate (Read-Only)" description="Run offline AST/solver correlated investigation without mutating the repository" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="true">
+    <exec>
+      <option name="COMMAND" value="tracelens" />
+      <option name="PARAMETERS" value="investigate $ProjectFileDir$ --read-only" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="TraceLens Predictive Impact" description="Compute multi-signal predictive change-impact risk scores" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="true">
+    <exec>
+      <option name="COMMAND" value="tracelens" />
+      <option name="PARAMETERS" value="impact $ProjectFileDir$" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="TraceLens PR Analyze" description="Run read-only PR behavioural analysis across investigation, impact, and dependencies" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="true">
+    <exec>
+      <option name="COMMAND" value="tracelens" />
+      <option name="PARAMETERS" value="pr-analyze $ProjectFileDir$" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="TraceLens Flakiness (Static AST)" description="Scan test suite statically for nondeterminism hazards without executing tests" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="true">
+    <exec>
+      <option name="COMMAND" value="tracelens" />
+      <option name="PARAMETERS" value="flakiness $ProjectFileDir$ --static-only" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+  <tool name="TraceLens Dependency Intelligence" description="Analyze dependency manifests, local distributions, revision diffs, and deprecated APIs offline" showInMainMenu="true" showInEditor="true" showInProject="true" showInSearchPopup="true" disabled="false" useConsole="true" showConsoleOnStdOut="false" showConsoleOnStdErr="false" synchronizeAfterRun="true">
+    <exec>
+      <option name="COMMAND" value="tracelens" />
+      <option name="PARAMETERS" value="deps $ProjectFileDir$" />
+      <option name="WORKING_DIRECTORY" value="$ProjectFileDir$" />
+    </exec>
+  </tool>
+</toolSet>
