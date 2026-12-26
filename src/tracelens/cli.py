@@ -11,8 +11,12 @@ import sys
 from tracelens.capsule.capsule import export_capsule, replay_capsule
 from tracelens.contracts import DomainAssumption
 from tracelens.correlation.refactor import verify_refactor
+from tracelens.dependencies.analyzer import analyze_dependencies
+from tracelens.drift.monitor import capture_drift_baseline, detect_behavioural_drift
+from tracelens.flakiness.analyzer import analyze_flakiness
 from tracelens.history_intel.bisect import semantic_bisect
 from tracelens.history_intel.commits import analyze_commit_diff
+from tracelens.impact.scorer import compute_predictive_impact
 from tracelens.investigate import _resolve_output_path, run_investigation
 from tracelens.mutation.coverage import build_coverage
 from tracelens.mutation.operators import find_sites
@@ -24,7 +28,7 @@ from tracelens.runtime.compare import compare_runs
 from tracelens.runtime.domain_miner import mine_project_domains
 from tracelens.runtime.history import load_runs, save_run
 from tracelens.runtime.tracer import run_traced
-from tracelens.security import ResourceLimits, safe_resolve_under
+from tracelens.security import ExecutionPolicy, ResourceLimits, safe_resolve_under
 from tracelens.semantic.engine import compare_expressions
 from tracelens.source.discovery import discover_project
 from tracelens.source.git_scope import changed_lines
@@ -177,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
     p_inv.add_argument("--read-only", action="store_true")
     p_inv.add_argument("--intent", metavar="PATH")
     p_inv.add_argument("--export-capsule", metavar="PATH")
+    p_inv.add_argument("--check-drift", action="store_true")
+    p_inv.add_argument("--include-flakiness", action="store_true")
+    p_inv.add_argument("--run-flakiness", action="store_true")
+    p_inv.add_argument("--include-dependencies", action="store_true")
     p_inv.add_argument("--html")
     p_inv.add_argument("--pdf")
     p_inv.add_argument("--sarif")
@@ -196,7 +204,44 @@ def main(argv: list[str] | None = None) -> int:
     p_rep.add_argument("--repo")
     p_rep.add_argument("--json", action="store_true")
 
-    args = parser.parse_args(cli_args)
+    p_imp = subs.add_parser("impact", help="Compute predictive change-impact risk scores")
+    p_imp.add_argument("repo")
+    p_imp.add_argument("--base", default="HEAD")
+    p_imp.add_argument("--head", default="HEAD")
+    p_imp.add_argument("--src", default=".")
+    p_imp.add_argument("--max-commits", type=int, default=20)
+    p_imp.add_argument("--top", type=int)
+    p_imp.add_argument("--json", action="store_true")
+
+    p_drf = subs.add_parser("drift", help="Capture drift baseline or detect behavioural drift")
+    p_drf.add_argument("project")
+    p_drf.add_argument("--baseline", default="default")
+    p_drf.add_argument("--capture-baseline", action="store_true")
+    p_drf.add_argument("--window", type=int, default=5)
+    p_drf.add_argument("--json", action="store_true")
+
+    p_flk = subs.add_parser("flakiness", help="Detect flaky tests and AST nondeterminism hazards")
+    p_flk.add_argument("project")
+    p_flk.add_argument("--tests", default="tests")
+    p_flk.add_argument("--runs", type=int, default=3)
+    p_flk.add_argument("--runner", choices=("auto", "pytest", "unittest"), default="auto")
+    p_flk.add_argument("--static-only", action="store_true")
+    p_flk.add_argument("-k", "--filter", dest="test_filter")
+    p_flk.add_argument("--json", action="store_true")
+
+    p_dep = subs.add_parser("deps", help="Analyze dependency manifests, usage, diffs, and deprecated APIs")
+    p_dep.add_argument("project")
+    p_dep.add_argument("--base")
+    p_dep.add_argument("--head")
+    p_dep.add_argument("--src", default=".")
+    p_dep.add_argument("--json", action="store_true")
+
+    try:
+        args = parser.parse_args(cli_args)
+    except SystemExit as exc:
+        if exc.code == 0:
+            raise
+        return int(exc.code) if isinstance(exc.code, int) else 2
 
     try:
         if args.cmd == "check-expr":
@@ -409,6 +454,10 @@ def main(argv: list[str] | None = None) -> int:
                 read_only=args.read_only,
                 intent_contract_path=args.intent,
                 export_capsule_path=capsule_out,
+                check_drift=args.check_drift,
+                include_flakiness=args.include_flakiness,
+                run_flakiness=args.run_flakiness,
+                include_dependencies=args.include_dependencies,
             )
             report = inv.correlated_report
             call_edges = [edge for rec in inv.runtime_records for edge in rec.call_edges] or None
@@ -523,6 +572,98 @@ def main(argv: list[str] | None = None) -> int:
                     f"Capsule {res['capsule_id']} | integrity_ok={res['integrity_ok']} | "
                     f"witnesses={res['witnesses_replayed']} | confirmed={res['all_witnesses_confirmed']}"
                 )
+            return 0
+
+        if args.cmd == "impact":
+            if args.top is not None and args.top < 1:
+                raise ValueError("--top must be >= 1")
+            rep = compute_predictive_impact(
+                args.repo,
+                base_rev=args.base,
+                head_rev=args.head,
+                src=args.src,
+                max_commits=args.max_commits,
+            )
+            payload = rep.to_dict()
+            if args.top is not None:
+                payload["symbol_scores"] = payload["symbol_scores"][: args.top]
+                payload["file_scores"] = payload["file_scores"][: args.top]
+            if args.json:
+                print(json.dumps(payload, indent=2))
+            else:
+                print(
+                    f"Predictive Impact ({rep.base_rev}..{rep.head_rev}): "
+                    f"{len(payload['symbol_scores'])} symbol(s), {len(payload['file_scores'])} file(s)"
+                )
+                for s in payload["symbol_scores"][: args.top or 20]:
+                    print(f"  [{s['risk_tier'].upper():8s}] {s['score']:5.1f}  {s['file']}:{s['symbol']}")
+            return 0
+
+        if args.cmd == "drift":
+            if args.capture_baseline:
+                res = capture_drift_baseline(args.project, label=args.baseline)
+                if args.json:
+                    print(json.dumps(res, indent=2))
+                else:
+                    print(
+                        f"Captured drift baseline '{args.baseline}' from {res['run_count']} complete run(s)."
+                    )
+            else:
+                rep = detect_behavioural_drift(
+                    args.project,
+                    baseline_label=args.baseline,
+                    window=args.window,
+                )
+                if args.json:
+                    print(json.dumps(rep.to_dict(), indent=2))
+                else:
+                    print(
+                        f"Drift check (baseline={rep.baseline_label}, runs={rep.runs_compared}): "
+                        f"regression_probability={rep.regression_probability}"
+                    )
+                    for a in rep.alerts:
+                        print(f"  [{a.severity.upper()}] {a.metric}: {a.summary}")
+            return 0
+
+        if args.cmd == "flakiness":
+            rep = analyze_flakiness(
+                args.project,
+                tests_dir=args.tests,
+                runs=args.runs,
+                runner=args.runner,
+                policy=ExecutionPolicy(allow_execution=not args.static_only),
+                static_only=args.static_only,
+                test_filter=args.test_filter,
+            )
+            if args.json:
+                print(json.dumps(rep.to_dict(), indent=2))
+            else:
+                flaky_cnt = sum(1 for f in rep.findings if f.flaky)
+                print(
+                    f"Flakiness ({'static-only' if rep.static_only else f'{rep.runs_executed} runs'}): "
+                    f"{flaky_cnt} flaky test(s), {len(rep.static_hints)} static hint(s)"
+                )
+                for f in rep.findings:
+                    if f.flaky:
+                        print(f"  [FLAKY] {f.nodeid} (pass={f.pass_count}, fail={f.fail_count})")
+            return 0
+
+        if args.cmd == "deps":
+            rep = analyze_dependencies(
+                args.project,
+                base_rev=args.base,
+                head_rev=args.head,
+                src=args.src,
+            )
+            if args.json:
+                print(json.dumps(rep.to_dict(), indent=2))
+            else:
+                print(
+                    f"Dependencies: {len(rep.dependencies)} declared, "
+                    f"{len(rep.findings)} risk finding(s), {len(rep.unused_or_missing)} unused/missing"
+                )
+                for f in rep.findings:
+                    print(f"  [{f.severity.upper()}] {f.package} ({f.risk_kind}): {f.summary}")
             return 0
 
     except (RuntimeError, OSError, SyntaxError, ValueError) as exc:

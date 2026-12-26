@@ -35,6 +35,9 @@ _SYMBOL_MAP_KEYS: frozenset[str] = frozenset(
         "impact_paths",
         "var_types",
         "type_observations",
+        "type_observation_diffs",
+        "domain_assumption_diffs",
+        "state_transition_diffs",
         "file_diffs",
     }
 )
@@ -715,10 +718,10 @@ def build_timeline(
                 ev_ids,
             )
         )
-    for n in nodes:
-        if n.department == "A" and n.kind == "change_impact":
+    for idx, n in enumerate(nodes):
+        if n.department == "A" and n.kind in ("change_impact", "predictive_impact", "dependency_risk"):
             raw_items.append(
-                ("", 310, "A", "change_impact", n.summary, n.commit, None, (n.evidence_id,))
+                ("", 310 + idx, "A", n.kind, n.summary, n.commit, None, (n.evidence_id,))
             )
 
     # 5. Semantic nodes (Dept B)
@@ -757,9 +760,9 @@ def build_timeline(
             )
         )
     for idx, n in enumerate(nodes):
-        if n.department == "C" and n.kind == "runtime_comparison":
+        if n.department == "C" and n.kind in ("runtime_comparison", "drift_alert"):
             raw_items.append(
-                ("", 550 + idx, "C", "runtime_comparison", n.summary, None, None, (n.evidence_id,))
+                ("", 550 + idx, "C", n.kind, n.summary, None, None, (n.evidence_id,))
             )
 
     # 7. Mutation nodes (Dept D)
@@ -823,6 +826,10 @@ def build_evidence_graph(
     bisect_result: Any = None,
     refactor_items: Sequence[Any] | None = None,
     intent_assessments: Sequence[Any] | None = None,
+    predictive_impact: Any = None,
+    drift_report: Any = None,
+    flakiness_report: Any = None,
+    dependency_report: Any = None,
 ) -> EvidenceGraph:
     """Construct a typed, provenance-justified EvidenceGraph across Departments A–F."""
     policy = RedactionPolicy()
@@ -843,18 +850,21 @@ def build_evidence_graph(
     def _add_edge(src_id: str, dst_id: str, relation: str, justification: str, refs: Sequence[str]) -> None:
         if src_id == dst_id:
             return
+        if src_id not in node_ids_seen or dst_id not in node_ids_seen:
+            return
         ref_t = tuple(dict.fromkeys(str(r) for r in refs if r))
         eid = _edge_id(src_id, dst_id, relation, ref_t)
         if eid in edge_ids_seen:
             return
         edge_ids_seen.add(eid)
+        clean_just = policy.redact_text(justification).strip() or f"{relation}: {src_id} -> {dst_id}"
         edges.append(
             EvidenceEdge(
                 edge_id=eid,
                 source_id=src_id,
                 target_id=dst_id,
                 relation=relation,
-                justification=policy.redact_text(justification),
+                justification=clean_just,
                 evidence_refs=ref_t,
             )
         )
@@ -1608,6 +1618,347 @@ def build_evidence_graph(
                         ),
                         (sem_n.evidence_id, ia_node.evidence_id),
                     )
+
+    # 7. C1 Predictive Change-Impact Intelligence (Dept A)
+    if predictive_impact is not None:
+        pi_d = redact_preserving_schema(_as_dict(predictive_impact), policy)
+        if pi_d:
+            sym_scores = list(pi_d.get("symbol_scores") or ())
+            if sym_scores:
+                for s_idx, sym_s in enumerate(sym_scores[:20]):
+                    if not isinstance(sym_s, dict):
+                        continue
+                    sf = _norm_file(sym_s.get("file"))
+                    ssym = sym_s.get("symbol")
+                    ssym_str = str(ssym) if ssym is not None else None
+                    sln = sym_s.get("lineno")
+                    score = sym_s.get("score", 0.0)
+                    tier = str(sym_s.get("risk_tier") or "low")
+                    pi_id = _ev_id(
+                        "A",
+                        {
+                            "kind": "predictive_impact",
+                            "idx": s_idx,
+                            "file": sf,
+                            "symbol": ssym_str,
+                            "lineno": sln,
+                        },
+                    )
+                    pi_node = _add_node(
+                        EvidenceNode(
+                            evidence_id=pi_id,
+                            department="A",
+                            epistemic_status=EpistemicStatus.CORRELATED,
+                            kind="predictive_impact",
+                            title=f"Predictive impact [{tier}]: {ssym_str or sf or 'symbol'}",
+                            summary=policy.redact_text(
+                                f"{sf or '?'}:{ssym_str or '?'} risk={score} ({tier})"
+                            ),
+                            file=sf,
+                            lineno=int(sln) if isinstance(sln, int) else None,
+                            symbol=ssym_str,
+                            confidence="medium",
+                            uncertainty=(
+                                "Predictive risk score correlates AST, graph, history, and optional runtime/mutation signals.",
+                            ),
+                            payload=sym_s,
+                        )
+                    )
+                    if sf and ssym_str:
+                        for qn, sn in source_symbol_nodes.items():
+                            if (
+                                sn.evidence_id in node_ids_seen
+                                and _norm_file(sn.file) == sf
+                                and _symbols_match(qn, ssym_str)
+                            ):
+                                _add_edge(
+                                    pi_node.evidence_id,
+                                    sn.evidence_id,
+                                    "prioritizes",
+                                    f"PredictiveImpact -> Symbol: {sf}:{_norm_symbol(ssym_str)} score={score} ({tier})",
+                                    (pi_node.evidence_id, sn.evidence_id),
+                                )
+                    if impact_node is not None and impact_node.evidence_id in node_ids_seen:
+                        _add_edge(
+                            pi_node.evidence_id,
+                            impact_node.evidence_id,
+                            "prioritizes",
+                            f"PredictiveImpact -> ChangeImpact: prioritizes {sf or '?'}:{ssym_str or '?'} ({tier})",
+                            (pi_node.evidence_id, impact_node.evidence_id),
+                        )
+            else:
+                pi_id = _ev_id(
+                    "A",
+                    {
+                        "kind": "predictive_impact",
+                        "base": pi_d.get("base_rev"),
+                        "head": pi_d.get("head_rev"),
+                        "files": len(pi_d.get("file_scores") or ()),
+                    },
+                )
+                pi_node = _add_node(
+                    EvidenceNode(
+                        evidence_id=pi_id,
+                        department="A",
+                        epistemic_status=EpistemicStatus.CORRELATED,
+                        kind="predictive_impact",
+                        title="Predictive impact summary",
+                        summary=policy.redact_text(
+                            f"Evaluated {len(pi_d.get('file_scores') or ())} file(s), 0 symbol scores"
+                        ),
+                        confidence="medium",
+                        uncertainty=tuple(str(x) for x in (pi_d.get("limitations") or ())),
+                        payload={
+                            "file_scores": list(pi_d.get("file_scores") or ())[:10],
+                            "recommended_actions": list(pi_d.get("recommended_actions") or ()),
+                        },
+                    )
+                )
+                if impact_node is not None and impact_node.evidence_id in node_ids_seen:
+                    _add_edge(
+                        pi_node.evidence_id,
+                        impact_node.evidence_id,
+                        "prioritizes",
+                        "PredictiveImpact -> ChangeImpact: summary prioritization",
+                        (pi_node.evidence_id, impact_node.evidence_id),
+                    )
+
+    # 8. C2 Behavioural Drift Monitoring (Dept C)
+    if drift_report is not None:
+        dr_d = redact_preserving_schema(_as_dict(drift_report), policy)
+        if dr_d:
+            alerts = [a for a in (dr_d.get("alerts") or ()) if isinstance(a, dict)]
+            caveats = [str(c) for c in (dr_d.get("caveats") or ()) if c]
+            runs_cmp = int(dr_d.get("runs_compared") or 0)
+            baseline_lbl = str(dr_d.get("baseline_label") or "default")
+            insufficient = runs_cmp < 1 or any(
+                "insufficient_complete_runs" in c or "missing_baseline" in c
+                for c in caveats
+            )
+            dr_epi = (
+                EpistemicStatus.UNKNOWN_UNSUPPORTED
+                if insufficient
+                else EpistemicStatus.CORRELATED
+            )
+            if alerts:
+                for a_idx, al in enumerate(alerts):
+                    al_id = str(al.get("alert_id") or f"al-{a_idx}")
+                    metric = str(al.get("metric") or "drift")
+                    sev = str(al.get("severity") or "medium")
+                    dn_id = _ev_id("C", {"kind": "drift_alert", "alert_id": al_id, "metric": metric})
+                    dn = _add_node(
+                        EvidenceNode(
+                            evidence_id=dn_id,
+                            department="C",
+                            epistemic_status=dr_epi,
+                            kind="drift_alert",
+                            title=f"Drift alert ({metric}, {sev})",
+                            summary=policy.redact_text(str(al.get("summary") or metric)),
+                            confidence="low" if insufficient else ("high" if sev in ("critical", "high") else "medium"),
+                            uncertainty=tuple(caveats),
+                            payload=al,
+                        )
+                    )
+                    for rt_n in runtime_record_nodes:
+                        if rt_n.evidence_id in node_ids_seen:
+                            _add_edge(
+                                dn.evidence_id,
+                                rt_n.evidence_id,
+                                "drifts_from",
+                                f"DriftAlert -> RuntimeRecord: {metric} vs baseline '{baseline_lbl}'",
+                                (dn.evidence_id, rt_n.evidence_id),
+                            )
+            else:
+                dn_id = _ev_id(
+                    "C",
+                    {
+                        "kind": "drift_alert",
+                        "baseline": baseline_lbl,
+                        "runs_compared": runs_cmp,
+                        "prob": dr_d.get("regression_probability", 0.0),
+                    },
+                )
+                dr_sum = (
+                    "; ".join(caveats)
+                    if caveats
+                    else f"No drift detected across {runs_cmp} run(s) vs baseline '{baseline_lbl}'."
+                )
+                dn = _add_node(
+                    EvidenceNode(
+                        evidence_id=dn_id,
+                        department="C",
+                        epistemic_status=dr_epi,
+                        kind="drift_alert",
+                        title=f"Drift check ({baseline_lbl})",
+                        summary=policy.redact_text(dr_sum),
+                        confidence="low" if insufficient else "medium",
+                        uncertainty=tuple(caveats),
+                        payload={
+                            "baseline_label": baseline_lbl,
+                            "runs_compared": runs_cmp,
+                            "regression_probability": dr_d.get("regression_probability", 0.0),
+                            "caveats": caveats,
+                        },
+                    )
+                )
+                for rt_n in runtime_record_nodes:
+                    if rt_n.evidence_id in node_ids_seen:
+                        _add_edge(
+                            dn.evidence_id,
+                            rt_n.evidence_id,
+                            "drifts_from",
+                            f"DriftCheck -> RuntimeRecord: compared against baseline '{baseline_lbl}'",
+                            (dn.evidence_id, rt_n.evidence_id),
+                        )
+
+    # 9. C3 Flaky-Test & Nondeterminism Intelligence (Dept D)
+    if flakiness_report is not None:
+        fl_d = redact_preserving_schema(_as_dict(flakiness_report), policy)
+        if fl_d:
+            for f_item in fl_d.get("findings") or ():
+                if not isinstance(f_item, dict) or not f_item.get("flaky"):
+                    continue
+                ff = _norm_file(f_item.get("file"))
+                nid_str = str(f_item.get("nodeid") or "")
+                fl_id = _ev_id("D", {"kind": "flakiness_finding", "mode": "observed", "nodeid": nid_str})
+                fl_node = _add_node(
+                    EvidenceNode(
+                        evidence_id=fl_id,
+                        department="D",
+                        epistemic_status=EpistemicStatus.DIRECTLY_OBSERVED,
+                        kind="flakiness_finding",
+                        title=f"Flaky test: {nid_str}",
+                        summary=policy.redact_text(
+                            f"{nid_str}: pass={f_item.get('pass_count')}, fail={f_item.get('fail_count')}; "
+                            f"causes={', '.join(f_item.get('root_causes') or ())}"
+                        ),
+                        file=ff,
+                        symbol=nid_str or None,
+                        confidence="high",
+                        payload=f_item,
+                    )
+                )
+                if ff and ff in source_file_nodes and source_file_nodes[ff].evidence_id in node_ids_seen:
+                    sf_node = source_file_nodes[ff]
+                    _add_edge(
+                        fl_node.evidence_id,
+                        sf_node.evidence_id,
+                        "flakes_in",
+                        f"FlakinessFinding -> SourceFile: {nid_str} flipped in {ff}",
+                        (fl_node.evidence_id, sf_node.evidence_id),
+                    )
+
+            for h_idx, hint in enumerate((fl_d.get("static_hints") or ())[:30]):
+                if not isinstance(hint, dict):
+                    continue
+                hf = _norm_file(hint.get("file"))
+                hln = hint.get("lineno")
+                hsym = hint.get("symbol")
+                hcat = str(hint.get("category") or "nondeterminism")
+                hn_id = _ev_id(
+                    "D",
+                    {
+                        "kind": "flakiness_finding",
+                        "mode": "static",
+                        "file": hf,
+                        "lineno": hln,
+                        "category": hcat,
+                        "idx": h_idx,
+                    },
+                )
+                hn_node = _add_node(
+                    EvidenceNode(
+                        evidence_id=hn_id,
+                        department="D",
+                        epistemic_status=EpistemicStatus.HYPOTHESIS,
+                        kind="flakiness_finding",
+                        title=f"Nondeterminism hint ({hcat})",
+                        summary=policy.redact_text(
+                            f"{hf or '?'}:{hln or '?'} {hint.get('detail', '')}"
+                        ),
+                        file=hf,
+                        lineno=int(hln) if isinstance(hln, int) else None,
+                        symbol=str(hsym) if hsym is not None else None,
+                        confidence="medium",
+                        uncertainty=("Static AST nondeterminism hint; runtime pass/fail flip not yet observed.",),
+                        payload=hint,
+                    )
+                )
+                if hf and hf in source_file_nodes and source_file_nodes[hf].evidence_id in node_ids_seen:
+                    sf_node = source_file_nodes[hf]
+                    _add_edge(
+                        hn_node.evidence_id,
+                        sf_node.evidence_id,
+                        "flakes_in",
+                        f"NondeterminismHint -> SourceFile: {hcat} at {hf}:{hln or '?'}",
+                        (hn_node.evidence_id, sf_node.evidence_id),
+                    )
+
+    # 10. C4 Dependency Behaviour Intelligence (Dept A)
+    if dependency_report is not None:
+        dep_d = redact_preserving_schema(_as_dict(dependency_report), policy)
+        if dep_d:
+            for d_idx, df in enumerate(dep_d.get("findings") or ()):
+                if not isinstance(df, dict):
+                    continue
+                pkg = str(df.get("package") or "unknown")
+                rkind = str(df.get("risk_kind") or "risk")
+                imp_files = [nf for x in (df.get("impacted_files") or ()) if (nf := _norm_file(str(x)))]
+                imp_syms = [str(x) for x in (df.get("impacted_symbols") or ()) if x]
+                is_direct_fact = rkind in (
+                    "missing_dep",
+                    "unused_dep",
+                    "added_dep",
+                    "removed_dep_still_imported",
+                )
+                dep_epi = EpistemicStatus.DIRECTLY_OBSERVED if is_direct_fact else EpistemicStatus.HYPOTHESIS
+                dep_conf = "high" if is_direct_fact else "medium"
+                dep_unc: tuple[str, ...] = (
+                    ()
+                    if is_direct_fact
+                    else ("Dependency behavioural/version risk requires test or runtime verification.",)
+                )
+                dn_id = _ev_id("A", {"kind": "dependency_risk", "idx": d_idx, "package": pkg, "risk_kind": rkind})
+                dn_node = _add_node(
+                    EvidenceNode(
+                        evidence_id=dn_id,
+                        department="A",
+                        epistemic_status=dep_epi,
+                        kind="dependency_risk",
+                        title=f"Dependency {rkind}: {pkg}",
+                        summary=policy.redact_text(str(df.get("summary") or f"{pkg}: {rkind}")),
+                        file=imp_files[0] if imp_files else None,
+                        symbol=imp_syms[0] if imp_syms else None,
+                        confidence=dep_conf,
+                        uncertainty=dep_unc,
+                        payload=df,
+                    )
+                )
+                for imf in imp_files:
+                    if imf in source_file_nodes and source_file_nodes[imf].evidence_id in node_ids_seen:
+                        sf_node = source_file_nodes[imf]
+                        _add_edge(
+                            dn_node.evidence_id,
+                            sf_node.evidence_id,
+                            "depends_on",
+                            f"DependencyRisk -> SourceFile: {pkg} ({rkind}) referenced in {imf}",
+                            (dn_node.evidence_id, sf_node.evidence_id),
+                        )
+                for ims in imp_syms:
+                    for qn, sn in source_symbol_nodes.items():
+                        if sn.evidence_id not in node_ids_seen:
+                            continue
+                        if qn == ims or (
+                            _symbols_match(qn, ims)
+                            and (not imp_files or _norm_file(sn.file) in imp_files)
+                        ):
+                            _add_edge(
+                                dn_node.evidence_id,
+                                sn.evidence_id,
+                                "depends_on",
+                                f"DependencyRisk -> Symbol: {pkg} ({rkind}) impacts {qn}",
+                                (dn_node.evidence_id, sn.evidence_id),
+                            )
 
     # --- Detect Contradictions & Link Contradiction Edges ---
     contradictions = detect_contradictions(

@@ -421,6 +421,9 @@ class InvestigationResult:
     classification_summary: dict[str, Any] = field(default_factory=dict)
     limitations: tuple[str, ...] = ()
     intent_assessments: tuple[dict[str, Any], ...] = ()
+    drift_report: dict[str, Any] | None = None
+    flakiness_report: dict[str, Any] | None = None
+    dependency_report: dict[str, Any] | None = None
     schema_version: str = INVESTIGATION_SCHEMA_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -475,6 +478,165 @@ class IntentAssessment:
         d = _dataclass_to_dict(self)
         d["classification"] = self.classification.value
         return d
+
+
+@dataclass(frozen=True)
+class RiskFactor:
+    """Weighted predictive risk factor contributing to a SymbolRiskScore (C1)."""
+
+    name: str
+    score: float
+    weight: float
+    detail: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class SymbolRiskScore:
+    """Predictive change-impact risk score for a single symbol (C1)."""
+
+    symbol: str
+    file: str
+    lineno: int
+    score: float
+    risk_tier: str
+    factors: tuple[RiskFactor, ...]
+    affected_tests: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class PredictiveImpactReport:
+    """Output of C1 (Predictive Change-Impact Intelligence)."""
+
+    repo_root: str
+    base_rev: str
+    head_rev: str
+    file_scores: tuple[dict[str, Any], ...]
+    symbol_scores: tuple[SymbolRiskScore, ...]
+    recommended_actions: tuple[str, ...]
+    limitations: tuple[str, ...]
+    schema_version: str = SCHEMA_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class DriftAlert:
+    """Single behavioural drift alert detected against a baseline (C2)."""
+
+    alert_id: str
+    metric: str
+    severity: str
+    baseline_value: Any
+    current_value: Any
+    delta: Any
+    summary: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class DriftReport:
+    """Output of C2 (Behavioural Drift Monitoring)."""
+
+    project_dir: str
+    baseline_label: str
+    runs_compared: int
+    regression_probability: float
+    alerts: tuple[DriftAlert, ...]
+    domain_diffs: dict[str, Any]
+    caveats: tuple[str, ...]
+    schema_version: str = SCHEMA_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class FlakyTestFinding:
+    """Flakiness and nondeterminism finding for one test (C3)."""
+
+    nodeid: str
+    file: str | None
+    pass_count: int
+    fail_count: int
+    flaky: bool
+    duration_stddev_ms: float
+    root_causes: tuple[str, ...]
+    evidence: tuple[str, ...]
+    quarantine_recommended: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class FlakinessReport:
+    """Output of C3 (Flaky-Test & Nondeterminism Intelligence)."""
+
+    project_dir: str
+    runs_executed: int
+    static_only: bool
+    findings: tuple[FlakyTestFinding, ...]
+    static_hints: tuple[dict[str, Any], ...]
+    limitations: tuple[str, ...]
+    schema_version: str = SCHEMA_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class DependencySpec:
+    """Declared dependency specification and installed version (C4)."""
+
+    name: str
+    spec: str
+    source: str
+    installed_version: str | None
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class DependencyRiskFinding:
+    """Detected dependency change or behavioural risk (C4)."""
+
+    package: str
+    risk_kind: str
+    severity: str
+    summary: str
+    old_spec: str | None = None
+    new_spec: str | None = None
+    impacted_files: tuple[str, ...] = ()
+    impacted_symbols: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class DependencyReport:
+    """Output of C4 (Dependency Behaviour Intelligence)."""
+
+    project_dir: str
+    dependencies: tuple[DependencySpec, ...]
+    findings: tuple[DependencyRiskFinding, ...]
+    unused_or_missing: tuple[str, ...]
+    offline_mode: bool = True
+    limitations: tuple[str, ...] = ()
+    schema_version: str = SCHEMA_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
 
 
 def _provenance_from_dict(raw: Any) -> ProvenanceManifest:
@@ -843,6 +1005,9 @@ def investigation_result_from_dict(data: dict[str, Any]) -> InvestigationResult:
         )
 
     rt_cmp = data.get("runtime_comparison")
+    drift_rep = data.get("drift_report")
+    flakiness_rep = data.get("flakiness_report")
+    dependency_rep = data.get("dependency_report")
     return InvestigationResult(
         investigation_id=str(data.get("investigation_id", "")),
         report_sha256=str(data.get("report_sha256", correlated_report.report_sha256)),
@@ -864,5 +1029,8 @@ def investigation_result_from_dict(data: dict[str, Any]) -> InvestigationResult:
         classification_summary=dict(data.get("classification_summary") or {}),
         limitations=tuple(str(lim) for lim in (data.get("limitations") or ())),
         intent_assessments=tuple(dict(a) for a in (data.get("intent_assessments") or ()) if isinstance(a, dict)),
+        drift_report=dict(drift_rep) if isinstance(drift_rep, dict) else drift_rep,
+        flakiness_report=dict(flakiness_rep) if isinstance(flakiness_rep, dict) else flakiness_rep,
+        dependency_report=dict(dependency_rep) if isinstance(dependency_rep, dict) else dependency_rep,
         schema_version=str(data.get("schema_version", INVESTIGATION_SCHEMA_VERSION)),
     )

@@ -72,6 +72,10 @@ def build_correlated_report(
     refactor_items: Sequence[Any] | None = None,
     semantic_metadata: Sequence[dict[str, Any]] | None = None,
     intent_assessments: Sequence[Any] | None = None,
+    predictive_impact: Any = None,
+    drift_report: Any = None,
+    flakiness_report: Any = None,
+    dependency_report: Any = None,
 ) -> CorrelatedReport:
     """Correlate outputs across Departments A–E into an integrity-hashed CorrelatedReport."""
     policy = RedactionPolicy()
@@ -96,6 +100,26 @@ def build_correlated_report(
         if intent_assessments is not None
         else None
     )
+    clean_predictive = (
+        redact_preserving_schema(_as_dict(predictive_impact), policy)
+        if predictive_impact is not None
+        else None
+    )
+    clean_drift = (
+        redact_preserving_schema(_as_dict(drift_report), policy)
+        if drift_report is not None
+        else None
+    )
+    clean_flakiness = (
+        redact_preserving_schema(_as_dict(flakiness_report), policy)
+        if flakiness_report is not None
+        else None
+    )
+    clean_dependency = (
+        redact_preserving_schema(_as_dict(dependency_report), policy)
+        if dependency_report is not None
+        else None
+    )
 
     graph = build_evidence_graph(
         source_change=source_change,
@@ -111,6 +135,10 @@ def build_correlated_report(
         bisect_result=clean_bisect,
         refactor_items=refactor_items,
         intent_assessments=clean_intent,
+        predictive_impact=clean_predictive,
+        drift_report=clean_drift,
+        flakiness_report=clean_flakiness,
+        dependency_report=clean_dependency,
     )
 
     # Index nodes and adjacency for related_evidence_ids
@@ -441,6 +469,15 @@ def build_correlated_report(
             "contradiction_count": len(graph.contradictions),
             "timeline_count": len(graph.timeline),
             "epistemic_counts": graph_dict.get("summary", {}).get("epistemic_counts", {}),
+            "predictive_impact_count": len(clean_predictive.get("symbol_scores") or ()) if clean_predictive else 0,
+            "drift_alert_count": len(clean_drift.get("alerts") or ()) if clean_drift else 0,
+            "flakiness_finding_count": (
+                sum(1 for fl in (clean_flakiness.get("findings") or ()) if isinstance(fl, dict) and fl.get("flaky"))
+                + len(clean_flakiness.get("static_hints") or ())
+                if clean_flakiness
+                else 0
+            ),
+            "dependency_risk_count": len(clean_dependency.get("findings") or ()) if clean_dependency else 0,
         }
     )
     limitations = (

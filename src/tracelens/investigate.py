@@ -37,9 +37,13 @@ from tracelens.correlation.graph import (
     redact_preserving_schema,
 )
 from tracelens.correlation.refactor import RefactorVerificationItem, verify_refactor
+from tracelens.dependencies.analyzer import analyze_dependencies
+from tracelens.drift.monitor import detect_behavioural_drift
+from tracelens.flakiness.analyzer import analyze_flakiness
 from tracelens.history_intel.bisect import SemanticBisectResult, semantic_bisect
 from tracelens.history_intel.commits import _extract_callables, analyze_commit_diff
 from tracelens.history_intel.evolution import SymbolEvolutionTimeline, track_symbol_evolution
+from tracelens.impact.scorer import compute_predictive_impact
 from tracelens.intent.evaluator import evaluate_intent
 from tracelens.intent.loader import load_intent_contract
 from tracelens.mutation.coverage import _detect_runner, build_coverage_details
@@ -616,6 +620,10 @@ def run_investigation(
     intent_contract_path: str | None = None,
     intent_contract: ChangeIntentContract | None = None,
     export_capsule_path: str | None = None,
+    check_drift: bool = False,
+    include_flakiness: bool = False,
+    run_flakiness: bool = False,
+    include_dependencies: bool = False,
 ) -> InvestigationResult:
     """Orchestrate Departments A-F into a unified, evidence-linked InvestigationResult."""
     if not isinstance(repo_root, str) or "\x00" in repo_root:
@@ -660,12 +668,12 @@ def run_investigation(
     validate_git_ref(head_rev)
 
     if policy is not None:
-        if not policy.allow_execution and (run_runtime or run_mutation or synth_tests):
+        if not policy.allow_execution and (run_runtime or run_mutation or synth_tests or run_flakiness):
             raise ValueError("Target code or test execution requested but disallowed by ExecutionPolicy.")
         effective_policy = policy
     else:
         effective_policy = ExecutionPolicy(
-            allow_execution=bool(run_runtime or run_mutation or synth_tests),
+            allow_execution=bool(run_runtime or run_mutation or synth_tests or run_flakiness),
             limits=ResourceLimits(),
             allow_runtime_tracing=bool(run_runtime),
             allow_mutation_execution=bool(run_mutation or synth_tests),
@@ -1162,6 +1170,78 @@ def run_investigation(
         redact_preserving_schema(ia.to_dict(), redaction) for ia in raw_intent_assessments
     )
 
+    # =========================================================================
+    # Stage 2 Intelligence Subsystems (C1-C4)
+    # =========================================================================
+    # C1 Predictive Impact (safe AST/graph/history computation; runs by default)
+    predictive_impact_obj = compute_predictive_impact(
+        repo_real,
+        base_rev=base_rev,
+        head_rev=head_rev,
+        src=rel_src,
+        source_change=source_change,
+        project_graph=project_graph,
+        tree_diff=tree_diff,
+        impact=impact,
+        runtime_records=runtime_records,
+        mutation_results=mutation_results,
+        semantic_verdicts=semantic_verdicts,
+        semantic_metadata=semantic_metadata,
+        max_commits=max_commits,
+    )
+
+    # C2 Behavioural Drift (runs passively when default baseline + complete runs exist, or check_drift=True)
+    drift_report_obj = None
+    drift_report_dict: dict[str, Any] | None = None
+    baseline_default_path = os.path.join(repo_real, ".tracelens", "baselines", "default.json")
+    has_complete_runs = any(
+        not r.corrupt and not r.timed_out and not r.interrupted and r.complete
+        for r in runtime_records
+    )
+    if check_drift or (os.path.isfile(baseline_default_path) and has_complete_runs):
+        drift_report_obj = detect_behavioural_drift(
+            repo_real,
+            baseline_label="default",
+            runs=all_runs,
+        )
+        drift_report_dict = redact_preserving_schema(drift_report_obj.to_dict(), redaction)
+
+    # C3 Flakiness & Nondeterminism (static_only by default when opted in; live only with run_flakiness + allow_execution)
+    flakiness_report_obj = None
+    flakiness_report_dict: dict[str, Any] | None = None
+    if run_flakiness:
+        flakiness_report_obj = analyze_flakiness(
+            repo_real,
+            tests_dir=rel_tests,
+            runs=3,
+            runner="auto",
+            policy=effective_policy,
+            static_only=False,
+        )
+        flakiness_report_dict = redact_preserving_schema(flakiness_report_obj.to_dict(), redaction)
+    elif include_flakiness or run_mutation:
+        flakiness_report_obj = analyze_flakiness(
+            repo_real,
+            tests_dir=rel_tests,
+            runs=3,
+            runner="auto",
+            policy=effective_policy,
+            static_only=True,
+        )
+        flakiness_report_dict = redact_preserving_schema(flakiness_report_obj.to_dict(), redaction)
+
+    # C4 Dependency Behaviour Intelligence (offline-safe; runs when include_dependencies=True)
+    dependency_report_obj = None
+    dependency_report_dict: dict[str, Any] | None = None
+    if include_dependencies:
+        dependency_report_obj = analyze_dependencies(
+            repo_real,
+            base_rev=base_rev if (is_git and base_rev != head_rev) else None,
+            head_rev=head_rev if (is_git and base_rev != head_rev) else None,
+            src=rel_src,
+        )
+        dependency_report_dict = redact_preserving_schema(dependency_report_obj.to_dict(), redaction)
+
     correlated_report = build_correlated_report(
         repo_real,
         source_change=source_change,
@@ -1177,6 +1257,10 @@ def run_investigation(
         bisect_result=primary_bisect,
         refactor_items=refactor_items or None,
         intent_assessments=intent_assessments_tuple or None,
+        predictive_impact=predictive_impact_obj,
+        drift_report=drift_report_obj,
+        flakiness_report=flakiness_report_obj,
+        dependency_report=dependency_report_obj,
     )
 
     changed_tests_files = [
@@ -1218,6 +1302,7 @@ def run_investigation(
     )
     source_graph_dict = redact_preserving_schema(project_graph.to_dict(), redaction)
     impact_dict = redact_preserving_schema(impact.to_dict(), redaction)
+    impact_dict["predictive_impact"] = redact_preserving_schema(predictive_impact_obj.to_dict(), redaction)
     clean_mut_summary = redact_preserving_schema(mutation_summary, redaction)
 
     combined_limitations = tuple(
@@ -1249,6 +1334,9 @@ def run_investigation(
         classification_summary=classification_summary,
         limitations=combined_limitations,
         intent_assessments=intent_assessments_tuple,
+        drift_report=drift_report_dict,
+        flakiness_report=flakiness_report_dict,
+        dependency_report=dependency_report_dict,
         schema_version=INVESTIGATION_SCHEMA_VERSION,
     )
 
