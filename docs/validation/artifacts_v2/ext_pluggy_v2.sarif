@@ -1,0 +1,2143 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "SEM",
+              "name": "SemanticBehaviourAnalysis",
+              "shortDescription": {
+                "text": "Precision semantic equivalence or divergence finding."
+              },
+              "fullDescription": {
+                "text": "Reports solver-derived or replay-verified semantic equivalence, divergence, or undecided constructs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-26T04:43:40.160623+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/tmp/ext_repos/pluggy",
+            "gitRevision": "0484f3b0ac17c056a1ddcb0edf1cde924146b63f",
+            "reportSha256": "ffa06fb77e402693ab11cdfe2e46cbef3e32e87a0fe9f62af3b9510eccd1e77c",
+            "configSha256": "6680c94d174a0055be27057f3e4f41e81f3e810028059eb7ff1eccbc4f1ee2b8",
+            "inputSha256": "c7968581ac05275ccb216753e9b87dd98b0c679c993e1da460f3ff500a8e0543"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: ''.' in _tail' vs ''.' in _tail and (not is_staticmethod)': Comparison operator 'In' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0001",
+            "evidenceId": "EV-B-a25fd207d2b1",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Comparison operator 'In' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-23874c9fed0f",
+              "EV-A-1aa25950abb4",
+              "EV-E-a18ac94160df",
+              "EV-E-4f03080a7d3c"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 314
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-23874c9fed0f] Symbol pluggy._decorators: pluggy._decorators (module) at src/pluggy/_decorators.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 248
+                }
+              },
+              "message": {
+                "text": "[EV-A-1aa25950abb4] Symbol pluggy._decorators:varnames: pluggy._decorators:varnames (function) at src/pluggy/_decorators.py:248"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 314
+                }
+              },
+              "message": {
+                "text": "[EV-E-a18ac94160df] History unverified_change: varnames.assign:_is_class_method: src/pluggy/_decorators.py:314 (varnames.assign:_is_class_method) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 345
+                }
+              },
+              "message": {
+                "text": "[EV-E-4f03080a7d3c] History unverified_change: HookSpec.__init__(): src/pluggy/_decorators.py:345 (HookSpec.__init__()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def __init__(self, namespace: _Namespace, name: str, opts: HookspecOpts) -> None:\n    self.namespace = namespace\n    self.name = name\n    self.function: Callable[..., object] = getattr(namespace, name)\n    legacy_noself = inspect.isclass(namespace) and not isinstance(\n        inspect.getattr_static(namespace, name), staticmethod\n    )\n    self.argnames, self.kwargnames = varnames(\n        self.function, legacy_noself=legacy_noself\n    )\n    defaults = inspect.unwrap(self.function).__defaults__\n    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))\n    self.opts = opts\n    self.warn_on_impl = opts.get(\"warn_on_impl\")\n    self.warn_on_impl_args = opts.get(\"warn_on_impl_args\")' vs 'def __init__(self, namespace: _Namespace, name: str, opts: HookspecOpts) -> None:\n    self.namespace = namespace\n    self.name = name\n    self.function: Callable[..., object] = getattr(namespace, name)\n    is_staticmethod = isinstance(\n        inspect.getattr_static(namespace, name), staticmethod\n    )\n    self.argnames, self.kwargnames = varnames(\n        self.function,\n        legacy_noself=inspect.isclass(namespace) and not is_staticmethod,\n        is_staticmethod=is_staticmethod,\n    )\n    defaults = inspect.unwrap(self.function).__defaults__\n    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))\n    self.opts = opts\n    self.warn_on_impl = opts.get(\"warn_on_impl\")\n    self.warn_on_impl_args = opts.get(\"warn_on_impl_args\")': Mutating 'self.namespace' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0002",
+            "evidenceId": "EV-B-6118e5cd6fa1",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Mutating 'self.namespace' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-23874c9fed0f",
+              "EV-A-d9cdb372959d",
+              "EV-A-3222c8a22f2a",
+              "EV-E-a18ac94160df",
+              "EV-E-4f03080a7d3c"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 345
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-23874c9fed0f] Symbol pluggy._decorators: pluggy._decorators (module) at src/pluggy/_decorators.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 332
+                }
+              },
+              "message": {
+                "text": "[EV-A-d9cdb372959d] Symbol pluggy._decorators:HookSpec: pluggy._decorators:HookSpec (class) at src/pluggy/_decorators.py:332"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 345
+                }
+              },
+              "message": {
+                "text": "[EV-A-3222c8a22f2a] Symbol pluggy._decorators:HookSpec.__init__: pluggy._decorators:HookSpec.__init__ (method) at src/pluggy/_decorators.py:345"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 314
+                }
+              },
+              "message": {
+                "text": "[EV-E-a18ac94160df] History unverified_change: varnames.assign:_is_class_method: src/pluggy/_decorators.py:314 (varnames.assign:_is_class_method) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_decorators.py"
+                },
+                "region": {
+                  "startLine": 345
+                }
+              },
+              "message": {
+                "text": "[EV-E-4f03080a7d3c] History unverified_change: HookSpec.__init__(): src/pluggy/_decorators.py:345 (HookSpec.__init__()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def __init__(\n    self,\n    plugin: _Plugin,\n    plugin_name: str,\n    function: _HookImplFunction[object],\n    hook_impl_opts: HookimplOpts,\n) -> None:\n    \"\"\":meta private:\"\"\"\n    #: The hook implementation function.\n    self.function: Final = function\n    argnames, kwargnames = varnames(self.function)\n    #: The positional parameter names of ``function``.\n    self.argnames: Final = argnames\n    #: The keyword parameter names of ``function`` which declare defaults.\n    #: Keyword-only parameters are *not* included.\n    self.kwargnames: Final = kwargnames\n    #: The plugin which defined this hook implementation.\n    self.plugin: Final = plugin\n    #: The :class:`HookimplOpts` used to configure this hook implementation.\n    self.opts: Final = hook_impl_opts\n    #: The name of the plugin which defined this hook implementation.\n    self.plugin_name: Final = plugin_name\n    #: Whether the hook implementation is a :ref:`wrapper <hookwrapper>`.\n    self.wrapper: Final = hook_impl_opts[\"wrapper\"]\n    #: Whether the hook implementation is an :ref:`old-style wrapper\n    #: <old_style_hookwrappers>`.\n    self.hookwrapper: Final = hook_impl_opts[\"hookwrapper\"]\n    #: Whether validation against a hook specification is :ref:`optional\n    #: <optionalhook>`.\n    self.optionalhook: Final = hook_impl_opts[\"optionalhook\"]\n    #: Whether to try to order this hook implementation :ref:`first\n    #: <callorder>`.\n    self.tryfirst: Final = hook_impl_opts[\"tryfirst\"]\n    #: Whether to try to order this hook implementation :ref:`last\n    #: <callorder>`.\n    self.trylast: Final = hook_impl_opts[\"trylast\"]' vs 'def __init__(\n    self,\n    plugin: _Plugin,\n    plugin_name: str,\n    function: _HookImplFunction[object],\n    hook_impl_opts: HookimplOpts,\n    *,\n    is_staticmethod: bool = False,\n) -> None:\n    \"\"\":meta private:\"\"\"\n    #: The hook implementation function.\n    self.function: Final = function\n    argnames, kwargnames = varnames(self.function, is_staticmethod=is_staticmethod)\n    #: The positional parameter names of ``function``.\n    self.argnames: Final = argnames\n    #: The keyword parameter names of ``function`` which declare defaults.\n    #: Keyword-only parameters are *not* included.\n    self.kwargnames: Final = kwargnames\n    #: The plugin which defined this hook implementation.\n    self.plugin: Final = plugin\n    #: The :class:`HookimplOpts` used to configure this hook implementation.\n    self.opts: Final = hook_impl_opts\n    #: The name of the plugin which defined this hook implementation.\n    self.plugin_name: Final = plugin_name\n    #: Whether the hook implementation is a :ref:`wrapper <hookwrapper>`.\n    self.wrapper: Final = hook_impl_opts[\"wrapper\"]\n    #: Whether the hook implementation is an :ref:`old-style wrapper\n    #: <old_style_hookwrappers>`.\n    self.hookwrapper: Final = hook_impl_opts[\"hookwrapper\"]\n    #: Whether validation against a hook specification is :ref:`optional\n    #: <optionalhook>`.\n    self.optionalhook: Final = hook_impl_opts[\"optionalhook\"]\n    #: Whether to try to order this hook implementation :ref:`first\n    #: <callorder>`.\n    self.tryfirst: Final = hook_impl_opts[\"tryfirst\"]\n    #: Whether to try to order this hook implementation :ref:`last\n    #: <callorder>`.\n    self.trylast: Final = hook_impl_opts[\"trylast\"]': Mutating 'self.function' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0003",
+            "evidenceId": "EV-B-d1d7951e7e62",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Mutating 'self.function' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-81e0eccca4b1",
+              "EV-A-f06337d1e609",
+              "EV-A-7b4febb2609a",
+              "EV-E-36c14bc02406"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_impl.py"
+                },
+                "region": {
+                  "startLine": 43
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_impl.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-81e0eccca4b1] Symbol pluggy._impl: pluggy._impl (module) at src/pluggy/_impl.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_impl.py"
+                },
+                "region": {
+                  "startLine": 26
+                }
+              },
+              "message": {
+                "text": "[EV-A-f06337d1e609] Symbol pluggy._impl:HookImpl: pluggy._impl:HookImpl (class) at src/pluggy/_impl.py:26"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_impl.py"
+                },
+                "region": {
+                  "startLine": 43
+                }
+              },
+              "message": {
+                "text": "[EV-A-7b4febb2609a] Symbol pluggy._impl:HookImpl.__init__: pluggy._impl:HookImpl.__init__ (method) at src/pluggy/_impl.py:43"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_impl.py"
+                },
+                "region": {
+                  "startLine": 43
+                }
+              },
+              "message": {
+                "text": "[EV-E-36c14bc02406] History unverified_change: HookImpl.__init__(): src/pluggy/_impl.py:43 (HookImpl.__init__()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def __init__(self, project_name: str) -> None:\n    #: The project name.\n    self.project_name: Final = project_name\n    self._name2plugin: Final[dict[str, _Plugin]] = {}\n    self._plugin_distinfo: Final[\n        list[tuple[_Plugin, importlib.metadata.Distribution]]\n    ] = []\n    #: The \"hook relay\", used to call a hook on all registered plugins.\n    #: See :ref:`calling`.\n    self.hook: Final = HookRelay()\n    #: The tracing entry point. See :ref:`tracing`.\n    self.trace: Final[_tracing.TagTracerSub] = _tracing.TagTracer().get(\n        \"pluginmanage\"\n    )\n    self._inner_hookexec = _multicall' vs 'def __init__(self, project_name: str) -> None:\n    #: The project name.\n    self.project_name: Final = project_name\n    self._name2plugin: Final[dict[str, _Plugin]] = {}\n    self._name2dist: Final[dict[str, importlib.metadata.Distribution]] = {}\n    #: The \"hook relay\", used to call a hook on all registered plugins.\n    #: See :ref:`calling`.\n    self.hook: Final = HookRelay()\n    #: The tracing entry point. See :ref:`tracing`.\n    self.trace: Final[_tracing.TagTracerSub] = _tracing.TagTracer().get(\n        \"pluginmanage\"\n    )\n    self._inner_hookexec = _multicall': Mutating 'self.project_name' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0004",
+            "evidenceId": "EV-B-5a2ba3987514",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Mutating 'self.project_name' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-6e538837e0a9",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-A-6e538837e0a9] Symbol pluggy._manager:PluginManager.__init__: pluggy._manager:PluginManager.__init__ (method) at src/pluggy/_manager.py:158"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def register(self, plugin: _Plugin, name: str | None = None) -> str | None:\n    \"\"\"Register a plugin and return its name.\n\n    :param name:\n        The name under which to register the plugin. If not specified, a\n        name is generated using :func:`get_canonical_name`.\n\n    :returns:\n        The plugin name. If the name is blocked from registering, returns\n        ``None``.\n\n    If the plugin is already registered, raises a :exc:`ValueError`.\n    \"\"\"\n    if plugin is None:\n        # Registering a `None` plugin causes problems (#731). However, some\n        # users are doing it, so can't error out (#749). Just ignore\n        # instead.\n        return None\n\n    plugin_name = name or self.get_canonical_name(plugin)\n\n    if plugin_name in self._name2plugin:\n        if self._name2plugin.get(plugin_name, -1) is None:\n            return None  # blocked plugin, return None to indicate no registration\n        raise ValueError(\n            \"Plugin name already registered: \"\n            f\"{plugin_name}={plugin}\\n{self._name2plugin}\"\n        )\n\n    if plugin in self._name2plugin.values():\n        raise ValueError(\n            \"Plugin already registered under a different name: \"\n            f\"{plugin_name}={plugin}\\n{self._name2plugin}\"\n        )\n\n    # Validate every hookimpl before changing any state, so a plugin that\n    # fails validation leaves the manager untouched.\n    hookimpls: list[tuple[str, HookImpl, bool]] = []\n    for attr_name in dir(plugin):\n        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)\n        if hookimpl_opts is not None:\n            normalize_hookimpl_opts(hookimpl_opts)\n            found = _static_hook_attr(plugin, attr_name)\n            # Only reachable when a subclass overrode parse_hookimpl_opts\n            # to claim an attribute pluggy cannot bind.\n            assert found is not None, (\n                f\"{plugin!r}.{attr_name} is not a hookable attribute\"\n            )\n            method: _HookImplFunction[object] = found[1]\n            hookimpl = HookImpl(plugin, plugin_name, method, hookimpl_opts)\n            hook_name = hookimpl_opts.get(\"specname\") or attr_name\n            hook: HookCaller | None = getattr(self.hook, hook_name, None)\n            verified = False\n            if hook is not None and hook.has_spec():\n                self._verify_hook(hook, hookimpl)\n                verified = True\n            hookimpls.append((hook_name, hookimpl, verified))\n\n    self._name2plugin[plugin_name] = plugin\n    for hook_name, hookimpl, verified in hookimpls:\n        hook = getattr(self.hook, hook_name, None)\n        if hook is None:\n            hook = HookCaller(hook_name, self._hookexec)\n            setattr(self.hook, hook_name, hook)\n        elif not verified and hook.has_spec():\n            # An earlier impl's historic replay added this spec after the\n            # first pass. Failing here leaves the plugin partially\n            # registered, but only user code during replay can get here.\n            self._verify_hook(hook, hookimpl)\n        hook._maybe_apply_history(hookimpl)\n        hook._add_hookimpl(hookimpl)\n    return plugin_name' vs 'def register(self, plugin: _Plugin, name: str | None = None) -> str | None:\n    \"\"\"Register a plugin and return its name.\n\n    :param name:\n        The name under which to register the plugin. If not specified, a\n        name is generated using :func:`get_canonical_name`.\n\n    :returns:\n        The plugin name. If the name is blocked from registering, returns\n        ``None``.\n\n    If the plugin is already registered, raises a :exc:`ValueError`.\n    \"\"\"\n    if plugin is None:\n        # Registering a `None` plugin causes problems (#731). However, some\n        # users are doing it, so can't error out (#749). Just ignore\n        # instead.\n        return None\n\n    plugin_name = name or self.get_canonical_name(plugin)\n\n    if plugin_name in self._name2plugin:\n        if self._name2plugin.get(plugin_name, -1) is None:\n            return None  # blocked plugin, return None to indicate no registration\n        raise ValueError(\n            \"Plugin name already registered: \"\n            f\"{plugin_name}={plugin}\\n{self._name2plugin}\"\n        )\n\n    if plugin in self._name2plugin.values():\n        raise ValueError(\n            \"Plugin already registered under a different name: \"\n            f\"{plugin_name}={plugin}\\n{self._name2plugin}\"\n        )\n\n    # Validate every hookimpl before changing any state, so a plugin that\n    # fails validation leaves the manager untouched.\n    hookimpls: list[tuple[str, HookImpl, bool]] = []\n    for attr_name in dir(plugin):\n        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)\n        if hookimpl_opts is not None:\n            normalize_hookimpl_opts(hookimpl_opts)\n            found = _static_hook_attr(plugin, attr_name)\n            # Only reachable when a subclass overrode parse_hookimpl_opts\n            # to claim an attribute pluggy cannot bind.\n            assert found is not None, (\n                f\"{plugin!r}.{attr_name} is not a hookable attribute\"\n            )\n            method: _HookImplFunction[object] = found[1]\n            hookimpl = HookImpl(\n                plugin,\n                plugin_name,\n                method,\n                hookimpl_opts,\n                is_staticmethod=isinstance(found[0], staticmethod),\n            )\n            hook_name = hookimpl_opts.get(\"specname\") or attr_name\n            hook: HookCaller | None = getattr(self.hook, hook_name, None)\n            verified = False\n            if hook is not None and hook.has_spec():\n                self._verify_hook(hook, hookimpl)\n                verified = True\n            hookimpls.append((hook_name, hookimpl, verified))\n\n    self._name2plugin[plugin_name] = plugin\n    for hook_name, hookimpl, verified in hookimpls:\n        hook = getattr(self.hook, hook_name, None)\n        if hook is None:\n            hook = HookCaller(hook_name, self._hookexec)\n            setattr(self.hook, hook_name, hook)\n        elif not verified and hook.has_spec():\n            # An earlier impl's historic replay added this spec after the\n            # first pass. Failing here leaves the plugin partially\n            # registered, but only user code during replay can get here.\n            self._verify_hook(hook, hookimpl)\n        hook._maybe_apply_history(hookimpl)\n        hook._add_hookimpl(hookimpl)\n    return plugin_name': Method call 'self.get_canonical_name()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0005",
+            "evidenceId": "EV-B-408badaaf67f",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self.get_canonical_name()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-fd2543cefae4",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-A-fd2543cefae4] Symbol pluggy._manager:PluginManager.register: pluggy._manager:PluginManager.register (method) at src/pluggy/_manager.py:183"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def unregister(\n    self, plugin: _Plugin | None = None, name: str | None = None\n) -> Any | None:\n    \"\"\"Unregister a plugin and all of its hook implementations.\n\n    The plugin can be specified either by the plugin object or the plugin\n    name. If both are specified, they must agree.\n\n    Returns the unregistered plugin, or ``None`` if not found.\n    \"\"\"\n    if name is None:\n        assert plugin is not None, \"one of name or plugin needs to be specified\"\n        name = self.get_name(plugin)\n        assert name is not None, \"plugin is not registered\"\n\n    if plugin is None:\n        plugin = self.get_plugin(name)\n        if plugin is None:\n            return None\n    else:\n        # Both given: hook callers are looked up by plugin but the registry\n        # entry is removed by name, so they must refer to the same plugin.\n        registered_plugin = self._name2plugin.get(name)\n        registered_name = self.get_name(plugin)\n        if (registered_plugin is not None and registered_plugin is not plugin) or (\n            registered_name is not None and registered_name != name\n        ):\n            raise ValueError(\n                f\"Plugin name {name!r} and plugin {plugin!r} do not agree\"\n                f\" (name is registered to {registered_plugin!r},\"\n                f\" plugin is registered as {registered_name!r})\"\n            )\n\n    hookcallers = self.get_hookcallers(plugin)\n    if hookcallers:\n        for hookcaller in hookcallers:\n            hookcaller._remove_plugin(plugin)\n\n    # if self._name2plugin[name] == None registration was blocked: ignore\n    if self._name2plugin.get(name) is not None:\n        del self._name2plugin[name]\n\n    return plugin' vs 'def unregister(\n    self, plugin: _Plugin | None = None, name: str | None = None\n) -> Any | None:\n    \"\"\"Unregister a plugin and all of its hook implementations.\n\n    The plugin can be specified either by the plugin object or the plugin\n    name. If both are specified, they must agree.\n\n    Returns the unregistered plugin, or ``None`` if not found.\n\n    :raises TypeError:\n        If neither ``plugin`` nor ``name`` is given.\n    :raises ValueError:\n        If ``plugin`` is given but is not registered.\n    \"\"\"\n    if name is None:\n        if plugin is None:\n            raise TypeError(\"one of name or plugin needs to be specified\")\n        name = self.get_name(plugin)\n        if name is None:\n            raise ValueError(\"plugin is not registered\")\n\n    if plugin is None:\n        plugin = self.get_plugin(name)\n        if plugin is None:\n            return None\n    else:\n        # Both given: hook callers are looked up by plugin but the registry\n        # entry is removed by name, so they must refer to the same plugin.\n        registered_plugin = self._name2plugin.get(name)\n        registered_name = self.get_name(plugin)\n        if (registered_plugin is not None and registered_plugin is not plugin) or (\n            registered_name is not None and registered_name != name\n        ):\n            raise ValueError(\n                f\"Plugin name {name!r} and plugin {plugin!r} do not agree\"\n                f\" (name is registered to {registered_plugin!r},\"\n                f\" plugin is registered as {registered_name!r})\"\n            )\n\n    hookcallers = self.get_hookcallers(plugin)\n    if hookcallers:\n        for hookcaller in hookcallers:\n            hookcaller._remove_plugin(plugin)\n\n    if not self.is_blocked(name):\n        self._name2plugin.pop(name, None)\n    self._name2dist.pop(name, None)\n\n    return plugin': Method call 'self.get_name()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0006",
+            "evidenceId": "EV-B-e5f283b8aa83",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self.get_name()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-8e963eb5781f",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-A-8e963eb5781f] Symbol pluggy._manager:PluginManager.unregister: pluggy._manager:PluginManager.unregister (method) at src/pluggy/_manager.py:285"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def load_setuptools_entrypoints(self, group: str, name: str | None = None) -> int:\n    \"\"\"Load modules from querying the specified setuptools ``group``.\n\n    :param group:\n        Entry point group to load plugins.\n    :param name:\n        If given, loads only plugins with the given ``name``.\n\n    :return:\n        The number of plugins loaded by this call.\n    \"\"\"\n    import importlib.metadata\n\n    count = 0\n    for dist in list(importlib.metadata.distributions()):\n        for ep in dist.entry_points:\n            if (\n                ep.group != group\n                or (name is not None and ep.name != name)\n                # already registered\n                or self.has_plugin(ep.name)\n                or self.is_blocked(ep.name)\n            ):\n                continue\n            plugin = ep.load()\n            self.register(plugin, name=ep.name)\n            self._plugin_distinfo.append((plugin, dist))\n            count += 1\n    return count' vs 'def load_setuptools_entrypoints(self, group: str, name: str | None = None) -> int:\n    \"\"\"Load modules from querying the specified setuptools ``group``.\n\n    :param group:\n        Entry point group to load plugins.\n    :param name:\n        If given, loads only plugins with the given ``name``.\n\n    :return:\n        The number of plugins loaded by this call.\n    \"\"\"\n    import importlib.metadata\n\n    count = 0\n    for dist in list(importlib.metadata.distributions()):\n        for ep in dist.entry_points:\n            if (\n                ep.group != group\n                or (name is not None and ep.name != name)\n                # already registered\n                or self.has_plugin(ep.name)\n                or self.is_blocked(ep.name)\n            ):\n                continue\n            plugin = ep.load()\n            plugin_name = self.register(plugin, name=ep.name)\n            if plugin_name is None:\n                continue\n            self._name2dist[plugin_name] = dist\n            count += 1\n    return count': Method call 'self.has_plugin()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0007",
+            "evidenceId": "EV-B-4c1ed517c80d",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self.has_plugin()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-49da69489a35",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-A-49da69489a35] Symbol pluggy._manager:PluginManager.load_setuptools_entrypoints: pluggy._manager:PluginManager.load_setuptools_entrypoints (method) at src/pluggy/_manager.py:508"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def list_plugin_distinfo(self) -> list[tuple[_Plugin, DistFacade]]:\n    \"\"\"Return a list of (plugin, distinfo) pairs for all\n    setuptools-registered plugins.\n\n    .. note::\n        The distinfo objects are wrapped with :class:`~pluggy._compat.DistFacade`\n        for backward compatibility with the legacy pkg_resources API.\n        Prefer :meth:`list_plugin_distributions` for raw\n        :class:`importlib.metadata.Distribution` objects.\n    \"\"\"\n    from ._compat import DistFacade\n\n    return [(plugin, DistFacade(dist)) for plugin, dist in self._plugin_distinfo]' vs 'def list_plugin_distinfo(self) -> list[tuple[_Plugin, DistFacade]]:\n    \"\"\"Return a list of (plugin, distinfo) pairs for all\n    setuptools-registered plugins.\n\n    .. note::\n        The distinfo objects are wrapped with :class:`~pluggy._compat.DistFacade`\n        for backward compatibility with the legacy pkg_resources API.\n        Prefer :meth:`list_plugin_distributions` for raw\n        :class:`importlib.metadata.Distribution` objects.\n    \"\"\"\n    from ._compat import DistFacade\n\n    return [\n        (plugin, DistFacade(dist))\n        for plugin, dist in self.list_plugin_distributions()\n    ]': Statement 'ImportFrom' is outside the CFG liftable subset."
+          },
+          "properties": {
+            "findingId": "SEM-0008",
+            "evidenceId": "EV-B-af33ea28221b",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Statement 'ImportFrom' is outside the CFG liftable subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-bc183dd91d7d",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-A-bc183dd91d7d] Symbol pluggy._manager:PluginManager.list_plugin_distinfo: pluggy._manager:PluginManager.list_plugin_distinfo (method) at src/pluggy/_manager.py:540"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def list_plugin_distributions(\n    self,\n) -> list[tuple[_Plugin, importlib.metadata.Distribution]]:\n    \"\"\"Return a list of (plugin, distribution) pairs for all plugins\n    loaded via entry points.\n\n    .. versionadded:: 1.7\n    \"\"\"\n    return list(self._plugin_distinfo)' vs 'def list_plugin_distributions(\n    self,\n) -> list[tuple[_Plugin, importlib.metadata.Distribution]]:\n    \"\"\"Return a list of (plugin, distribution) pairs for all plugins\n    loaded via entry points.\n\n    .. versionadded:: 1.7\n    \"\"\"\n    return [\n        (self._name2plugin[name], dist) for name, dist in self._name2dist.items()\n    ]': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0009",
+            "evidenceId": "EV-B-6f1f44087fb6",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-eeef1d9d2e67",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-A-eeef1d9d2e67] Symbol pluggy._manager:PluginManager.list_plugin_distributions: pluggy._manager:PluginManager.list_plugin_distributions (method) at src/pluggy/_manager.py:557"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def enable_tracing(self) -> Callable[[], None]:\n    \"\"\"Enable tracing of hook calls.\n\n    Returns an undo function which, when called, removes the added tracing.\n    \"\"\"\n    hooktrace = self.trace.root.get(\"hook\")\n\n    def before(\n        hook_name: str, methods: Sequence[HookImpl], kwargs: Mapping[str, object]\n    ) -> None:\n        hooktrace.root.indent += 1\n        hooktrace(hook_name, kwargs)\n\n    def after(\n        outcome: Result[object],\n        hook_name: str,\n        methods: Sequence[HookImpl],\n        kwargs: Mapping[str, object],\n    ) -> None:\n        if outcome.exception is None:\n            hooktrace(\"finish\", hook_name, \"-->\", outcome.get_result())\n        hooktrace.root.indent -= 1\n\n    return self.add_hookcall_monitoring(before, after)' vs 'def enable_tracing(self) -> Callable[[], None]:\n    \"\"\"Enable tracing of hook calls.\n\n    Returns an undo function which, when called, removes the added tracing.\n    \"\"\"\n    hooktrace = self.trace.root.get(\"hook\")\n\n    def before(\n        hook_name: str, methods: Sequence[HookImpl], kwargs: Mapping[str, object]\n    ) -> None:\n        hooktrace.root.indent += 1\n        hooktrace(hook_name, kwargs)\n\n    def after(\n        outcome: Result[object],\n        hook_name: str,\n        methods: Sequence[HookImpl],\n        kwargs: Mapping[str, object],\n    ) -> None:\n        if outcome.exception is None:\n            # The trailing {} ends the message: without it a dict result\n            # would be listed as if it were the call's arguments.\n            hooktrace(\"finish\", hook_name, \"-->\", outcome.get_result(), {})\n        hooktrace.root.indent -= 1\n\n    return self.add_hookcall_monitoring(before, after)': Method call 'self.add_hookcall_monitoring()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0010",
+            "evidenceId": "EV-B-7729c4bb36ab",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self.add_hookcall_monitoring()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-b3f9673ea505",
+              "EV-A-6cb2045c29bd",
+              "EV-A-12889ddb0eb6",
+              "EV-E-366f2936d6b5",
+              "EV-E-4ddb1d719c47",
+              "EV-E-86357da46fef",
+              "EV-E-ddaeab86f6cf",
+              "EV-E-564f628e492c",
+              "EV-E-4cac1d28f50f",
+              "EV-E-41cceaad9d18"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-b3f9673ea505] Symbol pluggy._manager: pluggy._manager (module) at src/pluggy/_manager.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 141
+                }
+              },
+              "message": {
+                "text": "[EV-A-6cb2045c29bd] Symbol pluggy._manager:PluginManager: pluggy._manager:PluginManager (class) at src/pluggy/_manager.py:141"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-A-12889ddb0eb6] Symbol pluggy._manager:PluginManager.enable_tracing: pluggy._manager:PluginManager.enable_tracing (method) at src/pluggy/_manager.py:625"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 158
+                }
+              },
+              "message": {
+                "text": "[EV-E-366f2936d6b5] History unverified_change: PluginManager.__init__(): src/pluggy/_manager.py:158 (PluginManager.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 183
+                }
+              },
+              "message": {
+                "text": "[EV-E-4ddb1d719c47] History unverified_change: PluginManager.register(): src/pluggy/_manager.py:183 (PluginManager.register()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 285
+                }
+              },
+              "message": {
+                "text": "[EV-E-86357da46fef] History unverified_change: PluginManager.unregister(): src/pluggy/_manager.py:285 (PluginManager.unregister()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 508
+                }
+              },
+              "message": {
+                "text": "[EV-E-ddaeab86f6cf] History unverified_change: PluginManager.load_setuptools_entrypoints(): src/pluggy/_manager.py:508 (PluginManager.load_setuptools_entrypoints()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 540
+                }
+              },
+              "message": {
+                "text": "[EV-E-564f628e492c] History unverified_change: PluginManager.list_plugin_distinfo(): src/pluggy/_manager.py:540 (PluginManager.list_plugin_distinfo()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 557
+                }
+              },
+              "message": {
+                "text": "[EV-E-4cac1d28f50f] History unverified_change: PluginManager.list_plugin_distributions(): src/pluggy/_manager.py:557 (PluginManager.list_plugin_distributions()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_manager.py"
+                },
+                "region": {
+                  "startLine": 625
+                }
+              },
+              "message": {
+                "text": "[EV-E-41cceaad9d18] History unverified_change: PluginManager.enable_tracing(): src/pluggy/_manager.py:625 (PluginManager.enable_tracing()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def _safe_str(obj: object) -> str:\n    \"\"\"``str(obj)`` for tracing, with a failing ``__str__`` rendered, not raised.\n\n    The result has lone surrogates escaped, so any text writer accepts it.\n    \"\"\"\n    try:\n        text = str(obj)\n    except Exception as exc:\n        text = _describe_failure(exc, obj, \"str\")\n    return _escape_surrogates(text)' vs 'def _safe_str(obj: object) -> str:\n    return _safe(str, obj, \"str\")': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0011",
+            "evidenceId": "EV-B-625368d52af8",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-51d688eddd4e",
+              "EV-A-d69058242b6b",
+              "EV-E-6c1a2c528e6e",
+              "EV-E-ed092c75316b",
+              "EV-E-d02ffb6724c1",
+              "EV-E-69ddee57a063"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 52
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-51d688eddd4e] Symbol pluggy._tracing: pluggy._tracing (module) at src/pluggy/_tracing.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 52
+                }
+              },
+              "message": {
+                "text": "[EV-A-d69058242b6b] Symbol pluggy._tracing:_safe_str: pluggy._tracing:_safe_str (function) at src/pluggy/_tracing.py:52"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 52
+                }
+              },
+              "message": {
+                "text": "[EV-E-6c1a2c528e6e] History unverified_change: _safe_str(): src/pluggy/_tracing.py:52 (_safe_str()) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 56
+                }
+              },
+              "message": {
+                "text": "[EV-E-ed092c75316b] History unverified_change: _safe_repr(): src/pluggy/_tracing.py:56 (_safe_repr()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 70
+                }
+              },
+              "message": {
+                "text": "[EV-E-d02ffb6724c1] History unverified_change: _render_value(): src/pluggy/_tracing.py:70 (_render_value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 94
+                }
+              },
+              "message": {
+                "text": "[EV-E-69ddee57a063] History unverified_change: TagTracer._format_message(): src/pluggy/_tracing.py:94 (TagTracer._format_message()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def _safe_repr(obj: object) -> str:\n    \"\"\"``repr(obj)`` for tracing, with a failing ``__repr__`` rendered, not raised.\n\n    The result has lone surrogates escaped, so any text writer accepts it.\n    \"\"\"\n    try:\n        text = repr(obj)\n    except Exception as exc:\n        text = _describe_failure(exc, obj, \"repr\")\n    return _escape_surrogates(text)' vs 'def _safe_repr(obj: object) -> str:\n    return _safe(repr, obj, \"repr\")': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0012",
+            "evidenceId": "EV-B-984e208f7730",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-51d688eddd4e",
+              "EV-A-044be3767b03",
+              "EV-E-6c1a2c528e6e",
+              "EV-E-ed092c75316b",
+              "EV-E-d02ffb6724c1",
+              "EV-E-69ddee57a063"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 56
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-51d688eddd4e] Symbol pluggy._tracing: pluggy._tracing (module) at src/pluggy/_tracing.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 56
+                }
+              },
+              "message": {
+                "text": "[EV-A-044be3767b03] Symbol pluggy._tracing:_safe_repr: pluggy._tracing:_safe_repr (function) at src/pluggy/_tracing.py:56"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 52
+                }
+              },
+              "message": {
+                "text": "[EV-E-6c1a2c528e6e] History unverified_change: _safe_str(): src/pluggy/_tracing.py:52 (_safe_str()) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 56
+                }
+              },
+              "message": {
+                "text": "[EV-E-ed092c75316b] History unverified_change: _safe_repr(): src/pluggy/_tracing.py:56 (_safe_repr()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 70
+                }
+              },
+              "message": {
+                "text": "[EV-E-d02ffb6724c1] History unverified_change: _render_value(): src/pluggy/_tracing.py:70 (_render_value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 94
+                }
+              },
+              "message": {
+                "text": "[EV-E-69ddee57a063] History unverified_change: TagTracer._format_message(): src/pluggy/_tracing.py:94 (TagTracer._format_message()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def _render_value(obj: object) -> str:\n    \"\"\"Render a traced value, adding detail only where ``str`` is ambiguous.\"\"\"\n    # Before the str check: a StrEnum member is a str whose str() drops the name.\n    if isinstance(obj, (enum.Enum, os.PathLike)):\n        return _safe_repr(obj)\n    if isinstance(obj, str):\n        if len(obj.splitlines()) > 1:\n            return _safe_str(obj)\n        if _is_plain_token(obj):\n            return _safe_str(obj)\n        return _safe_repr(obj)\n    return _safe_str(obj)' vs 'def _render_value(obj: object) -> str:\n    \"\"\"Render a traced value, adding detail only where ``str`` is ambiguous.\"\"\"\n    # type(), not isinstance(): a Mock(spec=str) claims str through __class__.\n    cls = type(obj)\n    # Before the str check: a StrEnum member is a str whose str() drops the name.\n    if issubclass(cls, (enum.Enum, os.PathLike)):\n        return _safe_repr(obj)\n    if issubclass(cls, str):\n        text = cast(str, obj)\n        if len(text.splitlines()) > 1 or _is_plain_token(text):\n            return _safe_str(text)\n        return _safe_repr(text)\n    return _safe_str(obj)': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0013",
+            "evidenceId": "EV-B-8b3170e8ff18",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-51d688eddd4e",
+              "EV-A-dd8f3f7efda4",
+              "EV-E-6c1a2c528e6e",
+              "EV-E-ed092c75316b",
+              "EV-E-d02ffb6724c1",
+              "EV-E-69ddee57a063"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 70
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-51d688eddd4e] Symbol pluggy._tracing: pluggy._tracing (module) at src/pluggy/_tracing.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 70
+                }
+              },
+              "message": {
+                "text": "[EV-A-dd8f3f7efda4] Symbol pluggy._tracing:_render_value: pluggy._tracing:_render_value (function) at src/pluggy/_tracing.py:70"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 52
+                }
+              },
+              "message": {
+                "text": "[EV-E-6c1a2c528e6e] History unverified_change: _safe_str(): src/pluggy/_tracing.py:52 (_safe_str()) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 56
+                }
+              },
+              "message": {
+                "text": "[EV-E-ed092c75316b] History unverified_change: _safe_repr(): src/pluggy/_tracing.py:56 (_safe_repr()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 70
+                }
+              },
+              "message": {
+                "text": "[EV-E-d02ffb6724c1] History unverified_change: _render_value(): src/pluggy/_tracing.py:70 (_render_value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 94
+                }
+              },
+              "message": {
+                "text": "[EV-E-69ddee57a063] History unverified_change: TagTracer._format_message(): src/pluggy/_tracing.py:94 (TagTracer._format_message()) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def _format_message(self, tags: Sequence[str], args: Sequence[object]) -> str:\n    if isinstance(args[-1], dict):\n        extra = args[-1]\n        args = args[:-1]\n    else:\n        extra = {}\n\n    content = \" \".join(map(_safe_str, args))\n    indent = \"  \" * self.indent\n\n    lines = [f\"{indent}{content} [{':'.join(tags)}]\\n\"]\n\n    for name, value in extra.items():\n        rendered = _render_value(value)\n        # A bare \\r is a line break too: inline, the terminal would\n        # return to column 0 and overwrite the key.\n        body = rendered.splitlines()\n        if body in ([], [rendered]):\n            lines.append(f\"{indent}    {name}: {rendered}\\n\")\n        else:\n            lines.append(f\"{indent}    {name}:\\n\")\n            lines.extend(_format_block(indent, body))\n\n    return \"\".join(lines)' vs 'def _format_message(self, tags: Sequence[str], args: Sequence[object]) -> str:\n    if issubclass(type(args[-1]), dict):\n        extra = cast(dict[str, object], args[-1])\n        args = args[:-1]\n    else:\n        extra = {}\n\n    content = \" \".join(map(_safe_str, args))\n    indent = \"  \" * self.indent\n\n    lines = [f\"{indent}{content} [{':'.join(tags)}]\\n\"]\n\n    for name, value in extra.items():\n        rendered = _safe(_render_value, value, \"format\")\n        # A bare \\r is a line break too: inline, the terminal would\n        # return to column 0 and overwrite the key.\n        body = rendered.splitlines()\n        if body in ([], [rendered]):\n            lines.append(f\"{indent}    {name}: {rendered}\\n\")\n        else:\n            lines.append(f\"{indent}    {name}:\\n\")\n            lines.extend(_format_block(indent, body))\n\n    return \"\".join(lines)': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0014",
+            "evidenceId": "EV-B-e35b9fb1e6e9",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-51d688eddd4e",
+              "EV-A-32eddf9b1821",
+              "EV-A-998ada491d35",
+              "EV-E-6c1a2c528e6e",
+              "EV-E-ed092c75316b",
+              "EV-E-d02ffb6724c1",
+              "EV-E-69ddee57a063"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 94
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-51d688eddd4e] Symbol pluggy._tracing: pluggy._tracing (module) at src/pluggy/_tracing.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 85
+                }
+              },
+              "message": {
+                "text": "[EV-A-32eddf9b1821] Symbol pluggy._tracing:TagTracer: pluggy._tracing:TagTracer (class) at src/pluggy/_tracing.py:85"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 94
+                }
+              },
+              "message": {
+                "text": "[EV-A-998ada491d35] Symbol pluggy._tracing:TagTracer._format_message: pluggy._tracing:TagTracer._format_message (method) at src/pluggy/_tracing.py:94"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 52
+                }
+              },
+              "message": {
+                "text": "[EV-E-6c1a2c528e6e] History unverified_change: _safe_str(): src/pluggy/_tracing.py:52 (_safe_str()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 56
+                }
+              },
+              "message": {
+                "text": "[EV-E-ed092c75316b] History unverified_change: _safe_repr(): src/pluggy/_tracing.py:56 (_safe_repr()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 70
+                }
+              },
+              "message": {
+                "text": "[EV-E-d02ffb6724c1] History unverified_change: _render_value(): src/pluggy/_tracing.py:70 (_render_value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/pluggy/_tracing.py"
+                },
+                "region": {
+                  "startLine": 94
+                }
+              },
+              "message": {
+                "text": "[EV-E-69ddee57a063] History unverified_change: TagTracer._format_message(): src/pluggy/_tracing.py:94 (TagTracer._format_message()) -> unverified_change"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

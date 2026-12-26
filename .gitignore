@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+.eggs/
+build/
+dist/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.tox/
+
+# Node / React / Vite / Tauri
+node_modules/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+src-tauri/target/
+
+# SQLite & local runtime state
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+.tracelens/
+.mutasnap/
+
+# Ad-hoc generated reports & capsules (preserve docs/validation/artifacts*)
+/*.html
+/*.pdf
+/*.sarif
+/*.tlcapsule.json
+
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*credentials*.json
+*secrets*.json

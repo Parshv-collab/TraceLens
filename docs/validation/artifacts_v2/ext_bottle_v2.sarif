@@ -1,0 +1,2059 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "SEM",
+              "name": "SemanticBehaviourAnalysis",
+              "shortDescription": {
+                "text": "Precision semantic equivalence or divergence finding."
+              },
+              "fullDescription": {
+                "text": "Reports solver-derived or replay-verified semantic equivalence, divergence, or undecided constructs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-26T04:44:39.131628+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/tmp/ext_repos/bottle",
+            "gitRevision": "4bf4816ab20852a333c72a535b8b8579b4043522",
+            "reportSha256": "65df6ccdb77fd7cfc05a7422e8f73d54ea5bb3627468c72f70771e557df56311",
+            "configSha256": "02a45fa38152f96525f2f43d50128acc6ae0266a110085117a26fbee7bafc27b",
+            "inputSha256": "ab2d48f4d376995640aec36e19c829442732b264731b1a0691504aa3cf860a12"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'key.title().replace('_', '-')' vs 'key.strip().title().replace('_', '-')': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0001",
+            "evidenceId": "EV-B-783ba5391ffe",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-c6571eb822f2",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-3c175a0bb16c",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1558
+                }
+              },
+              "message": {
+                "text": "[EV-A-c6571eb822f2] Symbol bottle:_hkey: bottle:_hkey (function) at bottle.py:1558"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-3c175a0bb16c] Evolution _hkey (unverified_change): bottle.py:_hkey at 8ec5fe29 -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def _cast(self, out, peek=None):\n    \"\"\" Try to convert the parameter into something WSGI compatible and set\n        correct HTTP headers when possible.\n        Support: False, bytes/bytearray, str, dict, HTTPResponse, HTTPError,\n        file-like, iterable of bytes/bytearray or str instances.\n    \"\"\"\n\n    # Empty output is done here\n    if not out:\n        if 'Content-Length' not in response:\n            response['Content-Length'] = 0\n        return []\n    # Join lists of byte or unicode strings. Mixed lists are NOT supported\n    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):\n        out = out[0][0:0].join(out)  # b'abc'[0:0] -> b''\n    # Encode unicode strings\n    if isinstance(out, str):\n        out = out.encode(response.charset)\n    # Byte Strings are just returned\n    if isinstance(out, bytes):\n        if 'Content-Length' not in response:\n            response['Content-Length'] = len(out)\n        return [out]\n    # HTTPError or HTTPException (recursive, because they may wrap anything)\n    # TODO: Handle these explicitly in handle() or make them iterable.\n    if isinstance(out, HTTPError):\n        out.apply(response)\n        out = self.error_handler.get(out.status_code,\n                                     self.default_error_handler)(out)\n        return self._cast(out)\n    if isinstance(out, HTTPResponse):\n        out.apply(response)\n        return self._cast(out.body)\n\n    # File-like objects.\n    if hasattr(out, 'read'):\n        if 'wsgi.file_wrapper' in request.environ:\n            return request.environ['wsgi.file_wrapper'](out)\n        elif hasattr(out, 'close') or not hasattr(out, '__iter__'):\n            return WSGIFileWrapper(out)\n\n    # Handle Iterables. We peek into them to detect their inner type.\n    try:\n        iout = iter(out)\n        first = next(iout)\n        while not first:\n            first = next(iout)\n    except StopIteration:\n        _try_close(out)\n        return self._cast('')\n    except HTTPResponse as E:\n        first = E\n    except (KeyboardInterrupt, SystemExit, MemoryError):\n        raise\n    except Exception as error:\n        _try_close(out)\n        if not self.catchall: raise\n        first = HTTPError(500, 'Unhandled exception', error, format_exc())\n\n    # These are the inner types allowed in iterator or generator objects.\n    if isinstance(first, HTTPResponse):\n        return self._cast(first)\n    elif isinstance(first, bytes):\n        new_iter = itertools.chain([first], iout)\n    elif isinstance(first, str):\n        encoder = lambda x: x.encode(response.charset)\n        new_iter = map(encoder, itertools.chain([first], iout))\n    else:\n        _try_close(out)\n        msg = 'Unsupported response type: %s' % type(first)\n        return self._cast(HTTPError(500, msg))\n    if hasattr(out, 'close'):\n        new_iter = _closeiter(new_iter, out.close)\n    return new_iter' vs 'def _cast(self, out, peek=None):\n    \"\"\" Try to convert the parameter into something WSGI compatible and set\n        correct HTTP headers when possible.\n        Support: False, bytes/bytearray, str, dict, HTTPResponse, HTTPError,\n        file-like, iterable of bytes/bytearray or str instances.\n    \"\"\"\n\n    # Empty output is done here\n    if not out:\n        response._setdefault_header('Content-Length', \"0\")\n        return []\n    # Join lists of byte or unicode strings. Mixed lists are NOT supported\n    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):\n        out = out[0][0:0].join(out)  # b'abc'[0:0] -> b''\n    # Encode unicode strings\n    if isinstance(out, str):\n        out = out.encode(response.charset)\n    # Byte Strings are just returned\n    if isinstance(out, bytes):\n        response._setdefault_header('Content-Length', len(out))\n        return [out]\n    # HTTPError or HTTPException (recursive, because they may wrap anything)\n    # TODO: Handle these explicitly in handle() or make them iterable.\n    if isinstance(out, HTTPError):\n        out.apply(response)\n        out = self.error_handler.get(out.status_code,\n                                     self.default_error_handler)(out)\n        return self._cast(out)\n    if isinstance(out, HTTPResponse):\n        out.apply(response)\n        return self._cast(out.body)\n\n    # File-like objects.\n    if hasattr(out, 'read'):\n        if wrapper := request.environ.get('wsgi.file_wrapper'):\n            return wrapper(out)\n        elif hasattr(out, 'close') or not hasattr(out, '__iter__'):\n            return WSGIFileWrapper(out)\n\n    # Handle Iterables. We peek into them to detect their inner type.\n    try:\n        iout = iter(out)\n        first = next(iout)\n        while not first:\n            first = next(iout)\n    except StopIteration:\n        _try_close(out)\n        return self._cast('')\n    except HTTPResponse as E:\n        first = E\n    except (KeyboardInterrupt, SystemExit, MemoryError):\n        raise\n    except Exception as error:\n        _try_close(out)\n        if not self.catchall: raise\n        first = HTTPError(500, 'Unhandled exception', error, format_exc())\n\n    # These are the inner types allowed in iterator or generator objects.\n    if isinstance(first, HTTPResponse):\n        return self._cast(first)\n    elif isinstance(first, bytes):\n        new_iter = itertools.chain([first], iout)\n    elif isinstance(first, str):\n        encoder = lambda x: x.encode(response.charset)\n        new_iter = map(encoder, itertools.chain([first], iout))\n    else:\n        _try_close(out)\n        msg = 'Unsupported response type: %s' % type(first)\n        return self._cast(HTTPError(500, msg))\n    if hasattr(out, 'close'):\n        new_iter = _closeiter(new_iter, out.close)\n    return new_iter': Method call 'self._cast()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0002",
+            "evidenceId": "EV-B-4533247ded3a",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self._cast()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-fe9e701910d7",
+              "EV-A-737c9086f3a1",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-cc2268ba2c81",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 582
+                }
+              },
+              "message": {
+                "text": "[EV-A-fe9e701910d7] Symbol bottle:Bottle: bottle:Bottle (class) at bottle.py:582"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-A-737c9086f3a1] Symbol bottle:Bottle._cast: bottle:Bottle._cast (method) at bottle.py:980"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-cc2268ba2c81] Evolution Bottle._cast (unverified_change): bottle.py:Bottle._cast at cea0c9a5 -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 14,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def __init__(self, environ=None):\n    \"\"\" Wrap a WSGI environ dictionary. \"\"\"\n    #: The wrapped WSGI environ dictionary. This is the only real attribute.\n    #: All other attributes actually are read-only properties.\n    self.environ = {} if environ is None else environ\n    self.environ['bottle.request'] = self' vs 'def __init__(self, environ=None):\n    \"\"\" Wrap a WSGI environ dictionary. \"\"\"\n    #: The wrapped WSGI environ dictionary. This is the only real attribute.\n    #: All other attributes actually are read-only properties.\n    self.environ = env = {} if environ is None else environ\n    env['bottle.request'] = self': Mutating 'self.environ' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0003",
+            "evidenceId": "EV-B-3d67e7c3d88f",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Mutating 'self.environ' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-2293cb84bab6",
+              "EV-A-fb3f6ca50b16",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-40f0fbc817af",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1107
+                }
+              },
+              "message": {
+                "text": "[EV-A-2293cb84bab6] Symbol bottle:BaseRequest: bottle:BaseRequest (class) at bottle.py:1107"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-A-fb3f6ca50b16] Symbol bottle:BaseRequest.__init__: bottle:BaseRequest.__init__ (method) at bottle.py:1121"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-40f0fbc817af] Evolution BaseRequest.__init__ (unverified_change): bottle.py:BaseRequest.__init__ at cea0c9a5 -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 14,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: '@property\ndef headerlist(self):\n    \"\"\" WSGI conform list of (header, value) tuples. \"\"\"\n    out = []\n    headers = list(self._headers.items())\n    if 'Content-Type' not in self._headers:\n        headers.append(('Content-Type', [self.default_content_type]))\n    if self._status_code in self.bad_headers:\n        bad_headers = self.bad_headers[self._status_code]\n        headers = [h for h in headers if h[0] not in bad_headers]\n    out += [(name, val) for (name, vals) in headers for val in vals]\n    if self._cookies:\n        for c in self._cookies.values():\n            out.append(('Set-Cookie', _hval(c.OutputString())))\n    out = [(k, v.encode('utf8', 'surrogateescape').decode('latin1')) for (k, v) in out]\n    return out' vs '@property\ndef headerlist(self):\n    \"\"\" WSGI conform list of (header, value) tuples. \"\"\"\n    headers, out = self._headers, []\n    remove = self.bad_headers.get(self._status[0]) or ()\n    for name, values in headers.items():\n        if name in remove: continue\n        for value in values:\n            out.append((name, value if value.isascii() else value.encode('utf8', 'surrogateescape').decode('latin1')))\n    if 'Content-Type' not in headers and 'Content-Type' not in remove:\n        out.append(('Content-Type', self.default_content_type))\n    if self._cookies:\n        for c in self._cookies.values():\n            out.append(('Set-Cookie', c.OutputString()))\n    return out': AST construct 'List' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0004",
+            "evidenceId": "EV-B-6beab6038265",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'List' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-0669294bad1e",
+              "EV-A-bcfec084d8c6",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-d1eb694d55eb",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1590
+                }
+              },
+              "message": {
+                "text": "[EV-A-0669294bad1e] Symbol bottle:BaseResponse: bottle:BaseResponse (class) at bottle.py:1590"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-A-bcfec084d8c6] Symbol bottle:BaseResponse.headerlist: bottle:BaseResponse.headerlist (method) at bottle.py:1732"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-d1eb694d55eb] Evolution BaseResponse.headerlist (unverified_change): bottle.py:BaseResponse.headerlist at 775fd577 -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 14,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def __init__(\n    self,\n    stream,\n    boundary,\n    content_length=-1,\n    disk_limit=2 ** 30,\n    mem_limit=2 ** 20,\n    memfile_limit=2 ** 18,\n    buffer_size=2 ** 16,\n    charset=\"latin1\",\n):\n    self.stream = stream\n    self.boundary = boundary\n    self.content_length = content_length\n    self.disk_limit = disk_limit\n    self.memfile_limit = memfile_limit\n    self.mem_limit = min(mem_limit, self.disk_limit)\n    self.buffer_size = min(buffer_size, self.mem_limit)\n    self.charset = charset\n\n    if not boundary:\n        raise MultipartError(\"No boundary.\")\n\n    if self.buffer_size - 6 < len(boundary):  # \"--boundary--\\r\\n\"\n        raise MultipartError(\"Boundary does not fit into buffer_size.\")' vs 'def __init__(\n    self,\n    stream,\n    boundary,\n    content_length=-1,\n    disk_limit=2 ** 30,\n    mem_limit=2 ** 20,\n    memfile_limit=2 ** 18,\n    buffer_size=2 ** 16,\n    charset=\"utf-8\",\n):\n    self.stream = stream\n    self.boundary = boundary\n    self.content_length = content_length\n    self.disk_limit = disk_limit\n    self.memfile_limit = memfile_limit\n    self.mem_limit = min(mem_limit, self.disk_limit)\n    self.buffer_size = min(buffer_size, self.mem_limit)\n    self.charset = _safe_charset(charset, \"utf-8\")\n\n    if not boundary:\n        raise MultipartError(\"No boundary.\")\n\n    if self.buffer_size - 6 < len(boundary):  # \"--boundary--\\r\\n\"\n        raise MultipartError(\"Boundary does not fit into buffer_size.\")': Mutating 'self.stream' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0005",
+            "evidenceId": "EV-B-ef230bcb27c5",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Mutating 'self.stream' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-73584cfed03e",
+              "EV-A-7bb1bc091bc3",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3154
+                }
+              },
+              "message": {
+                "text": "[EV-A-73584cfed03e] Symbol bottle:_MultipartParser: bottle:_MultipartParser (class) at bottle.py:3154"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-A-7bb1bc091bc3] Symbol bottle:_MultipartParser.__init__: bottle:_MultipartParser.__init__ (method) at bottle.py:3155"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=\"latin1\"):\n    self.headerlist = []\n    self.headers = None\n    self.file = False\n    self.size = 0\n    self._buf = b\"\"\n    self.disposition = None\n    self.name = None\n    self.filename = None\n    self.content_type = None\n    self.charset = charset\n    self.memfile_limit = memfile_limit\n    self.buffer_size = buffer_size' vs 'def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=\"utf-8\"):\n    self.headerlist = []\n    self.headers = None\n    self.file = False\n    self.size = 0\n    self._buf = b\"\"\n    self.disposition = None\n    self.name = None\n    self.filename = None\n    self.content_type = None\n    self.charset = charset\n    self.memfile_limit = memfile_limit\n    self.buffer_size = buffer_size': Mutating 'self.headerlist' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0006",
+            "evidenceId": "EV-B-6b31c4a1733d",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Mutating 'self.headerlist' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-529295830e69",
+              "EV-A-5fc85956ef24",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3278
+                }
+              },
+              "message": {
+                "text": "[EV-A-529295830e69] Symbol bottle:_MultipartPart: bottle:_MultipartPart (class) at bottle.py:3278"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-A-5fc85956ef24] Symbol bottle:_MultipartPart.__init__: bottle:_MultipartPart.__init__ (method) at bottle.py:3279"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def write_header(self, line, nl):\n    line = str(line, self.charset)\n\n    if not nl:\n        raise MultipartError(\"Unexpected end of line in header.\")\n\n    if not line.strip():  # blank line -> end of header segment\n        self.finish_header()\n    elif line[0] in \" \\t\" and self.headerlist:\n        name, value = self.headerlist.pop()\n        self.headerlist.append((name, value + line.strip()))\n    else:\n        if \":\" not in line:\n            raise MultipartError(\"Syntax error in header: No colon.\")\n\n        name, value = line.split(\":\", 1)\n        self.headerlist.append((name.strip(), value.strip()))' vs 'def write_header(self, line, nl):\n    line = str(line, self.charset)\n\n    if not nl:\n        raise MultipartError(\"Unexpected end of line in header.\")\n\n    if not line.strip():  # blank line -> end of header segment\n        self.finish_header()\n    elif line[0] in \" \\t\":\n        raise MultipartError(\"Header continuation not supported\")\n    else:\n        if \":\" not in line:\n            raise MultipartError(\"Syntax error in header: No colon.\")\n\n        name, value = line.split(\":\", 1)\n        self.headerlist.append((name.strip(), value.strip()))': Method call 'self.finish_header()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0007",
+            "evidenceId": "EV-B-9024381c79f8",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self.finish_header()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-529295830e69",
+              "EV-A-bb3857d07783",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-e73535130900",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3278
+                }
+              },
+              "message": {
+                "text": "[EV-A-529295830e69] Symbol bottle:_MultipartPart: bottle:_MultipartPart (class) at bottle.py:3278"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-A-bb3857d07783] Symbol bottle:_MultipartPart.write_header: bottle:_MultipartPart.write_header (method) at bottle.py:3298"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-e73535130900] Evolution _MultipartPart.write_header (unverified_change): bottle.py:_MultipartPart.write_header at aba0c1a7 -> unverified_change"
+              }
+            },
+            {
+              "id": 14,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: '@property\ndef value(self):\n    \"\"\" Data decoded with the specified charset \"\"\"\n    return str(self.raw, self.charset)' vs '@property\ndef value(self):\n    \"\"\"Return the entire payload as a decoded text string.\n    Warning, this may consume a lot of memory, check :attr:`size` first.\"\"\"\n    return str(self.raw, _safe_charset(self.charset, \"utf-8\"))': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0008",
+            "evidenceId": "EV-B-41161c8869d1",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-de2fd21f9d36",
+              "EV-A-529295830e69",
+              "EV-A-346d70f3764a",
+              "EV-E-1a75f84120c6",
+              "EV-E-7c2e2439a66e",
+              "EV-E-1d2ea6d80ed0",
+              "EV-E-85461279165f",
+              "EV-E-1311d4c91939",
+              "EV-E-b32836074198",
+              "EV-E-bfaf808c75f1",
+              "EV-E-0a1b668b6ee4",
+              "EV-E-f28331efcf3c",
+              "EV-E-47b01d0223f4",
+              "EV-E-2da46ff8e382"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-de2fd21f9d36] Symbol bottle: bottle (module) at bottle.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3278
+                }
+              },
+              "message": {
+                "text": "[EV-A-529295830e69] Symbol bottle:_MultipartPart: bottle:_MultipartPart (class) at bottle.py:3278"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-A-346d70f3764a] Symbol bottle:_MultipartPart.value: bottle:_MultipartPart.value (method) at bottle.py:3368"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1562
+                }
+              },
+              "message": {
+                "text": "[EV-E-1a75f84120c6] History unverified_change: _hkey.return[0]: bottle.py:1562 (_hkey.return[0]) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 980
+                }
+              },
+              "message": {
+                "text": "[EV-E-7c2e2439a66e] History unverified_change: Bottle._cast(): bottle.py:980 (Bottle._cast()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1121
+                }
+              },
+              "message": {
+                "text": "[EV-E-1d2ea6d80ed0] History unverified_change: BaseRequest.__init__(): bottle.py:1121 (BaseRequest.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1732
+                }
+              },
+              "message": {
+                "text": "[EV-E-85461279165f] History unverified_change: BaseResponse.headerlist(): bottle.py:1732 (BaseResponse.headerlist()) -> unverified_change"
+              }
+            },
+            {
+              "id": 7,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3155
+                }
+              },
+              "message": {
+                "text": "[EV-E-1311d4c91939] History unverified_change: _MultipartParser.__init__(): bottle.py:3155 (_MultipartParser.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 8,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3279
+                }
+              },
+              "message": {
+                "text": "[EV-E-b32836074198] History unverified_change: _MultipartPart.__init__(): bottle.py:3279 (_MultipartPart.__init__()) -> unverified_change"
+              }
+            },
+            {
+              "id": 9,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3298
+                }
+              },
+              "message": {
+                "text": "[EV-E-bfaf808c75f1] History unverified_change: _MultipartPart.write_header(): bottle.py:3298 (_MultipartPart.write_header()) -> unverified_change"
+              }
+            },
+            {
+              "id": 10,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 3368
+                }
+              },
+              "message": {
+                "text": "[EV-E-0a1b668b6ee4] History unverified_change: _MultipartPart.value(): bottle.py:3368 (_MultipartPart.value()) -> unverified_change"
+              }
+            },
+            {
+              "id": 11,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-f28331efcf3c] Evolution _MultipartParser.__init__ (unverified_change): bottle.py:_MultipartParser.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 12,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-47b01d0223f4] Evolution _MultipartPart.__init__ (unverified_change): bottle.py:_MultipartPart.__init__ at 4bf4816a -> unverified_change"
+              }
+            },
+            {
+              "id": 13,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bottle.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-2da46ff8e382] Evolution _MultipartPart.value (unverified_change): bottle.py:_MultipartPart.value at 4bf4816a -> unverified_change"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

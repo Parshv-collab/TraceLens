@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>TraceLens — Behavioural Time-Machine Report</title>
+<style>
+  body{background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:24px;line-height:1.5}
+  .wrap{max-width:1160px;margin:0 auto}
+  h1,h2{color:#f8fafc;margin-top:28px}
+  .meta{font-family:monospace;font-size:12px;color:#94a3b8;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}
+  .card{background:#111827;border:1px solid #1e293b;border-radius:10px;padding:14px}
+  .c-val{font-size:24px;font-weight:700}
+  .c-lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+  .filter-bar{display:flex;flex-direction:column;gap:8px;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b;margin-bottom:14px}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .filter-lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;min-width:86px}
+  .filters button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+  .filters button.active{background:#0284c7;border-color:#38bdf8}
+  .search-input{background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 10px;width:100%;max-width:420px;font-size:13px}
+  .finding,.synth-box,.contra-card{background:#111827;border:1px solid #1e293b;border-radius:8px;padding:14px;margin:10px 0}
+  .contra-card.sev-error{border-color:#ef4444}
+  .contra-card.sev-warning{border-color:#f59e0b}
+  .f-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .f-title{font-weight:600;color:#f8fafc}
+  .f-loc{margin-left:auto;font-family:monospace;font-size:12px;color:#94a3b8}
+  .f-sum{margin-top:6px;color:#cbd5e1}
+  .meta-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pill{font-size:11px;font-family:monospace;background:#1e293b;color:#cbd5e1;padding:2px 7px;border-radius:4px}
+  .witness{margin-top:8px;font-size:13px;color:#34d399}
+  .rel-row{margin-top:6px;font-size:12px;color:#94a3b8}
+  .rel-id{background:#020617;padding:1px 5px;border-radius:4px;color:#38bdf8;font-size:11px}
+  .unc-list{margin:6px 0 0 18px;font-size:12px;color:#fbbf24}
+  .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .VERIFIED_OBSERVATION{background:#064e3b;color:#6ee7b7}
+  .RECOMMENDATION{background:#78350f;color:#fcd34d}
+  .HYPOTHESIS{background:#4c1d95;color:#ddd6fe}
+  .SOLVER_RESULT{background:#1e3a8a;color:#93c5fd}
+  .tbl-wrap{overflow-x:auto;margin-top:10px}
+  table{width:100%;border-collapse:collapse;background:#111827;border-radius:8px;overflow:hidden;font-size:12px}
+  th,td{border:1px solid #1e293b;padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#0f172a;color:#94a3b8;text-transform:uppercase;font-size:11px}
+  .mono{font-family:monospace}
+  .muted{color:#94a3b8;font-style:italic}
+  pre{background:#020617;padding:12px;border-radius:6px;overflow-x:auto;border:1px solid #1e293b}
+  ul{color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TraceLens — Behavioural Time-Machine Report</h1>
+  <div class="meta">
+    Report SHA-256: d4a25d47462f924a5975fea516d2729b8f4bba19d1a391150724639388f3752e |
+    Platform: v0.1.0 (schema 1.0.0) |
+    Git Rev: 4e111271b1494995708a9e878a10829b5e10c7ba |
+    Python: 3.14.4
+  </div>
+  <div class="grid"><div class="card"><div class="c-val" style="color:#38bdf8">1</div><div class="c-lbl">Findings</div></div><div class="card"><div class="c-val" style="color:#34d399">0</div><div class="c-lbl">Verified</div></div><div class="card"><div class="c-val" style="color:#fbbf24">0</div><div class="c-lbl">Recommendations</div></div><div class="card"><div class="c-val" style="color:#a78bfa">0</div><div class="c-lbl">Hypotheses</div></div><div class="card"><div class="c-val" style="color:#64748b">0</div><div class="c-lbl">Contradictions</div></div><div class="card"><div class="c-val" style="color:#22d3ee">154</div><div class="c-lbl">Evidence Nodes</div></div><div class="card"><div class="c-val" style="color:#c084fc">7</div><div class="c-lbl">Timeline Events</div></div></div>
+  
+  <h2>Detected Contradictions</h2><p class="muted">No cross-system contradictions detected.</p>
+  <h2>Evidence Provenance Graph</h2><svg viewBox="0 0 960 1664" width="100%" height="1664" style="background:#0f172a;border-radius:8px;">
+<defs><marker id="prov-arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#94a3b8"/></marker></defs>
+<text x="80.0" y="24" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept A</text>
+<text x="240.0" y="24" fill="#34d399" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept B</text>
+<text x="400.0" y="24" fill="#fbbf24" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept C</text>
+<text x="560.0" y="24" fill="#f472b6" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept D</text>
+<text x="720.0" y="24" fill="#a78bfa" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept E</text>
+<text x="880.0" y="24" fill="#fb7185" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept F</text>
+<line x1="80.0" y1="58.0" x2="80.0" y2="562.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bench.py contains symbol bench</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="604.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="646.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:author</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="688.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:autodoc_member_order</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="730.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:autodoc_preserve_defaults</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="772.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:autodoc_typehints</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="814.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:copyright</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="856.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:default_role</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="898.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:extensions</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="940.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:extlinks</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="982.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_context</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1024.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_favicon</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1066.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_logo</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1108.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_show_sourcelink</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1150.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_sidebars</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1192.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_static_path</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1234.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_theme</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1276.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_theme_options</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1318.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:html_title</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1360.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:intersphinx_mapping</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1402.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:project</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1444.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:release</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1486.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:singlehtml_sidebars</title></line>
+<line x1="80.0" y1="142.0" x2="80.0" y2="1528.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File docs/conf.py contains symbol docs.conf:version</title></line>
+<g><title>EV-A-8265ede3fe26 [directly_observed] bench.py (3 AST spans, sha256=a6ee8de538)</title><circle cx="80.0" cy="58.0" r="7" fill="#38bdf8"/><text x="80.0" y="74.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file bench.py</text></g>
+<g><title>EV-A-ad5417a570dd [directly_observed] setup.py (46 AST spans, sha256=5be9fbbf9f)</title><circle cx="80.0" cy="100.0" r="7" fill="#38bdf8"/><text x="80.0" y="116.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file setup.py</text></g>
+<g><title>EV-A-2be65a72ee7d [directly_observed] docs/conf.py (29 AST spans, sha256=c9c79f75ac)</title><circle cx="80.0" cy="142.0" r="7" fill="#38bdf8"/><text x="80.0" y="158.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/con..</text></g>
+<g><title>EV-A-e05996407dc1 [directly_observed] src/markupsafe/__init__.py (357 AST spans, sha256=310afadaab)</title><circle cx="80.0" cy="184.0" r="7" fill="#38bdf8"/><text x="80.0" y="200.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/mark..</text></g>
+<g><title>EV-A-b662efd8d693 [directly_observed] src/markupsafe/_native.py (7 AST spans, sha256=8522ecf099)</title><circle cx="80.0" cy="226.0" r="7" fill="#38bdf8"/><text x="80.0" y="242.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/mark..</text></g>
+<g><title>EV-A-c84692496edf [directly_observed] tests/__init__.py (0 AST spans, sha256=e3b0c44298)</title><circle cx="80.0" cy="268.0" r="7" fill="#38bdf8"/><text x="80.0" y="284.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/__..</text></g>
+<g><title>EV-A-3246058995dc [directly_observed] tests/conftest.py (23 AST spans, sha256=99538b3c47)</title><circle cx="80.0" cy="310.0" r="7" fill="#38bdf8"/><text x="80.0" y="326.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/co..</text></g>
+<g><title>EV-A-0a588e86e177 [directly_observed] tests/test_escape.py (36 AST spans, sha256=68b4dac1f2)</title><circle cx="80.0" cy="352.0" r="7" fill="#38bdf8"/><text x="80.0" y="368.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/te..</text></g>
+<g><title>EV-A-ef4424ddafc8 [directly_observed] tests/test_exception_custom_html.py (11 AST spans, sha256=cff8e9a73e)</title><circle cx="80.0" cy="394.0" r="7" fill="#38bdf8"/><text x="80.0" y="410.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/te..</text></g>
+<g><title>EV-A-b5764a5a024e [directly_observed] tests/test_ext_init.py (16 AST spans, sha256=d5cc39b15c)</title><circle cx="80.0" cy="436.0" r="7" fill="#38bdf8"/><text x="80.0" y="452.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/te..</text></g>
+<g><title>EV-A-843ebdb5521f [directly_observed] tests/test_leak.py (20 AST spans, sha256=5bd0872b0a)</title><circle cx="80.0" cy="478.0" r="7" fill="#38bdf8"/><text x="80.0" y="494.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/te..</text></g>
+<g><title>EV-A-42ebbbd07d36 [directly_observed] tests/test_markupsafe.py (220 AST spans, sha256=ade5101f1d)</title><circle cx="80.0" cy="520.0" r="7" fill="#38bdf8"/><text x="80.0" y="536.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file tests/te..</text></g>
+<g><title>EV-A-9aa6ba17248a [directly_observed] bench (module) at bench.py:1</title><circle cx="80.0" cy="562.0" r="7" fill="#38bdf8"/><text x="80.0" y="578.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bench</text></g>
+<g><title>EV-A-8234b31de5ab [directly_observed] docs.conf (module) at docs/conf.py:1</title><circle cx="80.0" cy="604.0" r="7" fill="#38bdf8"/><text x="80.0" y="620.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf</text></g>
+<g><title>EV-A-2848b2ea72ed [directly_observed] docs.conf:author (variable) at docs/conf.py:8</title><circle cx="80.0" cy="646.0" r="7" fill="#38bdf8"/><text x="80.0" y="662.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:aut..</text></g>
+<g><title>EV-A-0298d60097f9 [directly_observed] docs.conf:autodoc_member_order (variable) at docs/conf.py:21</title><circle cx="80.0" cy="688.0" r="7" fill="#38bdf8"/><text x="80.0" y="704.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:aut..</text></g>
+<g><title>EV-A-0b4b5159dac6 [directly_observed] docs.conf:autodoc_preserve_defaults (variable) at docs/conf.py:23</title><circle cx="80.0" cy="730.0" r="7" fill="#38bdf8"/><text x="80.0" y="746.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:aut..</text></g>
+<g><title>EV-A-440af28431d0 [directly_observed] docs.conf:autodoc_typehints (variable) at docs/conf.py:22</title><circle cx="80.0" cy="772.0" r="7" fill="#38bdf8"/><text x="80.0" y="788.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:aut..</text></g>
+<g><title>EV-A-a561b42c8843 [directly_observed] docs.conf:copyright (variable) at docs/conf.py:7</title><circle cx="80.0" cy="814.0" r="7" fill="#38bdf8"/><text x="80.0" y="830.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:cop..</text></g>
+<g><title>EV-A-f8ff62a0cefc [directly_observed] docs.conf:default_role (variable) at docs/conf.py:13</title><circle cx="80.0" cy="856.0" r="7" fill="#38bdf8"/><text x="80.0" y="872.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:def..</text></g>
+<g><title>EV-A-a5623ee9f71f [directly_observed] docs.conf:extensions (variable) at docs/conf.py:14</title><circle cx="80.0" cy="898.0" r="7" fill="#38bdf8"/><text x="80.0" y="914.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:ext..</text></g>
+<g><title>EV-A-f52002024df8 [directly_observed] docs.conf:extlinks (variable) at docs/conf.py:24</title><circle cx="80.0" cy="940.0" r="7" fill="#38bdf8"/><text x="80.0" y="956.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:ext..</text></g>
+<g><title>EV-A-9c2db4b00431 [directly_observed] docs.conf:html_context (variable) at docs/conf.py:36</title><circle cx="80.0" cy="982.0" r="7" fill="#38bdf8"/><text x="80.0" y="998.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-b3d2906a91cd [directly_observed] docs.conf:html_favicon (variable) at docs/conf.py:51</title><circle cx="80.0" cy="1024.0" r="7" fill="#38bdf8"/><text x="80.0" y="1040.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-8b6df9fbbe89 [directly_observed] docs.conf:html_logo (variable) at docs/conf.py:52</title><circle cx="80.0" cy="1066.0" r="7" fill="#38bdf8"/><text x="80.0" y="1082.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-ca956394afdd [directly_observed] docs.conf:html_show_sourcelink (variable) at docs/conf.py:54</title><circle cx="80.0" cy="1108.0" r="7" fill="#38bdf8"/><text x="80.0" y="1124.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-0fd4c532fcc4 [directly_observed] docs.conf:html_sidebars (variable) at docs/conf.py:45</title><circle cx="80.0" cy="1150.0" r="7" fill="#38bdf8"/><text x="80.0" y="1166.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-be734cfab35e [directly_observed] docs.conf:html_static_path (variable) at docs/conf.py:50</title><circle cx="80.0" cy="1192.0" r="7" fill="#38bdf8"/><text x="80.0" y="1208.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-3d6a770e3e0b [directly_observed] docs.conf:html_theme (variable) at docs/conf.py:34</title><circle cx="80.0" cy="1234.0" r="7" fill="#38bdf8"/><text x="80.0" y="1250.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-df308432d049 [directly_observed] docs.conf:html_theme_options (variable) at docs/conf.py:35</title><circle cx="80.0" cy="1276.0" r="7" fill="#38bdf8"/><text x="80.0" y="1292.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-4242805bd3a5 [directly_observed] docs.conf:html_title (variable) at docs/conf.py:53</title><circle cx="80.0" cy="1318.0" r="7" fill="#38bdf8"/><text x="80.0" y="1334.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:htm..</text></g>
+<g><title>EV-A-d186419c07b5 [directly_observed] docs.conf:intersphinx_mapping (variable) at docs/conf.py:28</title><circle cx="80.0" cy="1360.0" r="7" fill="#38bdf8"/><text x="80.0" y="1376.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:int..</text></g>
+<g><title>EV-A-b752915076d2 [directly_observed] docs.conf:project (variable) at docs/conf.py:6</title><circle cx="80.0" cy="1402.0" r="7" fill="#38bdf8"/><text x="80.0" y="1418.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:pro..</text></g>
+<g><title>EV-A-a11f7a977c0b [directly_observed] docs.conf:release (variable) at docs/conf.py:9</title><circle cx="80.0" cy="1444.0" r="7" fill="#38bdf8"/><text x="80.0" y="1460.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:rel..</text></g>
+<g><title>EV-A-38e33902da38 [directly_observed] docs.conf:singlehtml_sidebars (variable) at docs/conf.py:49</title><circle cx="80.0" cy="1486.0" r="7" fill="#38bdf8"/><text x="80.0" y="1502.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:sin..</text></g>
+<g><title>EV-A-c8499db0b8c7 [directly_observed] docs.conf:version (variable) at docs/conf.py:9</title><circle cx="80.0" cy="1528.0" r="7" fill="#38bdf8"/><text x="80.0" y="1544.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol docs.conf:ver..</text></g>
+</svg><div class="tbl-wrap"><table><thead><tr><th>Edge ID</th><th>Source</th><th>Relation</th><th>Target</th><th>Provenance Justification</th></tr></thead><tbody><tr><td class="mono">EDGE-881a850e9dcb</td><td class="mono">EV-A-8265ede3fe26</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9aa6ba17248a</td><td>File bench.py contains symbol bench</td></tr><tr><td class="mono">EDGE-bbbea93ba02f</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8234b31de5ab</td><td>File docs/conf.py contains symbol docs.conf</td></tr><tr><td class="mono">EDGE-1a3ff96c79f3</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2848b2ea72ed</td><td>File docs/conf.py contains symbol docs.conf:author</td></tr><tr><td class="mono">EDGE-5bfe2bca1a89</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0298d60097f9</td><td>File docs/conf.py contains symbol docs.conf:autodoc_member_order</td></tr><tr><td class="mono">EDGE-656ea0c67206</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0b4b5159dac6</td><td>File docs/conf.py contains symbol docs.conf:autodoc_preserve_defaults</td></tr><tr><td class="mono">EDGE-cbe1eeb69070</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-440af28431d0</td><td>File docs/conf.py contains symbol docs.conf:autodoc_typehints</td></tr><tr><td class="mono">EDGE-846a5612fa01</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a561b42c8843</td><td>File docs/conf.py contains symbol docs.conf:copyright</td></tr><tr><td class="mono">EDGE-9a58875d177e</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f8ff62a0cefc</td><td>File docs/conf.py contains symbol docs.conf:default_role</td></tr><tr><td class="mono">EDGE-5343b101ca3f</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a5623ee9f71f</td><td>File docs/conf.py contains symbol docs.conf:extensions</td></tr><tr><td class="mono">EDGE-5b38fb506628</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f52002024df8</td><td>File docs/conf.py contains symbol docs.conf:extlinks</td></tr><tr><td class="mono">EDGE-a618a1e898c4</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9c2db4b00431</td><td>File docs/conf.py contains symbol docs.conf:html_context</td></tr><tr><td class="mono">EDGE-2ba893ef500f</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b3d2906a91cd</td><td>File docs/conf.py contains symbol docs.conf:html_favicon</td></tr><tr><td class="mono">EDGE-33fc370b57e1</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8b6df9fbbe89</td><td>File docs/conf.py contains symbol docs.conf:html_logo</td></tr><tr><td class="mono">EDGE-b74a097a842c</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ca956394afdd</td><td>File docs/conf.py contains symbol docs.conf:html_show_sourcelink</td></tr><tr><td class="mono">EDGE-331ae3ece034</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0fd4c532fcc4</td><td>File docs/conf.py contains symbol docs.conf:html_sidebars</td></tr><tr><td class="mono">EDGE-e7b5ecbb939d</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-be734cfab35e</td><td>File docs/conf.py contains symbol docs.conf:html_static_path</td></tr><tr><td class="mono">EDGE-3a969300bc9f</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3d6a770e3e0b</td><td>File docs/conf.py contains symbol docs.conf:html_theme</td></tr><tr><td class="mono">EDGE-d6585a52f6a6</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-df308432d049</td><td>File docs/conf.py contains symbol docs.conf:html_theme_options</td></tr><tr><td class="mono">EDGE-e8e55cf21056</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4242805bd3a5</td><td>File docs/conf.py contains symbol docs.conf:html_title</td></tr><tr><td class="mono">EDGE-bb5d7ffb8192</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d186419c07b5</td><td>File docs/conf.py contains symbol docs.conf:intersphinx_mapping</td></tr><tr><td class="mono">EDGE-5e7a8b9efc50</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b752915076d2</td><td>File docs/conf.py contains symbol docs.conf:project</td></tr><tr><td class="mono">EDGE-4d3e80fa3d33</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a11f7a977c0b</td><td>File docs/conf.py contains symbol docs.conf:release</td></tr><tr><td class="mono">EDGE-e8cc8e71a6a5</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-38e33902da38</td><td>File docs/conf.py contains symbol docs.conf:singlehtml_sidebars</td></tr><tr><td class="mono">EDGE-60bd42306a9d</td><td class="mono">EV-A-2be65a72ee7d</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c8499db0b8c7</td><td>File docs/conf.py contains symbol docs.conf:version</td></tr><tr><td class="mono">EDGE-0d787d698677</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-480db79019f4</td><td>File src/markupsafe/__init__.py contains symbol markupsafe</td></tr><tr><td class="mono">EDGE-f9c4dff0f896</td><td class="mono">EV-A-b662efd8d693</td><td><span class="pill">contains</span></td><td class="mono">EV-A-51be71d422bb</td><td>File src/markupsafe/_native.py contains symbol markupsafe._native</td></tr><tr><td class="mono">EDGE-162a3b15bfa3</td><td class="mono">EV-A-b662efd8d693</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ee3a73f82a3e</td><td>File src/markupsafe/_native.py contains symbol markupsafe._native:_escape_inner</td></tr><tr><td class="mono">EDGE-8ccfc9931b96</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f0657da47683</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:EscapeFormatter</td></tr><tr><td class="mono">EDGE-b73ebbaddb79</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-bfc393b50e44</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:EscapeFormatter.__init__</td></tr><tr><td class="mono">EDGE-f6f75560957c</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e779bc68c911</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:EscapeFormatter.format_field</td></tr><tr><td class="mono">EDGE-e9c6072588f5</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-11f6597b2cd3</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup</td></tr><tr><td class="mono">EDGE-deb52394bfe2</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-910f988c46ed</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__add__</td></tr><tr><td class="mono">EDGE-e1795c3b0269</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4500569a70d8</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__getitem__</td></tr><tr><td class="mono">EDGE-1e74537d8f9a</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-95f63205d5a4</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__html__</td></tr><tr><td class="mono">EDGE-f6af32082985</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2245dd36a0b1</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__html_format__</td></tr><tr><td class="mono">EDGE-e9f993ed2e56</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fa285fee606a</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__mod__</td></tr><tr><td class="mono">EDGE-d1993f010738</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ac6c70cec896</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__mul__</td></tr><tr><td class="mono">EDGE-df86188a076e</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-984b196c6332</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__new__</td></tr><tr><td class="mono">EDGE-7a2ab8bfc1ee</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8cb80273283a</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__radd__</td></tr><tr><td class="mono">EDGE-d9d18f5102ff</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-abb0e62fed57</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__repr__</td></tr><tr><td class="mono">EDGE-03422459423a</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-89a55b470357</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.__rmul__</td></tr><tr><td class="mono">EDGE-85c4135a76d7</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3ef6983904f7</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.capitalize</td></tr><tr><td class="mono">EDGE-9d4d112849d1</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fb007a4a0e55</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.casefold</td></tr><tr><td class="mono">EDGE-ee829da7c8d5</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e497bfffacdc</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.center</td></tr><tr><td class="mono">EDGE-701361a1e703</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6263e8683ba2</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.escape</td></tr><tr><td class="mono">EDGE-7b303618c718</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-82ce52ae99f0</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.expandtabs</td></tr><tr><td class="mono">EDGE-aa711e3b3d82</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2cc43bb8e7c8</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.format</td></tr><tr><td class="mono">EDGE-5cf8dee35d5d</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d2a443276b60</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.format_map</td></tr><tr><td class="mono">EDGE-b8f1a5b60af1</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4b512501121a</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.join</td></tr><tr><td class="mono">EDGE-e414a589e50c</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6c06b35e3895</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.ljust</td></tr><tr><td class="mono">EDGE-c1bb7a4cec4b</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1d4820ff9238</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.lower</td></tr><tr><td class="mono">EDGE-340cb25acf27</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2688bb3541eb</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.lstrip</td></tr><tr><td class="mono">EDGE-6c373d504d2e</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b6c4e46a0dce</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.partition</td></tr><tr><td class="mono">EDGE-4c87a1baea30</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0e433514bff2</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.removeprefix</td></tr><tr><td class="mono">EDGE-1e67ebf4a0d1</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d2b32ba54b98</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.removesuffix</td></tr><tr><td class="mono">EDGE-f99f962e6d74</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-27e2aec7c400</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.replace</td></tr><tr><td class="mono">EDGE-172e3eda9ff2</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b595b34bce73</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.rjust</td></tr><tr><td class="mono">EDGE-77cccf1d07da</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8fb7eb49faa1</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.rpartition</td></tr><tr><td class="mono">EDGE-6676956030f7</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ec3985f57ca5</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.rsplit</td></tr><tr><td class="mono">EDGE-3e12bd6930e0</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e382ecf78f84</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.rstrip</td></tr><tr><td class="mono">EDGE-f05b4d55c5b6</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c1b9f10c9f1c</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.split</td></tr><tr><td class="mono">EDGE-2d59472d24fe</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-479297eaf7b3</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.splitlines</td></tr><tr><td class="mono">EDGE-43a51813ab17</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-34d346be5dd7</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.strip</td></tr><tr><td class="mono">EDGE-9f15ca445566</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0763888b63c6</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.striptags</td></tr><tr><td class="mono">EDGE-a215b5f1ce11</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9dedf3edac67</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.swapcase</td></tr><tr><td class="mono">EDGE-3a6b4f198c43</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0ad1008ba5c1</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.title</td></tr><tr><td class="mono">EDGE-11c13d90545a</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-33366938bf81</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.translate</td></tr><tr><td class="mono">EDGE-c13d6e95e278</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4e938f5f108c</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.unescape</td></tr><tr><td class="mono">EDGE-b32ab9ce9239</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7abca36cf770</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.upper</td></tr><tr><td class="mono">EDGE-857f7b028c8f</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a1c58a846171</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:Markup.zfill</td></tr><tr><td class="mono">EDGE-8a7d9ab323f6</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e12c8378cf02</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_HasHTML</td></tr><tr><td class="mono">EDGE-644221c2e934</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a4dc708c1b0d</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_HasHTML.__html__</td></tr><tr><td class="mono">EDGE-eef21b745c79</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-972e986a88bf</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper</td></tr><tr><td class="mono">EDGE-075afdd391c7</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-96ef1e10ecfe</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper.__float__</td></tr><tr><td class="mono">EDGE-f4b4f6f8c53d</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-80a7dd9eccd8</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper.__getitem__</td></tr><tr><td class="mono">EDGE-b4a0f20b9504</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-89d8f8ef3b28</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper.__init__</td></tr><tr><td class="mono">EDGE-d84e8aff57e1</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0fbaee55bbe5</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper.__int__</td></tr><tr><td class="mono">EDGE-47c0b926d0d3</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-01152c0eb19a</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper.__repr__</td></tr><tr><td class="mono">EDGE-234ccce137a3</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d74b4c42b269</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_MarkupEscapeHelper.__str__</td></tr><tr><td class="mono">EDGE-0f824ffea735</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e8fcb9299849</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_TPEscape</td></tr><tr><td class="mono">EDGE-7ec1575614e3</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b7bf09eaf84b</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:_TPEscape.__call__</td></tr><tr><td class="mono">EDGE-ab2d6ecfd446</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7f98c1f9e97f</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:escape</td></tr><tr><td class="mono">EDGE-86340df67cd5</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9b93aec854e9</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:escape_silent</td></tr><tr><td class="mono">EDGE-7f5bc53d8390</td><td class="mono">EV-A-e05996407dc1</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f3e38e69639e</td><td>File src/markupsafe/__init__.py contains symbol markupsafe:soft_str</td></tr><tr><td class="mono">EDGE-9d4ce3f346e3</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d90eab8440b0</td><td>File setup.py contains symbol setup</td></tr><tr><td class="mono">EDGE-826a85970da6</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b44f691cc0ae</td><td>File setup.py contains symbol setup:BuildFailed</td></tr><tr><td class="mono">EDGE-c8f5ca7bff5d</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9edee3090a77</td><td>File setup.py contains symbol setup:ext_modules</td></tr><tr><td class="mono">EDGE-cf333b3b8188</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-00e167b1af41</td><td>File setup.py contains symbol setup:run_setup</td></tr><tr><td class="mono">EDGE-0911df99954f</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0da74673f2ad</td><td>File setup.py contains symbol setup:show_message</td></tr><tr><td class="mono">EDGE-1712c141992f</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-294264fd1810</td><td>File setup.py contains symbol setup:supports_speedups</td></tr><tr><td class="mono">EDGE-eda4ece3b20d</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6fabd658de6e</td><td>File setup.py contains symbol setup:ve_build_ext</td></tr><tr><td class="mono">EDGE-e1365d2999c3</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-96f23133b1fa</td><td>File setup.py contains symbol setup:ve_build_ext.build_extension</td></tr><tr><td class="mono">EDGE-93e4df555b1a</td><td class="mono">EV-A-ad5417a570dd</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7a923ed0e008</td><td>File setup.py contains symbol setup:ve_build_ext.run</td></tr><tr><td class="mono">EDGE-d0c5a4e1fd74</td><td class="mono">EV-A-c84692496edf</td><td><span class="pill">contains</span></td><td class="mono">EV-A-31d5a2d77f39</td><td>File tests/__init__.py contains symbol tests</td></tr><tr><td class="mono">EDGE-39b7e1cbee87</td><td class="mono">EV-A-3246058995dc</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c50352e28ea5</td><td>File tests/conftest.py contains symbol tests.conftest</td></tr><tr><td class="mono">EDGE-d0cf29159a4b</td><td class="mono">EV-A-3246058995dc</td><td><span class="pill">contains</span></td><td class="mono">EV-A-68c9e1997982</td><td>File tests/conftest.py contains symbol tests.conftest:_mod</td></tr><tr><td class="mono">EDGE-42f8373dc36b</td><td class="mono">EV-A-3246058995dc</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ca1c7764f5e0</td><td>File tests/conftest.py contains symbol tests.conftest:pytest_report_header</td></tr><tr><td class="mono">EDGE-dbe7472dd5cb</td><td class="mono">EV-A-0a588e86e177</td><td><span class="pill">contains</span></td><td class="mono">EV-A-84f7e1a96e0e</td><td>File tests/test_escape.py contains symbol tests.test_escape</td></tr><tr><td class="mono">EDGE-e2abf5d341bf</td><td class="mono">EV-A-0a588e86e177</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b434118bcc92</td><td>File tests/test_escape.py contains symbol tests.test_escape:Proxy</td></tr><tr><td class="mono">EDGE-8803cf542e4c</td><td class="mono">EV-A-0a588e86e177</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fb2b599ee1ca</td><td>File tests/test_escape.py contains symbol tests.test_escape:Proxy.__class__</td></tr></tbody></table></div>
+  <h2>Investigation Timeline</h2><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Dept</th><th>Timestamp</th><th>Commit</th><th>Event</th><th>Summary</th><th>Evidence</th></tr></thead><tbody><tr><td>1</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-02T16:26:34-07:00</td><td class="mono">bc4f311db3</td><td class="mono">symbol_evolution:unverified_change</td><td>src/markupsafe/__init__.py:Markup.striptags [unverified_change] Merge branch &#x27;stable&#x27;</td><td><code class="rel-id">EV-E-5d29b61c0915</code></td></tr><tr><td>2</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-02T17:01:42-07:00</td><td class="mono">4e111271b1</td><td class="mono">commit_diff:unverified_change</td><td>src/markupsafe/__init__.py:Markup.striptags() (unverified_change)</td><td><code class="rel-id">EV-E-1364a9f5a656</code></td></tr><tr><td>3</td><td><span class="pill">Dept A</span></td><td class="mono">-</td><td class="mono">HEAD</td><td class="mono">source_discovery</td><td>Indexed 12 file(s) (fingerprint 4eec141c89c2).</td><td><code class="rel-id">EV-A-8265ede3fe26</code> <code class="rel-id">EV-A-ad5417a570dd</code> <code class="rel-id">EV-A-2be65a72ee7d</code> <code class="rel-id">EV-A-e05996407dc1</code> <code class="rel-id">EV-A-b662efd8d693</code> <code class="rel-id">EV-A-c84692496edf</code> <code class="rel-id">EV-A-3246058995dc</code> <code class="rel-id">EV-A-0a588e86e177</code></td></tr><tr><td>4</td><td><span class="pill">Dept A</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">change_impact</td><td>3 directly changed symbol(s), 71 affected symbol(s) across 5 file(s)</td><td><code class="rel-id">EV-A-3b2ef02725c1</code></td></tr><tr><td>5</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4e111271b1</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def striptags(self, /) -&gt; str:
+    &quot;&quot;&quot;:meth:`unescape` the markup, remove tags, and normalize
+    whitespace to single spaces.
+
+    &gt;&gt;&gt; Markup(&quot;Main &amp;raquo;\t&lt;em&gt;About&lt;/em&gt;&quot;).striptags()
+    &#x27;Main » About&#x27;
+    &quot;&quot;&quot;
+    value = str(self)
+
+    # Look for comments then tags separately. Otherwise, a comment that
+    # contains a tag would end early, leaving some of the comment behind.
+
+    # keep finding comment start marks
+    while (start := value.find(&quot;&lt;!--&quot;)) != -1:
+        # find a comment end mark beyond the start, otherwise stop
+        if (end := value.find(&quot;--&gt;&quot;, start)) == -1:
+            break
+
+        value = f&quot;{value[:start]}{value[end + 3 :]}&quot;
+
+    # remove tags using the same method
+    while (start := value.find(&quot;&lt;&quot;)) != -1:
+        if (end := value.find(&quot;&gt;&quot;, start)) == -1:
+            break
+
+        value = f&quot;{value[:start]}{value[end + 1 :]}&quot;
+
+    # collapse spaces
+    value = &quot; &quot;.join(value.split())
+    return self.__class__(value).unescape()&#x27; vs &#x27;def striptags(self, /) -&gt; str:
+    &quot;&quot;&quot;:meth:`unescape` the markup, remove tags, and normalize
+    whitespace to single spaces.
+
+    &gt;&gt;&gt; Markup(&quot;Main &amp;raquo;\t&lt;em&gt;About&lt;/em&gt;&quot;).striptags()
+    &#x27;Main » About&#x27;
+    &quot;&quot;&quot;
+    value = str(self)
+    parts = []
+    pos = 0
+
+    while (start := value.find(&quot;&lt;&quot;, pos)) != -1:
+        if value.startswith(&quot;&lt;!--&quot;, start):
+            # comment
+            if (end := value.find(&quot;--&gt;&quot;, start + 4)) == -1:
+                # unclosed
+                break
+
+            end += 3
+        else:
+            # tag
+            if (end := value.find(&quot;&gt;&quot;, start)) == -1:
+                # unclosed
+                break
+
+            end += 1
+
+        parts.append(value[pos:start])
+        pos = end
+
+    # found at least one tag, combine parts
+    if pos &gt; 0:
+        # any trailing data after the last closed tag
+        parts.append(value[pos:])
+        value = &quot;&quot;.join(parts)
+
+    # collapse spaces
+    value = &quot; &quot;.join(value.split())
+    # unescape the processed value using the current class
+    return self.__class__(value).unescape()&#x27;: Method call &#x27;self.__class__()&#x27; is not supported.</td><td><code class="rel-id">EV-B-a233347639ac</code></td></tr><tr><td>6</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/markupsafe/__init__.py:Markup.escape -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-a9f21413a4b4</code></td></tr><tr><td>7</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/markupsafe/__init__.py:Markup.striptags -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-da568dcac18a</code></td></tr></tbody></table></div>
+  <h2>Correlated Evidence</h2>
+  <div class="filter-bar">
+    <div class="filters" data-group="kind">
+      <span class="filter-lbl">Kind:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('kind', 'ALL', this)">All</button>
+      <button data-val="VERIFIED_OBSERVATION" onclick="setFilter('kind', 'VERIFIED_OBSERVATION', this)">Verified</button>
+      <button data-val="RECOMMENDATION" onclick="setFilter('kind', 'RECOMMENDATION', this)">Recommendations</button>
+      <button data-val="HYPOTHESIS" onclick="setFilter('kind', 'HYPOTHESIS', this)">Hypotheses</button>
+      <button data-val="SOLVER_RESULT" onclick="setFilter('kind', 'SOLVER_RESULT', this)">Solver Results</button>
+    </div>
+    <div class="filters" data-group="epistemic">
+      <span class="filter-lbl">Epistemic:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('epistemic', 'ALL', this)">All</button>
+      <button data-val="directly_observed" onclick="setFilter('epistemic', 'directly_observed', this)">directly_observed</button><button data-val="solver_derived" onclick="setFilter('epistemic', 'solver_derived', this)">solver_derived</button><button data-val="independently_verified" onclick="setFilter('epistemic', 'independently_verified', this)">independently_verified</button><button data-val="correlated" onclick="setFilter('epistemic', 'correlated', this)">correlated</button><button data-val="hypothesis" onclick="setFilter('epistemic', 'hypothesis', this)">hypothesis</button><button data-val="recommendation" onclick="setFilter('epistemic', 'recommendation', this)">recommendation</button><button data-val="unknown_unsupported" onclick="setFilter('epistemic', 'unknown_unsupported', this)">unknown_unsupported</button>
+    </div>
+    <div class="filters" data-group="dept">
+      <span class="filter-lbl">Department:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('dept', 'ALL', this)">All</button>
+      <button data-val="A" onclick="setFilter('dept', 'A', this)">Dept A</button><button data-val="B" onclick="setFilter('dept', 'B', this)">Dept B</button><button data-val="C" onclick="setFilter('dept', 'C', this)">Dept C</button><button data-val="D" onclick="setFilter('dept', 'D', this)">Dept D</button><button data-val="E" onclick="setFilter('dept', 'E', this)">Dept E</button><button data-val="F" onclick="setFilter('dept', 'F', this)">Dept F</button>
+    </div>
+    <input class="search-input" type="search" placeholder="Search findings, symbols, files, or evidence IDs..." oninput="setSearch(this.value)"/>
+  </div>
+  <div id="findings"><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0001 unsupported semantic construct &#x27;def striptags(self, /) -&gt; str:
+    &quot;&quot;&quot;:meth:`unescape` the markup, remove tags, and normalize
+    whitespace to single spaces.
+
+    &gt;&gt;&gt; markup(&quot;main &amp;raquo;\t&lt;em&gt;about&lt;/em&gt;&quot;).striptags()
+    &#x27;main » about&#x27;
+    &quot;&quot;&quot;
+    value = str(self)
+
+    # look for comments then tags separately. otherwise, a comment that
+    # contains a tag would end early, leaving some of the comment behind.
+
+    # keep finding comment start marks
+    while (start := value.find(&quot;&lt;!--&quot;)) != -1:
+        # find a comment end mark beyond the start, otherwise stop
+        if (end := value.find(&quot;--&gt;&quot;, start)) == -1:
+            break
+
+        value = f&quot;{value[:start]}{value[end + 3 :]}&quot;
+
+    # remove tags using the same method
+    while (start := value.find(&quot;&lt;&quot;)) != -1:
+        if (end := value.find(&quot;&gt;&quot;, start)) == -1:
+            break
+
+        value = f&quot;{value[:start]}{value[end + 1 :]}&quot;
+
+    # collapse spaces
+    value = &quot; &quot;.join(value.split())
+    return self.__class__(value).unescape()&#x27; vs &#x27;def striptags(self, /) -&gt; str:
+    &quot;&quot;&quot;:meth:`unescape` the markup, remove tags, and normalize
+    whitespace to single spaces.
+
+    &gt;&gt;&gt; markup(&quot;main &amp;raquo;\t&lt;em&gt;about&lt;/em&gt;&quot;).striptags()
+    &#x27;main » about&#x27;
+    &quot;&quot;&quot;
+    value = str(self)
+    parts = []
+    pos = 0
+
+    while (start := value.find(&quot;&lt;&quot;, pos)) != -1:
+        if value.startswith(&quot;&lt;!--&quot;, start):
+            # comment
+            if (end := value.find(&quot;--&gt;&quot;, start + 4)) == -1:
+                # unclosed
+                break
+
+            end += 3
+        else:
+            # tag
+            if (end := value.find(&quot;&gt;&quot;, start)) == -1:
+                # unclosed
+                break
+
+            end += 1
+
+        parts.append(value[pos:start])
+        pos = end
+
+    # found at least one tag, combine parts
+    if pos &gt; 0:
+        # any trailing data after the last closed tag
+        parts.append(value[pos:])
+        value = &quot;&quot;.join(parts)
+
+    # collapse spaces
+    value = &quot; &quot;.join(value.split())
+    # unescape the processed value using the current class
+    return self.__class__(value).unescape()&#x27;: method call &#x27;self.__class__()&#x27; is not supported. src/markupsafe/__init__.py:199 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/markupsafe/__init__.py:199</span></div><div class="meta-pills"><span class="pill">ID: EV-B-a233347639ac</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def striptags(self, /) -&gt; str:
+    &quot;&quot;&quot;:meth:`unescape` the markup, remove tags, and normalize
+    whitespace to single spaces.
+
+    &gt;&gt;&gt; Markup(&quot;Main &amp;raquo;\t&lt;em&gt;About&lt;/em&gt;&quot;).striptags()
+    &#x27;Main » About&#x27;
+    &quot;&quot;&quot;
+    value = str(self)
+
+    # Look for comments then tags separately. Otherwise, a comment that
+    # contains a tag would end early, leaving some of the comment behind.
+
+    # keep finding comment start marks
+    while (start := value.find(&quot;&lt;!--&quot;)) != -1:
+        # find a comment end mark beyond the start, otherwise stop
+        if (end := value.find(&quot;--&gt;&quot;, start)) == -1:
+            break
+
+        value = f&quot;{value[:start]}{value[end + 3 :]}&quot;
+
+    # remove tags using the same method
+    while (start := value.find(&quot;&lt;&quot;)) != -1:
+        if (end := value.find(&quot;&gt;&quot;, start)) == -1:
+            break
+
+        value = f&quot;{value[:start]}{value[end + 1 :]}&quot;
+
+    # collapse spaces
+    value = &quot; &quot;.join(value.split())
+    return self.__class__(value).unescape()&#x27; vs &#x27;def striptags(self, /) -&gt; str:
+    &quot;&quot;&quot;:meth:`unescape` the markup, remove tags, and normalize
+    whitespace to single spaces.
+
+    &gt;&gt;&gt; Markup(&quot;Main &amp;raquo;\t&lt;em&gt;About&lt;/em&gt;&quot;).striptags()
+    &#x27;Main » About&#x27;
+    &quot;&quot;&quot;
+    value = str(self)
+    parts = []
+    pos = 0
+
+    while (start := value.find(&quot;&lt;&quot;, pos)) != -1:
+        if value.startswith(&quot;&lt;!--&quot;, start):
+            # comment
+            if (end := value.find(&quot;--&gt;&quot;, start + 4)) == -1:
+                # unclosed
+                break
+
+            end += 3
+        else:
+            # tag
+            if (end := value.find(&quot;&gt;&quot;, start)) == -1:
+                # unclosed
+                break
+
+            end += 1
+
+        parts.append(value[pos:start])
+        pos = end
+
+    # found at least one tag, combine parts
+    if pos &gt; 0:
+        # any trailing data after the last closed tag
+        parts.append(value[pos:])
+        value = &quot;&quot;.join(parts)
+
+    # collapse spaces
+    value = &quot; &quot;.join(value.split())
+    # unescape the processed value using the current class
+    return self.__class__(value).unescape()&#x27;: Method call &#x27;self.__class__()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self.__class__()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-480db79019f4</code> <code class="rel-id">EV-A-11f6597b2cd3</code> <code class="rel-id">EV-A-0763888b63c6</code> <code class="rel-id">EV-E-1364a9f5a656</code> <code class="rel-id">EV-E-5d29b61c0915</code></div></div></div>
+  
+  <h2>Explicit Limitations</h2>
+  <ul><li>Subprocess execution is not an OS security sandbox (isolation_only_not_security_sandbox).</li><li>Surviving mutants without EQUIVALENT proof are hypotheses, not proven test defects.</li><li>Static expression analysis covers only the declared pure Python subset and explicit domain bounds.</li><li>Observed runtime traces reflect executed inputs only and cannot prove general program equivalence.</li></ul>
+</div>
+<script id="tl-summary-data" type="application/json">{"report_sha256": "d4a25d47462f924a5975fea516d2729b8f4bba19d1a391150724639388f3752e", "node_count": 154, "edge_count": 218, "contradiction_count": 0, "timeline_count": 7, "finding_titles": ["Unsupported semantic construct"]}</script>
+<script>
+const TL_STATE = { kind: 'ALL', epistemic: 'ALL', dept: 'ALL', query: '' };
+function applyFilters() {
+  document.querySelectorAll('.finding').forEach(el => {
+    const okKind = TL_STATE.kind === 'ALL' || el.dataset.kind === TL_STATE.kind;
+    const okEpi = TL_STATE.epistemic === 'ALL' || el.dataset.epistemic === TL_STATE.epistemic;
+    const okDept = TL_STATE.dept === 'ALL' || el.dataset.dept === TL_STATE.dept;
+    const okQuery = !TL_STATE.query || (el.dataset.search || '').includes(TL_STATE.query);
+    el.style.display = (okKind && okEpi && okDept && okQuery) ? 'block' : 'none';
+  });
+}
+function setFilter(group, val, btn) {
+  TL_STATE[group] = val;
+  const bar = btn.closest('.filters');
+  if (bar) {
+    bar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  }
+  btn.classList.add('active');
+  applyFilters();
+}
+function setSearch(val) {
+  TL_STATE.query = (val || '').trim().toLowerCase();
+  applyFilters();
+}
+function filterKind(kind, btn) {
+  setFilter('kind', kind, btn);
+}
+</script>
+</body>
+</html>

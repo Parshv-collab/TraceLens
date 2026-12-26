@@ -1,0 +1,138 @@
+{
+  "check_expr_diff": {
+    "args": [
+      "check-expr",
+      "x >= 5000",
+      "x > 5000",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.251,
+    "stdout": "{\n  \"expr_old\": \"x >= 5000\",\n  \"expr_new\": \"x > 5000\",\n  \"status\": \"DIFFERENT\",\n  \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n  \"assumptions\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"solver_backend\": \"z3\",\n  \"solver_candidate\": {\n    \"x\": 5000\n  },\n  \"verified_witness\": {\n    \"x\": 5000\n  },\n  \"replay_outcome\": {\n    \"inputs\": {\n      \"x\": 5000\n    },\n    \"old_value_repr\": \"True\",\n    \"new_value_repr\": \"False\",\n    \"old_exception\": null,\n    \"new_exception\": null,\n    \"diverged\": true,\n    \"error\": null\n  },\n  \"normalized_old\": \"x >= 5000\",\n  \"normalized_new\": \"x > 5000\",\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "check_expr_z3_equiv": {
+    "args": [
+      "check-expr",
+      "x + x",
+      "2 * x",
+      "--type",
+      "x=int",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.177,
+    "stdout": "{\n  \"expr_old\": \"x + x\",\n  \"expr_new\": \"2 * x\",\n  \"status\": \"EQUIVALENT\",\n  \"reason\": \"Z3 proved unsatisfiability of (old != new) under declared types/bounds.\",\n  \"assumptions\": {\n    \"var_types\": {\n      \"x\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"solver_backend\": \"z3\",\n  \"solver_candidate\": null,\n  \"verified_witness\": null,\n  \"replay_outcome\": null,\n  \"normalized_old\": \"x + x\",\n  \"normalized_new\": \"2 * x\",\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "refactor_c2_c3": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "0d5dac8",
+      "ddbae58",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.14,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/pricing.py\",\n    \"function\": \"compute_tier_discount_pct\",\n    \"classification\": \"EQUIVALENT_REFACTOR\",\n    \"verdict\": {\n      \"expr_old\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"expr_new\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"status\": \"EQUIVALENT\",\n      \"reason\": \"Normalized pure expressions have identical ASTs.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"normalized-ast\",\n      \"solver_candidate\": null,\n      \"verified_witness\": null,\n      \"replay_outcome\": null,\n      \"normalized_old\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"normalized_new\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c3_c4": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "ddbae58",
+      "d4556ec",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.226,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/pricing.py\",\n    \"function\": \"bulk_bonus_points\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"0 if qty <= 0 else qty * 2\",\n      \"expr_new\": \"0 if qty <= 0 else qty * 3\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"z3\",\n      \"solver_candidate\": {\n        \"qty\": 1\n      },\n      \"verified_witness\": {\n        \"qty\": 1\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"qty\": 1\n        },\n        \"old_value_repr\": \"2\",\n        \"new_value_repr\": \"3\",\n        \"old_exception\": null,\n        \"new_exception\": null,\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"0 if qty <= 0 else qty * 2\",\n      \"normalized_new\": \"0 if qty <= 0 else qty * 3\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c4_c5": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "d4556ec",
+      "cc0e8a4",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.261,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/pricing.py\",\n    \"function\": \"is_free_shipping_eligible\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"True if is_vip else total_cents >= 5000\",\n      \"expr_new\": \"True if is_vip else total_cents > 5000\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"z3\",\n      \"solver_candidate\": {\n        \"is_vip\": 0,\n        \"total_cents\": 5000\n      },\n      \"verified_witness\": {\n        \"is_vip\": 0,\n        \"total_cents\": 5000\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"is_vip\": 0,\n          \"total_cents\": 5000\n        },\n        \"old_value_repr\": \"True\",\n        \"new_value_repr\": \"False\",\n        \"old_exception\": null,\n        \"new_exception\": null,\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"True if is_vip else total_cents >= 5000\",\n      \"normalized_new\": \"True if is_vip else total_cents > 5000\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c5_c6": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "cc0e8a4",
+      "67bfa90",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.212,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/inventory.py\",\n    \"function\": \"effective_reorder_level\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"base_level if override is None else override\",\n      \"expr_new\": \"override\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"builtin-boundary\",\n      \"solver_candidate\": {\n        \"base_level\": -100,\n        \"override\": null\n      },\n      \"verified_witness\": {\n        \"base_level\": -100,\n        \"override\": null\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"base_level\": -100,\n          \"override\": null\n        },\n        \"old_value_repr\": \"-100\",\n        \"new_value_repr\": \"None\",\n        \"old_exception\": null,\n        \"new_exception\": null,\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"base_level if override is None else override\",\n      \"normalized_new\": \"override\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c6_c7": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "67bfa90",
+      "edcdadb",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.23,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/utils.py\",\n    \"function\": \"is_high_margin_unit\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"qty != 0 and total_cents // qty > 1000\",\n      \"expr_new\": \"total_cents // qty > 1000 and qty != 0\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"builtin-boundary\",\n      \"solver_candidate\": {\n        \"qty\": 0,\n        \"total_cents\": -100\n      },\n      \"verified_witness\": {\n        \"qty\": 0,\n        \"total_cents\": -100\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"qty\": 0,\n          \"total_cents\": -100\n        },\n        \"old_value_repr\": \"False\",\n        \"new_value_repr\": null,\n        \"old_exception\": null,\n        \"new_exception\": \"ZeroDivisionError: division by zero\",\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"qty != 0 and total_cents // qty > 1000\",\n      \"normalized_new\": \"total_cents // qty > 1000 and qty != 0\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "bisect_boundary": {
+    "args": [
+      "bisect",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "0d5dac8",
+      "cc0e8a4",
+      "src/orderflow/pricing.py",
+      "is_free_shipping_eligible",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.23,
+    "stdout": "{\n  \"first_bad_commit\": \"cc0e8a497f94139713c367333ed9262fa6099620\",\n  \"verified_witness\": {\n    \"is_vip\": 0,\n    \"total_cents\": 5000\n  },\n  \"reason\": \"Identified first diverging commit cc0e8a49 in 2 bisect steps.\",\n  \"steps\": [\n    {\n      \"commit\": \"d4556ecfd72e83be49f9c4e66e61c587684f6bc8\",\n      \"status\": \"EQUIVALENT\",\n      \"witness\": null\n    },\n    {\n      \"commit\": \"cc0e8a497f94139713c367333ed9262fa6099620\",\n      \"status\": \"DIFFERENT\",\n      \"witness\": {\n        \"is_vip\": 0,\n        \"total_cents\": 5000\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "investigate_all": {
+    "args": [
+      "investigate",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "--base",
+      "0d5dac8",
+      "--head",
+      "cc0e8a4",
+      "--html",
+      "/home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.html",
+      "--pdf",
+      "/home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.pdf",
+      "--sarif",
+      "/home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.sarif"
+    ],
+    "rc": 0,
+    "dt": 0.766,
+    "stdout": "TraceLens Investigation Report  |  SHA-256: c35c2ef841cf\nRepository: /home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab  |  Findings: 3\n------------------------------------------------------------------------\n  [RECOMMENDATION] Historical behavioural change candidate (src/orderflow/pricing.py:22)\n      src/orderflow/pricing.py:22 (bulk_bonus_points.return[0]) changed semantics; witness={'qty': 1}\n  [RECOMMENDATION] Historical behavioural change candidate (src/orderflow/pricing.py:15)\n      src/orderflow/pricing.py:15 (compute_tier_discount_pct.return[0]) changed semantics; witness={'discount': 1}\n  [RECOMMENDATION] Historical behavioural change candidate (src/orderflow/pricing.py:29)\n      src/orderflow/pricing.py:29 (is_free_shipping_eligible.return[0]) changed semantics; witness={'total_cents': 5000}\n\nExported: /home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.html, /home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.pdf, /home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.sarif\n",
+    "stderr": ""
+  }
+}

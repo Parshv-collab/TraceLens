@@ -1,0 +1,325 @@
+{
+  "check_expr_diff": {
+    "args": [
+      "check-expr",
+      "x >= 5000",
+      "x > 5000",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.2,
+    "stdout": "{\n  \"expr_old\": \"x >= 5000\",\n  \"expr_new\": \"x > 5000\",\n  \"status\": \"DIFFERENT\",\n  \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n  \"assumptions\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"solver_backend\": \"builtin-boundary\",\n  \"solver_candidate\": {\n    \"x\": 5000\n  },\n  \"verified_witness\": {\n    \"x\": 5000\n  },\n  \"replay_outcome\": {\n    \"inputs\": {\n      \"x\": 5000\n    },\n    \"old_value_repr\": \"True\",\n    \"new_value_repr\": \"False\",\n    \"old_exception\": null,\n    \"new_exception\": null,\n    \"diverged\": true,\n    \"error\": null\n  },\n  \"normalized_old\": \"x >= 5000\",\n  \"normalized_new\": \"x > 5000\",\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "check_expr_equiv": {
+    "args": [
+      "check-expr",
+      "not (a and b)",
+      "(not a) or (not b)",
+      "--type",
+      "a=bool",
+      "--type",
+      "b=bool",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.148,
+    "stdout": "{\n  \"expr_old\": \"not (a and b)\",\n  \"expr_new\": \"(not a) or (not b)\",\n  \"status\": \"EQUIVALENT\",\n  \"reason\": \"Exhaustively verified across all 4 combinations in declared finite domain.\",\n  \"assumptions\": {\n    \"var_types\": {\n      \"a\": \"bool\",\n      \"b\": \"bool\"\n    },\n    \"int_bounds\": null\n  },\n  \"solver_backend\": \"builtin-exhaustive\",\n  \"solver_candidate\": null,\n  \"verified_witness\": null,\n  \"replay_outcome\": null,\n  \"normalized_old\": \"not (a and b)\",\n  \"normalized_new\": \"not a or not b\",\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "check_expr_unsup": {
+    "args": [
+      "check-expr",
+      "len(x)",
+      "x",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.146,
+    "stdout": "{\n  \"expr_old\": \"len(x)\",\n  \"expr_new\": \"x\",\n  \"status\": \"UNSUPPORTED\",\n  \"reason\": \"AST construct 'Call' is outside the supported subset.\",\n  \"assumptions\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"solver_backend\": \"none\",\n  \"solver_candidate\": null,\n  \"verified_witness\": null,\n  \"replay_outcome\": null,\n  \"normalized_old\": null,\n  \"normalized_new\": null,\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "check_expr_err": {
+    "args": [
+      "check-expr",
+      "x +",
+      "x",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.144,
+    "stdout": "{\n  \"expr_old\": \"x +\",\n  \"expr_new\": \"x\",\n  \"status\": \"ERROR\",\n  \"reason\": \"Syntax error in expression: invalid syntax (col 0)\",\n  \"assumptions\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"solver_backend\": \"none\",\n  \"solver_candidate\": null,\n  \"verified_witness\": null,\n  \"replay_outcome\": null,\n  \"normalized_old\": null,\n  \"normalized_new\": null,\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "check_expr_bad_type": {
+    "args": [
+      "check-expr",
+      "x",
+      "x",
+      "--type",
+      "bad"
+    ],
+    "rc": 2,
+    "dt": 0.135,
+    "stdout": "",
+    "stderr": "Error: --type must be VAR=TYPE, got 'bad'\n"
+  },
+  "record_1": {
+    "args": [
+      "record",
+      "/tmp/tmp9phq9efz/lab",
+      "--entry",
+      "src/orderflow/cli.py",
+      "--",
+      "--fixtures",
+      "tests/fixtures/sample_orders.json"
+    ],
+    "rc": 0,
+    "dt": 0.717,
+    "stdout": "Recorded run-0001 | non_interactive | exit=0 | funcs=49\n",
+    "stderr": ""
+  },
+  "record_2": {
+    "args": [
+      "record",
+      "/tmp/tmp9phq9efz/lab",
+      "--entry",
+      "src/orderflow/cli.py",
+      "--",
+      "--fixtures",
+      "tests/fixtures/sample_orders.json"
+    ],
+    "rc": 0,
+    "dt": 0.65,
+    "stdout": "Recorded run-0002 | non_interactive | exit=0 | funcs=49\n",
+    "stderr": ""
+  },
+  "history": {
+    "args": [
+      "history",
+      "/tmp/tmp9phq9efz/lab"
+    ],
+    "rc": 0,
+    "dt": 0.122,
+    "stdout": "run-0001 2026-12-25T06:11:31.198787+00:00 exit=0\nrun-0002 2026-12-25T06:11:31.848848+00:00 exit=0\n",
+    "stderr": ""
+  },
+  "compare": {
+    "args": [
+      "compare",
+      "/tmp/tmp9phq9efz/lab",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.113,
+    "stdout": "{\n  \"labels\": [\n    \"Unchanged\"\n  ],\n  \"same_source\": true,\n  \"same_output\": true,\n  \"sections\": {\n    \"change\": [\n      \"No source changes.\"\n    ],\n    \"input\": [\n      \"No recorded input differences.\"\n    ],\n    \"evidence\": [\n      \"Source fingerprint and observed runtime behaviour are identical.\"\n    ],\n    \"consequence\": [\n      \"No execution-path or output differences.\"\n    ],\n    \"confidence\": [\n      \"High: AST, SHA-256, sys.settrace, stdout/stderr/exit all observed.\"\n    ]\n  }\n}\n",
+    "stderr": ""
+  },
+  "mine_domains": {
+    "args": [
+      "mine-domains",
+      "/tmp/tmp9phq9efz/lab",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.144,
+    "stdout": "{\n  \"src/orderflow/cli.py:main\": {\n    \"var_types\": {\n      \"argv\": \"none\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/inventory.py:available\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"src/orderflow/inventory.py:commit_reservation\": {\n    \"var_types\": {\n      \"qty\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/inventory.py:release\": {\n    \"var_types\": {\n      \"cur\": \"int\",\n      \"qty\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/inventory.py:reserve\": {\n    \"var_types\": {\n      \"qty\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/models.py:Order\": {\n    \"var_types\": {\n      \"discount_cents\": \"int\",\n      \"promo_code\": \"none\",\n      \"shipping_cents\": \"int\",\n      \"subtotal_cents\": \"int\",\n      \"tax_cents\": \"int\",\n      \"total_cents\": \"int\",\n      \"tracking_number\": \"none\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/models.py:OrderStatus\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"src/orderflow/models.py:Product\": {\n    \"var_types\": {\n      \"tax_exempt\": \"bool\",\n      \"weight_grams\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/payment.py:charge\": {\n    \"var_types\": {\n      \"amount_cents\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/pricing.py:apply_discount_cents\": {\n    \"var_types\": {\n      \"discount_pct\": \"int\",\n      \"subtotal_cents\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/pricing.py:compute_tier_discount_pct\": {\n    \"var_types\": {\n      \"discount\": \"int\",\n      \"is_vip\": \"bool\",\n      \"tier_code\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/pricing.py:is_free_shipping_eligible\": {\n    \"var_types\": {\n      \"is_vip\": \"bool\",\n      \"total_cents\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/reporting.py:<genexpr>\": {\n    \"var_types\": {\n      \"v\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/repository.py:__init__\": {\n    \"var_types\": {\n      \"store_path\": \"none\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/service.py:place_order\": {\n    \"var_types\": {\n      \"disc\": \"int\",\n      \"is_vip\": \"bool\",\n      \"pct\": \"int\",\n      \"rate\": \"int\",\n      \"ship\": \"int\",\n      \"subtotal\": \"int\",\n      \"tax\": \"int\",\n      \"taxable\": \"int\",\n      \"tier_code\": \"int\",\n      \"total\": \"int\",\n      \"weight_grams\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/shipping.py:assign_tracking\": {\n    \"var_types\": {},\n    \"int_bounds\": null\n  },\n  \"src/orderflow/shipping.py:shipping_fee_cents\": {\n    \"var_types\": {\n      \"is_vip\": \"bool\",\n      \"total_cents\": \"int\",\n      \"weight_grams\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/tax.py:compute_tax_cents\": {\n    \"var_types\": {\n      \"rate_bps\": \"int\",\n      \"tax_exempt\": \"bool\",\n      \"taxable_cents\": \"int\"\n    },\n    \"int_bounds\": null\n  },\n  \"src/orderflow/tax.py:get_tax_rate_bps\": {\n    \"var_types\": {\n      \"default_bps\": \"int\"\n    },\n    \"int_bounds\": null\n  }\n}\n",
+    "stderr": ""
+  },
+  "refactor_c2_c3": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "0d5dac8",
+      "ddbae58",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.129,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/pricing.py\",\n    \"function\": \"compute_tier_discount_pct\",\n    \"classification\": \"UNKNOWN\",\n    \"verdict\": {\n      \"expr_old\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"expr_new\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"status\": \"UNKNOWN\",\n      \"reason\": \"Checked 324 boundary/domain combinations without divergence; cannot prove equivalence over unbounded domain without Z3.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"builtin-boundary\",\n      \"solver_candidate\": null,\n      \"verified_witness\": null,\n      \"replay_outcome\": null,\n      \"normalized_old\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"normalized_new\": \"20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c3_c4": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "ddbae58",
+      "d4556ec",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.159,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/pricing.py\",\n    \"function\": \"bulk_bonus_points\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"0 if qty <= 0 else qty * 2\",\n      \"expr_new\": \"0 if qty <= 0 else qty * 3\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"builtin-boundary\",\n      \"solver_candidate\": {\n        \"qty\": 1\n      },\n      \"verified_witness\": {\n        \"qty\": 1\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"qty\": 1\n        },\n        \"old_value_repr\": \"2\",\n        \"new_value_repr\": \"3\",\n        \"old_exception\": null,\n        \"new_exception\": null,\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"0 if qty <= 0 else qty * 2\",\n      \"normalized_new\": \"0 if qty <= 0 else qty * 3\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c4_c5": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "d4556ec",
+      "cc0e8a4",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.188,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/pricing.py\",\n    \"function\": \"is_free_shipping_eligible\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"True if is_vip else total_cents >= 5000\",\n      \"expr_new\": \"True if is_vip else total_cents > 5000\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"builtin-boundary\",\n      \"solver_candidate\": {\n        \"is_vip\": 0,\n        \"total_cents\": 5000\n      },\n      \"verified_witness\": {\n        \"is_vip\": 0,\n        \"total_cents\": 5000\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"is_vip\": 0,\n          \"total_cents\": 5000\n        },\n        \"old_value_repr\": \"True\",\n        \"new_value_repr\": \"False\",\n        \"old_exception\": null,\n        \"new_exception\": null,\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"True if is_vip else total_cents >= 5000\",\n      \"normalized_new\": \"True if is_vip else total_cents > 5000\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "refactor_c5_c6": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "cc0e8a4",
+      "67bfa90",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.112,
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "refactor_c6_c7": {
+    "args": [
+      "verify-refactor",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "67bfa90",
+      "edcdadb",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.158,
+    "stdout": "[\n  {\n    \"file\": \"src/orderflow/utils.py\",\n    \"function\": \"is_high_margin_unit\",\n    \"classification\": \"SILENT_BUG_DETECTED\",\n    \"verdict\": {\n      \"expr_old\": \"qty != 0 and total_cents // qty > 1000\",\n      \"expr_new\": \"total_cents // qty > 1000 and qty != 0\",\n      \"status\": \"DIFFERENT\",\n      \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n      \"assumptions\": {\n        \"var_types\": {},\n        \"int_bounds\": null\n      },\n      \"solver_backend\": \"builtin-boundary\",\n      \"solver_candidate\": {\n        \"qty\": 0,\n        \"total_cents\": -100\n      },\n      \"verified_witness\": {\n        \"qty\": 0,\n        \"total_cents\": -100\n      },\n      \"replay_outcome\": {\n        \"inputs\": {\n          \"qty\": 0,\n          \"total_cents\": -100\n        },\n        \"old_value_repr\": \"False\",\n        \"new_value_repr\": null,\n        \"old_exception\": null,\n        \"new_exception\": \"ZeroDivisionError: division by zero\",\n        \"diverged\": true,\n        \"error\": null\n      },\n      \"normalized_old\": \"qty != 0 and total_cents // qty > 1000\",\n      \"normalized_new\": \"total_cents // qty > 1000 and qty != 0\",\n      \"schema_version\": \"1.0.0\"\n    }\n  }\n]\n",
+    "stderr": ""
+  },
+  "bisect_boundary": {
+    "args": [
+      "bisect",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "0d5dac8",
+      "cc0e8a4",
+      "src/orderflow/pricing.py",
+      "is_free_shipping_eligible",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.159,
+    "stdout": "{\n  \"first_bad_commit\": \"cc0e8a497f94139713c367333ed9262fa6099620\",\n  \"verified_witness\": {\n    \"is_vip\": 0,\n    \"total_cents\": 5000\n  },\n  \"reason\": \"Identified first diverging commit cc0e8a49 in 2 bisect steps.\",\n  \"steps\": [\n    {\n      \"commit\": \"d4556ecfd72e83be49f9c4e66e61c587684f6bc8\",\n      \"status\": \"UNKNOWN\",\n      \"witness\": null\n    },\n    {\n      \"commit\": \"cc0e8a497f94139713c367333ed9262fa6099620\",\n      \"status\": \"DIFFERENT\",\n      \"witness\": {\n        \"is_vip\": 0,\n        \"total_cents\": 5000\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "history_diff_c2_c5": {
+    "args": [
+      "history-diff",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "0d5dac8",
+      "cc0e8a4",
+      "--src",
+      "src",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.23,
+    "stdout": "{\n  \"base_rev\": \"0d5dac8\",\n  \"head_rev\": \"cc0e8a4\",\n  \"changed_files\": [\n    \"src/orderflow/pricing.py\"\n  ],\n  \"expression_diffs\": [\n    {\n      \"file\": \"src/orderflow/pricing.py\",\n      \"context\": \"bulk_bonus_points.return[0]\",\n      \"lineno_old\": 21,\n      \"lineno_new\": 22,\n      \"verdict\": {\n        \"expr_old\": \"qty * 2\",\n        \"expr_new\": \"qty * 3\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-boundary\",\n        \"solver_candidate\": {\n          \"qty\": -100\n        },\n        \"verified_witness\": {\n          \"qty\": -100\n        },\n        \"replay_outcome\": {\n          \"inputs\": {\n            \"qty\": -100\n          },\n          \"old_value_repr\": \"-200\",\n          \"new_value_repr\": \"-300\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"qty * 2\",\n        \"normalized_new\": \"qty * 3\",\n        \"schema_version\": \"1.0.0\"\n      }\n    },\n    {\n      \"file\": \"src/orderflow/pricing.py\",\n      \"context\": \"compute_tier_discount_pct.return[0]\",\n      \"lineno_old\": 14,\n      \"lineno_new\": 15,\n      \"verdict\": {\n        \"expr_old\": \"0\",\n        \"expr_new\": \"discount\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-boundary\",\n        \"solver_candidate\": {\n          \"discount\": -100\n        },\n        \"verified_witness\": {\n          \"discount\": -100\n        },\n        \"replay_outcome\": {\n          \"inputs\": {\n            \"discount\": -100\n          },\n          \"old_value_repr\": \"0\",\n          \"new_value_repr\": \"-100\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"0\",\n        \"normalized_new\": \"discount\",\n        \"schema_version\": \"1.0.0\"\n      }\n    },\n    {\n      \"file\": \"src/orderflow/pricing.py\",\n      \"context\": \"is_free_shipping_eligible.return[0]\",\n      \"lineno_old\": 28,\n      \"lineno_new\": 29,\n      \"verdict\": {\n        \"expr_old\": \"total_cents >= 5000\",\n        \"expr_new\": \"total_cents > 5000\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-boundary\",\n        \"solver_candidate\": {\n          \"total_cents\": 5000\n        },\n        \"verified_witness\": {\n          \"total_cents\": 5000\n        },\n        \"replay_outcome\": {\n          \"inputs\": {\n            \"total_cents\": 5000\n          },\n          \"old_value_repr\": \"True\",\n          \"new_value_repr\": \"False\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"total_cents >= 5000\",\n        \"normalized_new\": \"total_cents > 5000\",\n        \"schema_version\": \"1.0.0\"\n      }\n    }\n  ],\n  \"regression_candidates\": [\n    {\n      \"file\": \"src/orderflow/pricing.py\",\n      \"context\": \"bulk_bonus_points.return[0]\",\n      \"lineno_new\": 22,\n      \"expr_old\": \"qty * 2\",\n      \"expr_new\": \"qty * 3\",\n      \"verified_witness\": {\n        \"qty\": -100\n      }\n    },\n    {\n      \"file\": \"src/orderflow/pricing.py\",\n      \"context\": \"compute_tier_discount_pct.return[0]\",\n      \"lineno_new\": 15,\n      \"expr_old\": \"0\",\n      \"expr_new\": \"discount\",\n      \"verified_witness\": {\n        \"discount\": -100\n      }\n    },\n    {\n      \"file\": \"src/orderflow/pricing.py\",\n      \"context\": \"is_free_shipping_eligible.return[0]\",\n      \"lineno_new\": 29,\n      \"expr_old\": \"total_cents >= 5000\",\n      \"expr_new\": \"total_cents > 5000\",\n      \"verified_witness\": {\n        \"total_cents\": 5000\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "mutate_c9": {
+    "args": [
+      "mutate",
+      "--src",
+      "src",
+      "--tests",
+      "tests",
+      "--base",
+      "e13df8d",
+      "--semantic",
+      "--runner",
+      "pytest",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 4.067,
+    "stdout": "{\n  \"summary\": {\n    \"total\": 7,\n    \"evaluable\": 7,\n    \"counts\": {\n      \"killed\": 5,\n      \"survived\": 2,\n      \"crashed\": 0,\n      \"timeout\": 0,\n      \"uncovered\": 0,\n      \"unsupported\": 0\n    },\n    \"assertion_killed_score\": 71.4,\n    \"non_passing_rate\": 71.4\n  },\n  \"results\": [\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 33,\n        \"kind\": \"neg_test\",\n        \"arg\": null,\n        \"lineno\": 41,\n        \"end_lineno\": 41,\n        \"orig_src\": \"points >= 100\"\n      },\n      \"mut_src_segment\": \"not points >= 100\",\n      \"status\": \"killed\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": {\n        \"expr_old\": \"points >= 100\",\n        \"expr_new\": \"not points >= 100\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-boundary\",\n        \"solver_candidate\": {\n          \"points\": -100\n        },\n        \"verified_witness\": {\n          \"points\": -100\n        },\n        \"replay_outcome\": {\n          \"inputs\": {\n            \"points\": -100\n          },\n          \"old_value_repr\": \"False\",\n          \"new_value_repr\": \"True\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"points >= 100\",\n        \"normalized_new\": \"not points >= 100\",\n        \"schema_version\": \"1.0.0\"\n      }\n    },\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 34,\n        \"kind\": \"ret_none\",\n        \"arg\": null,\n        \"lineno\": 43,\n        \"end_lineno\": 43,\n        \"orig_src\": \"return 1\"\n      },\n      \"mut_src_segment\": \"return None\",\n      \"status\": \"killed\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": null\n    },\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 68,\n        \"kind\": \"cmp\",\n        \"arg\": 0,\n        \"lineno\": 41,\n        \"end_lineno\": 41,\n        \"orig_src\": \"points >= 100\"\n      },\n      \"mut_src_segment\": \"points > 100\",\n      \"status\": \"survived\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": {\n        \"expr_old\": \"points >= 100\",\n        \"expr_new\": \"points > 100\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-boundary\",\n        \"solver_candidate\": {\n          \"points\": 100\n        },\n        \"verified_witness\": {\n          \"points\": 100\n        },\n        \"replay_outcome\": {\n          \"inputs\": {\n            \"points\": 100\n          },\n          \"old_value_repr\": \"True\",\n          \"new_value_repr\": \"False\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"points >= 100\",\n        \"normalized_new\": \"points > 100\",\n        \"schema_version\": \"1.0.0\"\n      }\n    },\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 69,\n        \"kind\": \"ret_none\",\n        \"arg\": null,\n        \"lineno\": 42,\n        \"end_lineno\": 42,\n        \"orig_src\": \"return 2\"\n      },\n      \"mut_src_segment\": \"return None\",\n      \"status\": \"killed\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": null\n    },\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 70,\n        \"kind\": \"int\",\n        \"arg\": null,\n        \"lineno\": 43,\n        \"end_lineno\": 43,\n        \"orig_src\": \"1\"\n      },\n      \"mut_src_segment\": \"0\",\n      \"status\": \"killed\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": {\n        \"expr_old\": \"1\",\n        \"expr_new\": \"0\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-const\",\n        \"solver_candidate\": {},\n        \"verified_witness\": {},\n        \"replay_outcome\": {\n          \"inputs\": {},\n          \"old_value_repr\": \"1\",\n          \"new_value_repr\": \"0\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"1\",\n        \"normalized_new\": \"0\",\n        \"schema_version\": \"1.0.0\"\n      }\n    },\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 109,\n        \"kind\": \"int\",\n        \"arg\": null,\n        \"lineno\": 41,\n        \"end_lineno\": 41,\n        \"orig_src\": \"100\"\n      },\n      \"mut_src_segment\": \"101\",\n      \"status\": \"survived\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": {\n        \"expr_old\": \"100\",\n        \"expr_new\": \"101\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-const\",\n        \"solver_candidate\": {},\n        \"verified_witness\": {},\n        \"replay_outcome\": {\n          \"inputs\": {},\n          \"old_value_repr\": \"100\",\n          \"new_value_repr\": \"101\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"100\",\n        \"normalized_new\": \"101\",\n        \"schema_version\": \"1.0.0\"\n      }\n    },\n    {\n      \"site\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"idx\": 110,\n        \"kind\": \"int\",\n        \"arg\": null,\n        \"lineno\": 42,\n        \"end_lineno\": 42,\n        \"orig_src\": \"2\"\n      },\n      \"mut_src_segment\": \"3\",\n      \"status\": \"killed\",\n      \"attributed_tests\": [\n        \"tests/test_pricing.py::test_loyalty_multiplier\"\n      ],\n      \"detail\": \"\",\n      \"semantic_verdict\": {\n        \"expr_old\": \"2\",\n        \"expr_new\": \"3\",\n        \"status\": \"DIFFERENT\",\n        \"reason\": \"Distinguishing input verified by isolated Python replay.\",\n        \"assumptions\": {\n          \"var_types\": {},\n          \"int_bounds\": null\n        },\n        \"solver_backend\": \"builtin-const\",\n        \"solver_candidate\": {},\n        \"verified_witness\": {},\n        \"replay_outcome\": {\n          \"inputs\": {},\n          \"old_value_repr\": \"2\",\n          \"new_value_repr\": \"3\",\n          \"old_exception\": null,\n          \"new_exception\": null,\n          \"diverged\": true,\n          \"error\": null\n        },\n        \"normalized_old\": \"2\",\n        \"normalized_new\": \"3\",\n        \"schema_version\": \"1.0.0\"\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "synth_tests_c9": {
+    "args": [
+      "synth-tests",
+      "--src",
+      "src",
+      "--tests",
+      "tests",
+      "--base",
+      "e13df8d",
+      "--framework",
+      "pytest",
+      "--out",
+      "/tmp/tmpku2w7l8m/test_synth_out.py"
+    ],
+    "rc": 0,
+    "dt": 4.917,
+    "stdout": "Synthesized 1 tests (1 verified killers).\n",
+    "stderr": ""
+  },
+  "synth_tests_file": "\"\"\"Auto-synthesized regression tests generated and verified by TraceLens.\"\"\"\n\nfrom orderflow.pricing import loyalty_multiplier\n\n\ndef test_synthesized_loyalty_multiplier_line_41_1():\n    assert loyalty_multiplier(points=100) == 2\n",
+  "investigate": {
+    "args": [
+      "investigate",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "--base",
+      "0d5dac8",
+      "--head",
+      "cc0e8a4",
+      "--html",
+      "/home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.html",
+      "--sarif",
+      "/home/parshv-chandaria/Documents/TraceLens-Platform/docs/validation/artifacts/lab_report.sarif",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.472,
+    "stdout": "{\n  \"report_sha256\": \"1b7e59c4e2856989777fbfd69578cb58a132e99101ffa2f51dcb6f3a4d13a28d\",\n  \"provenance\": {\n    \"schema_version\": \"1.0.0\",\n    \"platform_version\": \"0.1.0\",\n    \"timestamp_utc\": \"2026-12-25T06:11:42.918691+00:00\",\n    \"python_version\": \"3.14.4\",\n    \"platform\": \"Linux-7.0.0-48-generic-x86_64-with-glibc2.43\",\n    \"repo_root\": \"/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab\",\n    \"git_revision\": \"c727cc5a0bf868effd06c9ac35b98c2a24503075\",\n    \"config_sha256\": \"102711429aa7abcbda2cba472d777c047ada00c12d198f7405cdde260c024deb\",\n    \"input_sha256\": \"1574ea24be101acf70dffad4523118d0fb66032452f4702c050cf09be4705b6d\"\n  },\n  \"findings\": [\n    {\n      \"finding_id\": \"HIST-0001\",\n      \"evidence_kind\": \"RECOMMENDATION\",\n      \"title\": \"Historical behavioural change candidate\",\n      \"summary\": \"src/orderflow/pricing.py:22 (bulk_bonus_points.return[0]) changed semantics; witness={'qty': -100}\",\n      \"file\": \"src/orderflow/pricing.py\",\n      \"lineno\": 22,\n      \"semantic_verdict\": null,\n      \"mutation_result\": null,\n      \"details\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"context\": \"bulk_bonus_points.return[0]\",\n        \"lineno_new\": 22,\n        \"expr_old\": \"qty * 2\",\n        \"expr_new\": \"qty * 3\",\n        \"verified_witness\": {\n          \"qty\": -100\n        }\n      }\n    },\n    {\n      \"finding_id\": \"HIST-0002\",\n      \"evidence_kind\": \"RECOMMENDATION\",\n      \"title\": \"Historical behavioural change candidate\",\n      \"summary\": \"src/orderflow/pricing.py:15 (compute_tier_discount_pct.return[0]) changed semantics; witness={'discount': -100}\",\n      \"file\": \"src/orderflow/pricing.py\",\n      \"lineno\": 15,\n      \"semantic_verdict\": null,\n      \"mutation_result\": null,\n      \"details\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"context\": \"compute_tier_discount_pct.return[0]\",\n        \"lineno_new\": 15,\n        \"expr_old\": \"0\",\n        \"expr_new\": \"discount\",\n        \"verified_witness\": {\n          \"discount\": -100\n        }\n      }\n    },\n    {\n      \"finding_id\": \"HIST-0003\",\n      \"evidence_kind\": \"RECOMMENDATION\",\n      \"title\": \"Historical behavioural change candidate\",\n      \"summary\": \"src/orderflow/pricing.py:29 (is_free_shipping_eligible.return[0]) changed semantics; witness={'total_cents': 5000}\",\n      \"file\": \"src/orderflow/pricing.py\",\n      \"lineno\": 29,\n      \"semantic_verdict\": null,\n      \"mutation_result\": null,\n      \"details\": {\n        \"file\": \"src/orderflow/pricing.py\",\n        \"context\": \"is_free_shipping_eligible.return[0]\",\n        \"lineno_new\": 29,\n        \"expr_old\": \"total_cents >= 5000\",\n        \"expr_new\": \"total_cents > 5000\",\n        \"verified_witness\": {\n          \"total_cents\": 5000\n        }\n      }\n    }\n  ],\n  \"summary_metrics\": {\n    \"total_findings\": 3,\n    \"source_fingerprint\": \"2025fdc90ff78ed0de45f44257ce3a9ce2da843923d49515127c9c3ec5233f0b\",\n    \"mutation_summary\": null\n  },\n  \"limitations\": [\n    \"Subprocess execution is not an OS security sandbox.\",\n    \"Surviving mutants without EQUIVALENT proof are hypotheses, not proven test defects.\",\n    \"Static expression analysis covers only the declared pure Python subset.\"\n  ],\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  },
+  "err_bad_rev": {
+    "args": [
+      "history-diff",
+      "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+      "NONEXISTENT_REV",
+      "HEAD"
+    ],
+    "rc": 2,
+    "dt": 0.125,
+    "stdout": "",
+    "stderr": "Error: fatal: ambiguous argument 'NONEXISTENT_REV': unknown revision or path not in the working tree.\n"
+  },
+  "err_missing_dir": {
+    "args": [
+      "record",
+      "/tmp/does_not_exist_tl_12345"
+    ],
+    "rc": 2,
+    "dt": 0.143,
+    "stdout": "",
+    "stderr": "Error: Project directory not found: /tmp/does_not_exist_tl_12345\n"
+  },
+  "empty_investigate": {
+    "args": [
+      "investigate",
+      "/tmp/tmpymji1usm",
+      "--json"
+    ],
+    "rc": 0,
+    "dt": 0.127,
+    "stdout": "{\n  \"report_sha256\": \"13b9e95c31b96cfb222d601f34f11dcb667c9fa6221fb19306fc95abb0fa5592\",\n  \"provenance\": {\n    \"schema_version\": \"1.0.0\",\n    \"platform_version\": \"0.1.0\",\n    \"timestamp_utc\": \"2026-12-25T06:11:43.330314+00:00\",\n    \"python_version\": \"3.14.4\",\n    \"platform\": \"Linux-7.0.0-48-generic-x86_64-with-glibc2.43\",\n    \"repo_root\": \"/tmp/tmpymji1usm\",\n    \"git_revision\": null,\n    \"config_sha256\": \"102711429aa7abcbda2cba472d777c047ada00c12d198f7405cdde260c024deb\",\n    \"input_sha256\": \"7429e526cae4440eb897383917c6219869c0d74ff06539eee9ed2213c6ca250d\"\n  },\n  \"findings\": [],\n  \"summary_metrics\": {\n    \"total_findings\": 0,\n    \"source_fingerprint\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n    \"mutation_summary\": null\n  },\n  \"limitations\": [\n    \"Subprocess execution is not an OS security sandbox.\",\n    \"Surviving mutants without EQUIVALENT proof are hypotheses, not proven test defects.\",\n    \"Static expression analysis covers only the declared pure Python subset.\"\n  ],\n  \"schema_version\": \"1.0.0\"\n}\n",
+    "stderr": ""
+  }
+}

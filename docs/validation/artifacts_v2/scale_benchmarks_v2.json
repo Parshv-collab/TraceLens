@@ -1,0 +1,49 @@
+{
+  "orderflow_tiers": {
+    "small": {
+      "python_files": 20,
+      "total_files": 49,
+      "discover_fresh_ms": 41.16,
+      "discover_cold_ms": 41.71,
+      "discover_warm_ms": 7.38,
+      "warm_cache_speedup_x": 5.65,
+      "graph_ms": 74.94,
+      "graph_symbols": 90,
+      "graph_call_edges": 122,
+      "graph_peak_kb": 1057.2,
+      "investigate_cold_ms": 410.94,
+      "investigate_warm_ms": 73.78,
+      "investigate_peak_kb": 1786.6
+    },
+    "medium": {
+      "python_files": 44,
+      "total_files": 98,
+      "discover_fresh_ms": 48.85,
+      "discover_cold_ms": 51.59,
+      "discover_warm_ms": 6.64,
+      "warm_cache_speedup_x": 7.76,
+      "graph_ms": 94.21,
+      "graph_symbols": 138,
+      "graph_call_edges": 134,
+      "graph_peak_kb": 1398.7,
+      "investigate_cold_ms": 498.23,
+      "investigate_warm_ms": 95.24,
+      "investigate_peak_kb": 2589.1
+    },
+    "large": {
+      "python_files": 94,
+      "total_files": 198,
+      "discover_fresh_ms": 63.99,
+      "discover_cold_ms": 78.47,
+      "discover_warm_ms": 10.94,
+      "warm_cache_speedup_x": 7.17,
+      "graph_ms": 145.0,
+      "graph_symbols": 238,
+      "graph_call_edges": 159,
+      "graph_peak_kb": 2013.6,
+      "investigate_cold_ms": 761.74,
+      "investigate_warm_ms": 152.23,
+      "investigate_peak_kb": 3008.4
+    }
+  }
+}

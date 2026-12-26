@@ -1,0 +1,205 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "SEM",
+              "name": "SemanticBehaviourAnalysis",
+              "shortDescription": {
+                "text": "Precision semantic equivalence or divergence finding."
+              },
+              "fullDescription": {
+                "text": "Reports solver-derived or replay-verified semantic equivalence, divergence, or undecided constructs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-26T04:44:47.951882+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/tmp/ext_repos/itsdangerous",
+            "gitRevision": "672971d66a2ef9f85151e53283113f33d642dabd",
+            "reportSha256": "97722b2baba74d177df6841a60b02f6ff7f44d335dbfbd651f5ca292962f857d",
+            "configSha256": "5cb8a5f54a07c0b2be29f415c041f581a251a91b6c27b6dc54a116d2d451720f",
+            "inputSha256": "9ef1480fb8b564bd02ec1cfb7685a7aca7c89973d518bdf40f4875c2ff6a0945"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 't.TypeVar('_TSerialized', bound=t.Union[str, bytes])' vs 't.TypeVar('_TSerialized', bound=str | bytes)': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0001",
+            "evidenceId": "EV-B-61787c117eb1",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-361a5fbf1c93",
+              "EV-E-624bc14457ba",
+              "EV-E-a50ca7349dec"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-361a5fbf1c93] Symbol itsdangerous.serializer: itsdangerous.serializer (module) at src/itsdangerous/serializer.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              },
+              "message": {
+                "text": "[EV-E-624bc14457ba] History unverified_change: if(t.TYPE_CHECKING)[0].else.assign:_TSerialized: src/itsdangerous/serializer.py:21 (if(t.TYPE_CHECKING)[0].else.assign:_TSerialized) -> unverified_change"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              },
+              "message": {
+                "text": "[EV-E-a50ca7349dec] History unverified_change: if(t.TYPE_CHECKING)[0].then.assign:_TSerialized: src/itsdangerous/serializer.py:18 (if(t.TYPE_CHECKING)[0].then.assign:_TSerialized) -> unverified_change"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'te.TypeVar('_TSerialized', bound=t.Union[str, bytes], default=t.Union[str, bytes])' vs 'te.TypeVar('_TSerialized', bound=str | bytes, default=str | bytes)': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0002",
+            "evidenceId": "EV-B-9850e2de3e0a",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-361a5fbf1c93",
+              "EV-E-624bc14457ba",
+              "EV-E-a50ca7349dec"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-361a5fbf1c93] Symbol itsdangerous.serializer: itsdangerous.serializer (module) at src/itsdangerous/serializer.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              },
+              "message": {
+                "text": "[EV-E-624bc14457ba] History unverified_change: if(t.TYPE_CHECKING)[0].else.assign:_TSerialized: src/itsdangerous/serializer.py:21 (if(t.TYPE_CHECKING)[0].else.assign:_TSerialized) -> unverified_change"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/itsdangerous/serializer.py"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              },
+              "message": {
+                "text": "[EV-E-a50ca7349dec] History unverified_change: if(t.TYPE_CHECKING)[0].then.assign:_TSerialized: src/itsdangerous/serializer.py:18 (if(t.TYPE_CHECKING)[0].then.assign:_TSerialized) -> unverified_change"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

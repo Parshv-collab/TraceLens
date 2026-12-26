@@ -1,0 +1,156 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "SEM",
+              "name": "SemanticBehaviourAnalysis",
+              "shortDescription": {
+                "text": "Precision semantic equivalence or divergence finding."
+              },
+              "fullDescription": {
+                "text": "Reports solver-derived or replay-verified semantic equivalence, divergence, or undecided constructs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-26T04:44:44.409546+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/tmp/ext_repos/markupsafe",
+            "gitRevision": "4e111271b1494995708a9e878a10829b5e10c7ba",
+            "reportSha256": "d4a25d47462f924a5975fea516d2729b8f4bba19d1a391150724639388f3752e",
+            "configSha256": "b0d31c261edac95a6a03e25fb8341fc2eb3518917a482a2b5de86c33c9ca5284",
+            "inputSha256": "5a92ef35ba1de12d531f6b4ff604194237188cd305d1d35f4d067e04c7e35264"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def striptags(self, /) -> str:\n    \"\"\":meth:`unescape` the markup, remove tags, and normalize\n    whitespace to single spaces.\n\n    >>> Markup(\"Main &raquo;\\t<em>About</em>\").striptags()\n    'Main \u00bb About'\n    \"\"\"\n    value = str(self)\n\n    # Look for comments then tags separately. Otherwise, a comment that\n    # contains a tag would end early, leaving some of the comment behind.\n\n    # keep finding comment start marks\n    while (start := value.find(\"<!--\")) != -1:\n        # find a comment end mark beyond the start, otherwise stop\n        if (end := value.find(\"-->\", start)) == -1:\n            break\n\n        value = f\"{value[:start]}{value[end + 3 :]}\"\n\n    # remove tags using the same method\n    while (start := value.find(\"<\")) != -1:\n        if (end := value.find(\">\", start)) == -1:\n            break\n\n        value = f\"{value[:start]}{value[end + 1 :]}\"\n\n    # collapse spaces\n    value = \" \".join(value.split())\n    return self.__class__(value).unescape()' vs 'def striptags(self, /) -> str:\n    \"\"\":meth:`unescape` the markup, remove tags, and normalize\n    whitespace to single spaces.\n\n    >>> Markup(\"Main &raquo;\\t<em>About</em>\").striptags()\n    'Main \u00bb About'\n    \"\"\"\n    value = str(self)\n    parts = []\n    pos = 0\n\n    while (start := value.find(\"<\", pos)) != -1:\n        if value.startswith(\"<!--\", start):\n            # comment\n            if (end := value.find(\"-->\", start + 4)) == -1:\n                # unclosed\n                break\n\n            end += 3\n        else:\n            # tag\n            if (end := value.find(\">\", start)) == -1:\n                # unclosed\n                break\n\n            end += 1\n\n        parts.append(value[pos:start])\n        pos = end\n\n    # found at least one tag, combine parts\n    if pos > 0:\n        # any trailing data after the last closed tag\n        parts.append(value[pos:])\n        value = \"\".join(parts)\n\n    # collapse spaces\n    value = \" \".join(value.split())\n    # unescape the processed value using the current class\n    return self.__class__(value).unescape()': Method call 'self.__class__()' is not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0001",
+            "evidenceId": "EV-B-a233347639ac",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Method call 'self.__class__()' is not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-480db79019f4",
+              "EV-A-11f6597b2cd3",
+              "EV-A-0763888b63c6",
+              "EV-E-1364a9f5a656",
+              "EV-E-5d29b61c0915"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/markupsafe/__init__.py"
+                },
+                "region": {
+                  "startLine": 199
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/markupsafe/__init__.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-480db79019f4] Symbol markupsafe: markupsafe (module) at src/markupsafe/__init__.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/markupsafe/__init__.py"
+                },
+                "region": {
+                  "startLine": 84
+                }
+              },
+              "message": {
+                "text": "[EV-A-11f6597b2cd3] Symbol markupsafe:Markup: markupsafe:Markup (class) at src/markupsafe/__init__.py:84"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/markupsafe/__init__.py"
+                },
+                "region": {
+                  "startLine": 199
+                }
+              },
+              "message": {
+                "text": "[EV-A-0763888b63c6] Symbol markupsafe:Markup.striptags: markupsafe:Markup.striptags (method) at src/markupsafe/__init__.py:199"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/markupsafe/__init__.py"
+                },
+                "region": {
+                  "startLine": 199
+                }
+              },
+              "message": {
+                "text": "[EV-E-1364a9f5a656] History unverified_change: Markup.striptags(): src/markupsafe/__init__.py:199 (Markup.striptags()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/markupsafe/__init__.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-5d29b61c0915] Evolution Markup.striptags (unverified_change): src/markupsafe/__init__.py:Markup.striptags at bc4f311d -> unverified_change"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

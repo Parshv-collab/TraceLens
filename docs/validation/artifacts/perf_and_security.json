@@ -1,0 +1,52 @@
+{
+  "performance": {
+    "machine": "x86_64",
+    "os": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "python": "3.14.4",
+    "tiers": {
+      "small": {
+        "py_files": 20,
+        "total_spans": 507,
+        "discovery_s": 0.1993,
+        "discovery_peak_kb": 835.3,
+        "record_s": 0.6661,
+        "record_rc": 0,
+        "investigate_html_sarif_s": 0.1915,
+        "investigate_rc": 0,
+        "semantic_replay_s": 0.0379,
+        "semantic_status": "DIFFERENT"
+      },
+      "medium": {
+        "py_files": 44,
+        "total_spans": 614,
+        "discovery_s": 0.2729,
+        "discovery_peak_kb": 712.8,
+        "record_s": 0.6869,
+        "record_rc": 0,
+        "investigate_html_sarif_s": 0.1754,
+        "investigate_rc": 0,
+        "semantic_replay_s": 0.0328,
+        "semantic_status": "DIFFERENT"
+      },
+      "large": {
+        "py_files": 94,
+        "total_spans": 797,
+        "discovery_s": 0.358,
+        "discovery_peak_kb": 718.5,
+        "record_s": 0.8119,
+        "record_rc": 0,
+        "investigate_html_sarif_s": 0.2376,
+        "investigate_rc": 0,
+        "semantic_replay_s": 0.0407,
+        "semantic_status": "DIFFERENT"
+      }
+    }
+  },
+  "security": {
+    "html_xss_escaped": true,
+    "sarif_valid_json": true,
+    "symlink_escape_blocked": true,
+    "timeout_enforced_exit_neg1": true,
+    "corrupt_history_handled": true
+  }
+}

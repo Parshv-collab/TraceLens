@@ -1,0 +1,38 @@
+{
+  "bottle": {
+    "head": "4bf4816",
+    "investigate": {
+      "rc": 0,
+      "dt": 1.387,
+      "stderr": ""
+    },
+    "verify_refactor": {
+      "rc": 0,
+      "dt": 0.218,
+      "stderr": ""
+    },
+    "history_diff": {
+      "rc": 0,
+      "dt": 0.282,
+      "stderr": ""
+    }
+  },
+  "markupsafe": {
+    "head": "4e11127",
+    "investigate": {
+      "rc": 0,
+      "dt": 0.503,
+      "stderr": ""
+    },
+    "verify_refactor": {
+      "rc": 0,
+      "dt": 0.174,
+      "stderr": ""
+    },
+    "history_diff": {
+      "rc": 0,
+      "dt": 0.18,
+      "stderr": ""
+    }
+  }
+}

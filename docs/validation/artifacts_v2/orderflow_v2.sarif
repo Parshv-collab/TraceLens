@@ -1,0 +1,382 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "HIST",
+              "name": "HistoricalBehaviouralChange",
+              "shortDescription": {
+                "text": "Historical commit-level semantic change candidate."
+              },
+              "fullDescription": {
+                "text": "Reports a git-diff-verified semantic change across commits with a replayed witness."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "SEM",
+              "name": "SemanticBehaviourAnalysis",
+              "shortDescription": {
+                "text": "Precision semantic equivalence or divergence finding."
+              },
+              "fullDescription": {
+                "text": "Reports solver-derived or replay-verified semantic equivalence, divergence, or undecided constructs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-26T04:40:18.543065+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+            "gitRevision": "c727cc5a0bf868effd06c9ac35b98c2a24503075",
+            "reportSha256": "aaa43f5748a85420369b5784fd69ed926fd062aefdb4390f7e1e2200b15ead1c",
+            "configSha256": "5cb8a5f54a07c0b2be29f415c041f581a251a91b6c27b6dc54a116d2d451720f",
+            "inputSha256": "1574ea24be101acf70dffad4523118d0fb66032452f4702c050cf09be4705b6d"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "SEM",
+          "level": "warning",
+          "message": {
+            "text": "[VERIFIED_OBSERVATION] Proven expression equivalence: '20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0' == '20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0' (Normalized pure expressions have identical ASTs.)."
+          },
+          "properties": {
+            "findingId": "SEM-0001",
+            "evidenceId": "EV-B-3e5b574f382b",
+            "evidenceKind": "VERIFIED_OBSERVATION",
+            "epistemicStatus": "solver_derived",
+            "confidence": "medium",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False"
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-f02494514697",
+              "EV-A-407a2ca43256",
+              "EV-E-ab5c4e3e3bb4",
+              "EV-E-dddb809e769d",
+              "EV-E-82d787f59134"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-f02494514697] Symbol orderflow.pricing: orderflow.pricing (module) at src/orderflow/pricing.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              },
+              "message": {
+                "text": "[EV-A-407a2ca43256] Symbol orderflow.pricing:compute_tier_discount_pct: orderflow.pricing:compute_tier_discount_pct (function) at src/orderflow/pricing.py:6"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              },
+              "message": {
+                "text": "[EV-E-ab5c4e3e3bb4] History equivalent_refactor: compute_tier_discount_pct(): src/orderflow/pricing.py:6 (compute_tier_discount_pct()) -> equivalent_refactor"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              },
+              "message": {
+                "text": "[EV-E-dddb809e769d] History behavioural_change_verified: is_free_shipping_eligible(): src/orderflow/pricing.py:25 (is_free_shipping_eligible()) -> behavioural_change_verified"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-82d787f59134] Evolution compute_tier_discount_pct (equivalent_refactor): src/orderflow/pricing.py:compute_tier_discount_pct at ddbae582 -> equivalent_refactor"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "warning",
+          "message": {
+            "text": "[VERIFIED_OBSERVATION] Verified expression divergence: 'True if is_vip else total_cents >= 5000' vs 'True if is_vip else total_cents > 5000' diverged on replay witness {'is_vip': 0, 'total_cents': 5000}."
+          },
+          "properties": {
+            "findingId": "SEM-0002",
+            "evidenceId": "EV-B-2cf5ea1b9854",
+            "evidenceKind": "VERIFIED_OBSERVATION",
+            "epistemicStatus": "independently_verified",
+            "confidence": "high",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False"
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-f02494514697",
+              "EV-A-744bc649f724",
+              "EV-E-ab5c4e3e3bb4",
+              "EV-E-dddb809e769d",
+              "EV-E-fc898d372244",
+              "EV-E-eb2eb819d546"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-f02494514697] Symbol orderflow.pricing: orderflow.pricing (module) at src/orderflow/pricing.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              },
+              "message": {
+                "text": "[EV-A-744bc649f724] Symbol orderflow.pricing:is_free_shipping_eligible: orderflow.pricing:is_free_shipping_eligible (function) at src/orderflow/pricing.py:25"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              },
+              "message": {
+                "text": "[EV-E-ab5c4e3e3bb4] History equivalent_refactor: compute_tier_discount_pct(): src/orderflow/pricing.py:6 (compute_tier_discount_pct()) -> equivalent_refactor"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              },
+              "message": {
+                "text": "[EV-E-dddb809e769d] History behavioural_change_verified: is_free_shipping_eligible(): src/orderflow/pricing.py:25 (is_free_shipping_eligible()) -> behavioural_change_verified"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-fc898d372244] Evolution is_free_shipping_eligible (behavioural_change_verified): src/orderflow/pricing.py:is_free_shipping_eligible at cc0e8a49 -> behavioural_change_verified"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-eb2eb819d546] Semantic bisect: is_free_shipping_eligible: Identified first diverging commit cc0e8a49 in 4 bisect steps."
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "HIST",
+          "level": "error",
+          "message": {
+            "text": "[RECOMMENDATION] Historical behavioural change candidate: src/orderflow/pricing.py:25 (is_free_shipping_eligible()) changed semantics; witness={'is_vip': 0, 'total_cents': 5000}"
+          },
+          "properties": {
+            "findingId": "HIST-0003",
+            "evidenceId": "EV-E-dddb809e769d",
+            "evidenceKind": "RECOMMENDATION",
+            "epistemicStatus": "independently_verified",
+            "confidence": "high",
+            "uncertaintyReasons": [],
+            "relatedEvidenceIds": [
+              "EV-A-744bc649f724",
+              "EV-B-3e5b574f382b",
+              "EV-B-2cf5ea1b9854",
+              "EV-F-e7e1a6f30b6b"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              },
+              "message": {
+                "text": "[EV-A-744bc649f724] Symbol orderflow.pricing:is_free_shipping_eligible: orderflow.pricing:is_free_shipping_eligible (function) at src/orderflow/pricing.py:25"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              },
+              "message": {
+                "text": "[EV-B-3e5b574f382b] Semantic EQUIVALENT (compute_tier_discount_pct): [EQUIVALENT] '20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0' vs '20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0': Normalized pure expressions have identical ASTs."
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              },
+              "message": {
+                "text": "[EV-B-2cf5ea1b9854] Semantic DIFFERENT (is_free_shipping_eligible): [DIFFERENT] 'True if is_vip else total_cents >= 5000' vs 'True if is_vip else total_cents > 5000': Distinguishing input verified by isolated Python replay."
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/orderflow/pricing.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-F-e7e1a6f30b6b] Refactor SILENT_BUG_DETECTED: is_free_shipping_eligible: src/orderflow/pricing.py:is_free_shipping_eligible -> SILENT_BUG_DETECTED"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

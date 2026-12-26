@@ -1,0 +1,521 @@
+{
+  "orderflow": {
+    "repo": "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+    "head": "c727cc5",
+    "investigate_rc": 0,
+    "investigate_s": 3.6793,
+    "peak_cli_tracemalloc_kb": 311.5,
+    "investigation_id": "INV-62f83fe18b7e",
+    "impact_changed_files": [
+      "src/orderflow/pricing.py"
+    ],
+    "impact_affected_symbols": [
+      "orderflow.cli",
+      "orderflow.cli:main",
+      "orderflow.pricing",
+      "orderflow.pricing:compute_tier_discount_pct",
+      "orderflow.pricing:is_free_shipping_eligible",
+      "orderflow.pricing:loyalty_multiplier",
+      "orderflow.service",
+      "orderflow.service:OrderService.place_order",
+      "orderflow.shipping",
+      "orderflow.shipping:shipping_fee_cents",
+      "tests.conftest",
+      "tests.test_cli",
+      "tests.test_cli:test_cli_runs_sample_fixtures",
+      "tests.test_pricing",
+      "tests.test_pricing:test_compute_tier_discount_pct",
+      "tests.test_pricing:test_is_free_shipping_eligible",
+      "tests.test_pricing:test_loyalty_multiplier",
+      "tiers.large.src.orderflow.cli",
+      "tiers.large.src.orderflow.cli:main",
+      "tiers.large.src.orderflow.pricing:compute_tier_discount_pct",
+      "tiers.large.src.orderflow.pricing:is_free_shipping_eligible",
+      "tiers.large.src.orderflow.pricing:loyalty_multiplier",
+      "tiers.large.src.orderflow.service",
+      "tiers.large.src.orderflow.service:OrderService.place_order",
+      "tiers.large.src.orderflow.shipping",
+      "tiers.large.src.orderflow.shipping:shipping_fee_cents",
+      "tiers.large.tests.conftest",
+      "tiers.large.tests.test_cli",
+      "tiers.large.tests.test_cli:test_cli_runs_sample_fixtures",
+      "tiers.large.tests.test_pricing",
+      "tiers.large.tests.test_pricing:test_compute_tier_discount_pct",
+      "tiers.large.tests.test_pricing:test_is_free_shipping_eligible",
+      "tiers.large.tests.test_pricing:test_loyalty_multiplier",
+      "tiers.medium.src.orderflow.cli",
+      "tiers.medium.src.orderflow.cli:main",
+      "tiers.medium.src.orderflow.pricing:compute_tier_discount_pct",
+      "tiers.medium.src.orderflow.pricing:is_free_shipping_eligible",
+      "tiers.medium.src.orderflow.pricing:loyalty_multiplier",
+      "tiers.medium.src.orderflow.service",
+      "tiers.medium.src.orderflow.service:OrderService.place_order",
+      "tiers.medium.src.orderflow.shipping",
+      "tiers.medium.src.orderflow.shipping:shipping_fee_cents",
+      "tiers.medium.tests.conftest",
+      "tiers.medium.tests.test_cli",
+      "tiers.medium.tests.test_cli:test_cli_runs_sample_fixtures",
+      "tiers.medium.tests.test_pricing",
+      "tiers.medium.tests.test_pricing:test_compute_tier_discount_pct",
+      "tiers.medium.tests.test_pricing:test_is_free_shipping_eligible",
+      "tiers.medium.tests.test_pricing:test_loyalty_multiplier"
+    ],
+    "classification_counts": {
+      "equivalent_refactor": 1,
+      "confirmed_regression": 0,
+      "intentional_change": 0,
+      "unresolved_behavioural_difference": 1,
+      "test_gap": 0,
+      "unknown_unsupported": 0
+    },
+    "bisect_first_bad": "cc0e8a497f94139713c367333ed9262fa6099620",
+    "bisect_steps": 2,
+    "bisect_s": 0.306,
+    "commit_checks": {
+      "c2_c3_refactor": {
+        "verify_refactor": [
+          {
+            "file": "src/orderflow/pricing.py",
+            "function": "compute_tier_discount_pct",
+            "classification": "EQUIVALENT_REFACTOR",
+            "verdict": {
+              "expr_old": "20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0",
+              "expr_new": "20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0",
+              "status": "EQUIVALENT",
+              "reason": "Normalized pure expressions have identical ASTs.",
+              "assumptions": {
+                "var_types": {},
+                "int_bounds": null,
+                "modelled_domain": "int_bool_none",
+                "allow_str_container": false,
+                "max_loop_iterations": 8,
+                "allow_exceptions": true,
+                "str_max_len": 32,
+                "container_max_len": 16,
+                "bounded_exhaustive": false
+              },
+              "solver_backend": "normalized-ast",
+              "solver_candidate": null,
+              "verified_witness": null,
+              "replay_outcome": null,
+              "normalized_old": "20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0",
+              "normalized_new": "20 if is_vip else 15 if tier_code >= 2 else 10 if tier_code == 1 else 0",
+              "schema_version": "1.0.0",
+              "domain_summary": "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "path_count": 1,
+              "exceptions_modelled": true,
+              "evidence_id": "EV-B-3e5b574f382b"
+            }
+          }
+        ],
+        "history_diff_regressions": 0,
+        "verify_refactor_s": 0.1813,
+        "history_diff_s": 0.1881
+      },
+      "c3_c4_bulk_bonus": {
+        "verify_refactor": [
+          {
+            "file": "src/orderflow/pricing.py",
+            "function": "bulk_bonus_points",
+            "classification": "SILENT_BUG_DETECTED",
+            "verdict": {
+              "expr_old": "0 if qty <= 0 else qty * 2",
+              "expr_new": "0 if qty <= 0 else qty * 3",
+              "status": "DIFFERENT",
+              "reason": "Distinguishing input verified by isolated Python replay.",
+              "assumptions": {
+                "var_types": {},
+                "int_bounds": null,
+                "modelled_domain": "int_bool_none",
+                "allow_str_container": false,
+                "max_loop_iterations": 8,
+                "allow_exceptions": true,
+                "str_max_len": 32,
+                "container_max_len": 16,
+                "bounded_exhaustive": false
+              },
+              "solver_backend": "z3",
+              "solver_candidate": {
+                "qty": 1
+              },
+              "verified_witness": {
+                "qty": 1
+              },
+              "replay_outcome": {
+                "inputs": {
+                  "qty": 1
+                },
+                "old_value_repr": "2",
+                "new_value_repr": "3",
+                "old_exception": null,
+                "new_exception": null,
+                "diverged": true,
+                "error": null
+              },
+              "normalized_old": "0 if qty <= 0 else qty * 2",
+              "normalized_new": "0 if qty <= 0 else qty * 3",
+              "schema_version": "1.0.0",
+              "domain_summary": "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "path_count": 1,
+              "exceptions_modelled": true,
+              "evidence_id": "EV-B-997997a423c1"
+            }
+          }
+        ],
+        "history_diff_regressions": 1,
+        "verify_refactor_s": 0.2597,
+        "history_diff_s": 0.2739
+      },
+      "c4_c5_shipping": {
+        "verify_refactor": [
+          {
+            "file": "src/orderflow/pricing.py",
+            "function": "is_free_shipping_eligible",
+            "classification": "SILENT_BUG_DETECTED",
+            "verdict": {
+              "expr_old": "True if is_vip else total_cents >= 5000",
+              "expr_new": "True if is_vip else total_cents > 5000",
+              "status": "DIFFERENT",
+              "reason": "Distinguishing input verified by isolated Python replay.",
+              "assumptions": {
+                "var_types": {},
+                "int_bounds": null,
+                "modelled_domain": "int_bool_none",
+                "allow_str_container": false,
+                "max_loop_iterations": 8,
+                "allow_exceptions": true,
+                "str_max_len": 32,
+                "container_max_len": 16,
+                "bounded_exhaustive": false
+              },
+              "solver_backend": "z3",
+              "solver_candidate": {
+                "is_vip": 0,
+                "total_cents": 5000
+              },
+              "verified_witness": {
+                "is_vip": 0,
+                "total_cents": 5000
+              },
+              "replay_outcome": {
+                "inputs": {
+                  "is_vip": 0,
+                  "total_cents": 5000
+                },
+                "old_value_repr": "True",
+                "new_value_repr": "False",
+                "old_exception": null,
+                "new_exception": null,
+                "diverged": true,
+                "error": null
+              },
+              "normalized_old": "True if is_vip else total_cents >= 5000",
+              "normalized_new": "True if is_vip else total_cents > 5000",
+              "schema_version": "1.0.0",
+              "domain_summary": "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "path_count": 1,
+              "exceptions_modelled": true,
+              "evidence_id": "EV-B-2cf5ea1b9854"
+            }
+          }
+        ],
+        "history_diff_regressions": 1,
+        "verify_refactor_s": 0.2542,
+        "history_diff_s": 0.3028
+      },
+      "c5_c6_reorder": {
+        "verify_refactor": [
+          {
+            "file": "src/orderflow/inventory.py",
+            "function": "effective_reorder_level",
+            "classification": "SILENT_BUG_DETECTED",
+            "verdict": {
+              "expr_old": "base_level if override is None else override",
+              "expr_new": "override",
+              "status": "DIFFERENT",
+              "reason": "Distinguishing input verified by isolated Python replay.",
+              "assumptions": {
+                "var_types": {},
+                "int_bounds": null,
+                "modelled_domain": "int_bool_none",
+                "allow_str_container": false,
+                "max_loop_iterations": 8,
+                "allow_exceptions": true,
+                "str_max_len": 32,
+                "container_max_len": 16,
+                "bounded_exhaustive": false
+              },
+              "solver_backend": "builtin-boundary",
+              "solver_candidate": {
+                "base_level": -100,
+                "override": null
+              },
+              "verified_witness": {
+                "base_level": -100,
+                "override": null
+              },
+              "replay_outcome": {
+                "inputs": {
+                  "base_level": -100,
+                  "override": null
+                },
+                "old_value_repr": "-100",
+                "new_value_repr": "None",
+                "old_exception": null,
+                "new_exception": null,
+                "diverged": true,
+                "error": null
+              },
+              "normalized_old": "base_level if override is None else override",
+              "normalized_new": "override",
+              "schema_version": "1.0.0",
+              "domain_summary": "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "path_count": 1,
+              "exceptions_modelled": true,
+              "evidence_id": "EV-B-5597387f70d2"
+            }
+          }
+        ],
+        "history_diff_regressions": 1,
+        "verify_refactor_s": 0.2424,
+        "history_diff_s": 0.2475
+      },
+      "c6_c7_margin": {
+        "verify_refactor": [
+          {
+            "file": "src/orderflow/utils.py",
+            "function": "is_high_margin_unit",
+            "classification": "SILENT_BUG_DETECTED",
+            "verdict": {
+              "expr_old": "qty != 0 and total_cents // qty > 1000",
+              "expr_new": "total_cents // qty > 1000 and qty != 0",
+              "status": "DIFFERENT",
+              "reason": "Distinguishing input verified by isolated Python replay.",
+              "assumptions": {
+                "var_types": {},
+                "int_bounds": null,
+                "modelled_domain": "int_bool_none",
+                "allow_str_container": false,
+                "max_loop_iterations": 8,
+                "allow_exceptions": true,
+                "str_max_len": 32,
+                "container_max_len": 16,
+                "bounded_exhaustive": false
+              },
+              "solver_backend": "builtin-boundary",
+              "solver_candidate": {
+                "qty": 0,
+                "total_cents": -100
+              },
+              "verified_witness": {
+                "qty": 0,
+                "total_cents": -100
+              },
+              "replay_outcome": {
+                "inputs": {
+                  "qty": 0,
+                  "total_cents": -100
+                },
+                "old_value_repr": "False",
+                "new_value_repr": null,
+                "old_exception": null,
+                "new_exception": "ZeroDivisionError: division by zero",
+                "diverged": true,
+                "error": null
+              },
+              "normalized_old": "qty != 0 and total_cents // qty > 1000",
+              "normalized_new": "total_cents // qty > 1000 and qty != 0",
+              "schema_version": "1.0.0",
+              "domain_summary": "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "path_count": 1,
+              "exceptions_modelled": true,
+              "evidence_id": "EV-B-714cf148eb4e"
+            }
+          }
+        ],
+        "history_diff_regressions": 1,
+        "verify_refactor_s": 0.2576,
+        "history_diff_s": 0.2617
+      }
+    },
+    "mutation_e13df8d_b67987f": {
+      "total": 144,
+      "evaluable": 144,
+      "equivalent": 0,
+      "counts": {
+        "killed": 23,
+        "survived": 66,
+        "crashed": 45,
+        "timeout": 0,
+        "uncovered": 10,
+        "unsupported": 0,
+        "equivalent": 0
+      },
+      "assertion_killed_score": 16.0,
+      "equivalent_excluded_score": 16.0,
+      "non_passing_rate": 47.2
+    },
+    "synthesized_tests_count": 2,
+    "synthesized_verified_killers": 2,
+    "pdf_extractable_chars": 9113,
+    "sarif_results_count": 3,
+    "html_bytes": 56868,
+    "git_clean_preserved": true
+  },
+  "external_repos": {
+    "click": {
+      "repo_path": "/tmp/ext_repos/click",
+      "base": "398f915",
+      "head": "433aba8",
+      "src": "src",
+      "investigate_rc": 0,
+      "investigate_s": 17.9403,
+      "verify_refactor_rc": 0,
+      "verify_refactor_s": 0.7061,
+      "verify_refactor_counts": {
+        "UNSUPPORTED": 63,
+        "EQUIVALENT_REFACTOR": 4
+      },
+      "history_diff_rc": 0,
+      "history_diff_s": 2.2003,
+      "history_diff_expr_diffs": 72,
+      "history_diff_regression_candidates": 0,
+      "classification_counts": {
+        "equivalent_refactor": 4,
+        "confirmed_regression": 0,
+        "intentional_change": 0,
+        "unresolved_behavioural_difference": 0,
+        "test_gap": 0,
+        "unknown_unsupported": 68
+      },
+      "findings_count": 72,
+      "graph_nodes": 1903,
+      "graph_edges": 4260,
+      "sarif_results": 72,
+      "pdf_extractable_chars": 267387,
+      "html_bytes": 771024
+    },
+    "pluggy": {
+      "repo_path": "/tmp/ext_repos/pluggy",
+      "base": "2edab5e",
+      "head": "0484f3b",
+      "src": "src",
+      "investigate_rc": 0,
+      "investigate_s": 4.1563,
+      "verify_refactor_rc": 0,
+      "verify_refactor_s": 0.2594,
+      "verify_refactor_counts": {
+        "UNSUPPORTED": 14
+      },
+      "history_diff_rc": 0,
+      "history_diff_s": 0.4841,
+      "history_diff_expr_diffs": 14,
+      "history_diff_regression_candidates": 0,
+      "classification_counts": {
+        "equivalent_refactor": 0,
+        "confirmed_regression": 0,
+        "intentional_change": 0,
+        "unresolved_behavioural_difference": 0,
+        "test_gap": 0,
+        "unknown_unsupported": 14
+      },
+      "findings_count": 14,
+      "graph_nodes": 574,
+      "graph_edges": 891,
+      "sarif_results": 14,
+      "pdf_extractable_chars": 76746,
+      "html_bytes": 161831
+    },
+    "bottle": {
+      "repo_path": "/tmp/ext_repos/bottle",
+      "base": "HEAD~5",
+      "head": "HEAD",
+      "src": ".",
+      "investigate_rc": 0,
+      "investigate_s": 58.1166,
+      "verify_refactor_rc": 0,
+      "verify_refactor_s": 0.2767,
+      "verify_refactor_counts": {
+        "UNSUPPORTED": 8
+      },
+      "history_diff_rc": 0,
+      "history_diff_s": 1.1317,
+      "history_diff_expr_diffs": 8,
+      "history_diff_regression_candidates": 0,
+      "classification_counts": {
+        "equivalent_refactor": 0,
+        "confirmed_regression": 0,
+        "intentional_change": 0,
+        "unresolved_behavioural_difference": 0,
+        "test_gap": 0,
+        "unknown_unsupported": 8
+      },
+      "findings_count": 8,
+      "graph_nodes": 1052,
+      "graph_edges": 1399,
+      "sarif_results": 8,
+      "pdf_extractable_chars": 42086,
+      "html_bytes": 109987
+    },
+    "markupsafe": {
+      "repo_path": "/tmp/ext_repos/markupsafe",
+      "base": "HEAD~5",
+      "head": "HEAD",
+      "src": "src",
+      "investigate_rc": 0,
+      "investigate_s": 2.8649,
+      "verify_refactor_rc": 0,
+      "verify_refactor_s": 0.2045,
+      "verify_refactor_counts": {
+        "UNSUPPORTED": 2
+      },
+      "history_diff_rc": 0,
+      "history_diff_s": 0.305,
+      "history_diff_expr_diffs": 1,
+      "history_diff_regression_candidates": 0,
+      "classification_counts": {
+        "equivalent_refactor": 0,
+        "confirmed_regression": 0,
+        "intentional_change": 0,
+        "unresolved_behavioural_difference": 0,
+        "test_gap": 0,
+        "unknown_unsupported": 1
+      },
+      "findings_count": 1,
+      "graph_nodes": 154,
+      "graph_edges": 218,
+      "sarif_results": 1,
+      "pdf_extractable_chars": 10781,
+      "html_bytes": 61294
+    },
+    "itsdangerous": {
+      "repo_path": "/tmp/ext_repos/itsdangerous",
+      "base": "060bb1c",
+      "head": "672971d",
+      "src": "src",
+      "investigate_rc": 0,
+      "investigate_s": 3.0191,
+      "verify_refactor_rc": 0,
+      "verify_refactor_s": 0.2151,
+      "verify_refactor_counts": {},
+      "history_diff_rc": 0,
+      "history_diff_s": 0.3439,
+      "history_diff_expr_diffs": 2,
+      "history_diff_regression_candidates": 0,
+      "classification_counts": {
+        "equivalent_refactor": 0,
+        "confirmed_regression": 0,
+        "intentional_change": 0,
+        "unresolved_behavioural_difference": 0,
+        "test_gap": 0,
+        "unknown_unsupported": 2
+      },
+      "findings_count": 2,
+      "graph_nodes": 193,
+      "graph_edges": 196,
+      "sarif_results": 2,
+      "pdf_extractable_chars": 7086,
+      "html_bytes": 57069
+    }
+  }
+}

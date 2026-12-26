@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>TraceLens — Behavioural Time-Machine Report</title>
+<style>
+  body{background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:24px;line-height:1.5}
+  .wrap{max-width:1160px;margin:0 auto}
+  h1,h2{color:#f8fafc;margin-top:28px}
+  .meta{font-family:monospace;font-size:12px;color:#94a3b8;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}
+  .card{background:#111827;border:1px solid #1e293b;border-radius:10px;padding:14px}
+  .c-val{font-size:24px;font-weight:700}
+  .c-lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+  .filter-bar{display:flex;flex-direction:column;gap:8px;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b;margin-bottom:14px}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .filter-lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;min-width:86px}
+  .filters button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+  .filters button.active{background:#0284c7;border-color:#38bdf8}
+  .search-input{background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 10px;width:100%;max-width:420px;font-size:13px}
+  .finding,.synth-box,.contra-card{background:#111827;border:1px solid #1e293b;border-radius:8px;padding:14px;margin:10px 0}
+  .contra-card.sev-error{border-color:#ef4444}
+  .contra-card.sev-warning{border-color:#f59e0b}
+  .f-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .f-title{font-weight:600;color:#f8fafc}
+  .f-loc{margin-left:auto;font-family:monospace;font-size:12px;color:#94a3b8}
+  .f-sum{margin-top:6px;color:#cbd5e1}
+  .meta-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pill{font-size:11px;font-family:monospace;background:#1e293b;color:#cbd5e1;padding:2px 7px;border-radius:4px}
+  .witness{margin-top:8px;font-size:13px;color:#34d399}
+  .rel-row{margin-top:6px;font-size:12px;color:#94a3b8}
+  .rel-id{background:#020617;padding:1px 5px;border-radius:4px;color:#38bdf8;font-size:11px}
+  .unc-list{margin:6px 0 0 18px;font-size:12px;color:#fbbf24}
+  .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .VERIFIED_OBSERVATION{background:#064e3b;color:#6ee7b7}
+  .RECOMMENDATION{background:#78350f;color:#fcd34d}
+  .HYPOTHESIS{background:#4c1d95;color:#ddd6fe}
+  .SOLVER_RESULT{background:#1e3a8a;color:#93c5fd}
+  .tbl-wrap{overflow-x:auto;margin-top:10px}
+  table{width:100%;border-collapse:collapse;background:#111827;border-radius:8px;overflow:hidden;font-size:12px}
+  th,td{border:1px solid #1e293b;padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#0f172a;color:#94a3b8;text-transform:uppercase;font-size:11px}
+  .mono{font-family:monospace}
+  .muted{color:#94a3b8;font-style:italic}
+  pre{background:#020617;padding:12px;border-radius:6px;overflow-x:auto;border:1px solid #1e293b}
+  ul{color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TraceLens — Behavioural Time-Machine Report</h1>
+  <div class="meta">
+    Report SHA-256: 65df6ccdb77fd7cfc05a7422e8f73d54ea5bb3627468c72f70771e557df56311 |
+    Platform: v0.1.0 (schema 1.0.0) |
+    Git Rev: 4bf4816ab20852a333c72a535b8b8579b4043522 |
+    Python: 3.14.4
+  </div>
+  <div class="grid"><div class="card"><div class="c-val" style="color:#38bdf8">8</div><div class="c-lbl">Findings</div></div><div class="card"><div class="c-val" style="color:#34d399">0</div><div class="c-lbl">Verified</div></div><div class="card"><div class="c-val" style="color:#fbbf24">0</div><div class="c-lbl">Recommendations</div></div><div class="card"><div class="c-val" style="color:#a78bfa">0</div><div class="c-lbl">Hypotheses</div></div><div class="card"><div class="c-val" style="color:#64748b">0</div><div class="c-lbl">Contradictions</div></div><div class="card"><div class="c-val" style="color:#22d3ee">1052</div><div class="c-lbl">Evidence Nodes</div></div><div class="card"><div class="c-val" style="color:#c084fc">34</div><div class="c-lbl">Timeline Events</div></div></div>
+  
+  <h2>Detected Contradictions</h2><p class="muted">No cross-system contradictions detected.</p>
+  <h2>Evidence Provenance Graph</h2><svg viewBox="0 0 960 1664" width="100%" height="1664" style="background:#0f172a;border-radius:8px;">
+<defs><marker id="prov-arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#94a3b8"/></marker></defs>
+<text x="80.0" y="24" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept A</text>
+<text x="240.0" y="24" fill="#34d399" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept B</text>
+<text x="400.0" y="24" fill="#fbbf24" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept C</text>
+<text x="560.0" y="24" fill="#f472b6" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept D</text>
+<text x="720.0" y="24" fill="#a78bfa" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept E</text>
+<text x="880.0" y="24" fill="#fb7185" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept F</text>
+<line x1="80.0" y1="58.0" x2="80.0" y2="1318.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bottle.py contains symbol bottle</title></line>
+<line x1="80.0" y1="58.0" x2="80.0" y2="1360.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bottle.py contains symbol bottle:AiohttpServer</title></line>
+<line x1="80.0" y1="58.0" x2="80.0" y2="1402.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bottle.py contains symbol bottle:AiohttpServer.get_event_loop</title></line>
+<line x1="80.0" y1="58.0" x2="80.0" y2="1444.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bottle.py contains symbol bottle:AiohttpServer.run</title></line>
+<line x1="80.0" y1="58.0" x2="80.0" y2="1486.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bottle.py contains symbol bottle:AiohttpUVLoopServer</title></line>
+<line x1="80.0" y1="58.0" x2="80.0" y2="1528.0" stroke="#64748b" stroke-width="1.5" marker-end="url(#prov-arr)" opacity="0.8"><title>contains: File bottle.py contains symbol bottle:AiohttpUVLoopServer.get_event_loop</title></line>
+<g><title>EV-A-1b10b59fa505 [directly_observed] bottle.py (3715 AST spans, sha256=07d7fcd36b)</title><circle cx="80.0" cy="58.0" r="7" fill="#38bdf8"/><text x="80.0" y="74.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file bottle.py</text></g>
+<g><title>EV-A-7bb841467ea5 [directly_observed] docs/conf.py (26 AST spans, sha256=eea0bb0e81)</title><circle cx="80.0" cy="100.0" r="7" fill="#38bdf8"/><text x="80.0" y="116.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/con..</text></g>
+<g><title>EV-A-9b3ed5368d09 [directly_observed] test/__init__.py (8 AST spans, sha256=8e75df3627)</title><circle cx="80.0" cy="142.0" r="7" fill="#38bdf8"/><text x="80.0" y="158.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/__i..</text></g>
+<g><title>EV-A-844a0513fb56 [directly_observed] test/example_settings.py (1 AST spans, sha256=04dec3d5b8)</title><circle cx="80.0" cy="184.0" r="7" fill="#38bdf8"/><text x="80.0" y="200.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/exa..</text></g>
+<g><title>EV-A-7c2144153fb6 [directly_observed] test/test_app.py (11 AST spans, sha256=f223582c36)</title><circle cx="80.0" cy="226.0" r="7" fill="#38bdf8"/><text x="80.0" y="242.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-35337a40fa5c [directly_observed] test/test_auth.py (10 AST spans, sha256=d31210e936)</title><circle cx="80.0" cy="268.0" r="7" fill="#38bdf8"/><text x="80.0" y="284.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-9274593c7b4d [directly_observed] test/test_config.py (206 AST spans, sha256=7b8e1cfa57)</title><circle cx="80.0" cy="310.0" r="7" fill="#38bdf8"/><text x="80.0" y="326.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-64f844ef0e00 [directly_observed] test/test_contextlocals.py (29 AST spans, sha256=1b1f2fbc8e)</title><circle cx="80.0" cy="352.0" r="7" fill="#38bdf8"/><text x="80.0" y="368.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-173e7df41649 [directly_observed] test/test_environ.py (973 AST spans, sha256=c3da34babe)</title><circle cx="80.0" cy="394.0" r="7" fill="#38bdf8"/><text x="80.0" y="410.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-b831ff8e019d [directly_observed] test/test_exc.py (34 AST spans, sha256=5ad0bf4662)</title><circle cx="80.0" cy="436.0" r="7" fill="#38bdf8"/><text x="80.0" y="452.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-f65234df26ed [directly_observed] test/test_fileupload.py (78 AST spans, sha256=925a80d185)</title><circle cx="80.0" cy="478.0" r="7" fill="#38bdf8"/><text x="80.0" y="494.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-5b80410d4e10 [directly_observed] test/test_formsdict.py (12 AST spans, sha256=b5165284e4)</title><circle cx="80.0" cy="520.0" r="7" fill="#38bdf8"/><text x="80.0" y="536.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-3f7a97cd972d [directly_observed] test/test_html_helper.py (6 AST spans, sha256=ea9e0fbbec)</title><circle cx="80.0" cy="562.0" r="7" fill="#38bdf8"/><text x="80.0" y="578.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-980c12ee1cb1 [directly_observed] test/test_importhook.py (34 AST spans, sha256=63e30425fb)</title><circle cx="80.0" cy="604.0" r="7" fill="#38bdf8"/><text x="80.0" y="620.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-2e3a7d0efc50 [directly_observed] test/test_jinja2.py (74 AST spans, sha256=4b1e184b9d)</title><circle cx="80.0" cy="646.0" r="7" fill="#38bdf8"/><text x="80.0" y="662.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-3e221d5d6ebb [directly_observed] test/test_mako.py (55 AST spans, sha256=04f5b868b1)</title><circle cx="80.0" cy="688.0" r="7" fill="#38bdf8"/><text x="80.0" y="704.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-0629fa41391e [directly_observed] test/test_mdict.py (84 AST spans, sha256=c0f860260d)</title><circle cx="80.0" cy="730.0" r="7" fill="#38bdf8"/><text x="80.0" y="746.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-0475db5ec6d7 [directly_observed] test/test_mount.py (112 AST spans, sha256=14ff7dd1be)</title><circle cx="80.0" cy="772.0" r="7" fill="#38bdf8"/><text x="80.0" y="788.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-8d10e62befc6 [directly_observed] test/test_multipart.py (257 AST spans, sha256=aa76a58c65)</title><circle cx="80.0" cy="814.0" r="7" fill="#38bdf8"/><text x="80.0" y="830.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-9c81904bc26b [directly_observed] test/test_oorouting.py (34 AST spans, sha256=b0bcdbe7a8)</title><circle cx="80.0" cy="856.0" r="7" fill="#38bdf8"/><text x="80.0" y="872.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-d3e26fdcebc3 [directly_observed] test/test_outputfilter.py (222 AST spans, sha256=39747a7cec)</title><circle cx="80.0" cy="898.0" r="7" fill="#38bdf8"/><text x="80.0" y="914.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-c3a771a68c3d [directly_observed] test/test_plugins.py (268 AST spans, sha256=e8c9366b52)</title><circle cx="80.0" cy="940.0" r="7" fill="#38bdf8"/><text x="80.0" y="956.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-f7004bf25a74 [directly_observed] test/test_resources.py (96 AST spans, sha256=51355d5ac0)</title><circle cx="80.0" cy="982.0" r="7" fill="#38bdf8"/><text x="80.0" y="998.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-17f234bbaa48 [directly_observed] test/test_route.py (142 AST spans, sha256=8716488b1d)</title><circle cx="80.0" cy="1024.0" r="7" fill="#38bdf8"/><text x="80.0" y="1040.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-da4030697ac2 [directly_observed] test/test_router.py (137 AST spans, sha256=fdc938e9dc)</title><circle cx="80.0" cy="1066.0" r="7" fill="#38bdf8"/><text x="80.0" y="1082.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-ae952e285ddf [directly_observed] test/test_securecookies.py (59 AST spans, sha256=a4cf47c20d)</title><circle cx="80.0" cy="1108.0" r="7" fill="#38bdf8"/><text x="80.0" y="1124.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-a613f97c9910 [directly_observed] test/test_sendfile.py (252 AST spans, sha256=a37d9504b2)</title><circle cx="80.0" cy="1150.0" r="7" fill="#38bdf8"/><text x="80.0" y="1166.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-d2427a73bc0e [directly_observed] test/test_stpl.py (275 AST spans, sha256=0c8d9723ea)</title><circle cx="80.0" cy="1192.0" r="7" fill="#38bdf8"/><text x="80.0" y="1208.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-3983d3336486 [directly_observed] test/test_wsgi.py (508 AST spans, sha256=99ecd8c4f3)</title><circle cx="80.0" cy="1234.0" r="7" fill="#38bdf8"/><text x="80.0" y="1250.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/tes..</text></g>
+<g><title>EV-A-9c959e0aa5f6 [directly_observed] test/tools.py (202 AST spans, sha256=f8177d9474)</title><circle cx="80.0" cy="1276.0" r="7" fill="#38bdf8"/><text x="80.0" y="1292.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file test/too..</text></g>
+<g><title>EV-A-de2fd21f9d36 [directly_observed] bottle (module) at bottle.py:1</title><circle cx="80.0" cy="1318.0" r="7" fill="#38bdf8"/><text x="80.0" y="1334.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bottle</text></g>
+<g><title>EV-A-eeb30834aa69 [directly_observed] bottle:AiohttpServer (class) at bottle.py:3712</title><circle cx="80.0" cy="1360.0" r="7" fill="#38bdf8"/><text x="80.0" y="1376.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bottle:Aiohtt..</text></g>
+<g><title>EV-A-40371a1f550b [directly_observed] bottle:AiohttpServer.get_event_loop (method) at bottle.py:3718</title><circle cx="80.0" cy="1402.0" r="7" fill="#38bdf8"/><text x="80.0" y="1418.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bottle:Aiohtt..</text></g>
+<g><title>EV-A-44f086cf14b8 [directly_observed] bottle:AiohttpServer.run (method) at bottle.py:3722</title><circle cx="80.0" cy="1444.0" r="7" fill="#38bdf8"/><text x="80.0" y="1460.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bottle:Aiohtt..</text></g>
+<g><title>EV-A-ec75037cd20a [directly_observed] bottle:AiohttpUVLoopServer (class) at bottle.py:3735</title><circle cx="80.0" cy="1486.0" r="7" fill="#38bdf8"/><text x="80.0" y="1502.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bottle:Aiohtt..</text></g>
+<g><title>EV-A-369f9b911a5f [directly_observed] bottle:AiohttpUVLoopServer.get_event_loop (method) at bottle.py:3739</title><circle cx="80.0" cy="1528.0" r="7" fill="#38bdf8"/><text x="80.0" y="1544.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Symbol bottle:Aiohtt..</text></g>
+</svg><div class="tbl-wrap"><table><thead><tr><th>Edge ID</th><th>Source</th><th>Relation</th><th>Target</th><th>Provenance Justification</th></tr></thead><tbody><tr><td class="mono">EDGE-1330ae0cf0e7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-de2fd21f9d36</td><td>File bottle.py contains symbol bottle</td></tr><tr><td class="mono">EDGE-dba153490a4a</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-eeb30834aa69</td><td>File bottle.py contains symbol bottle:AiohttpServer</td></tr><tr><td class="mono">EDGE-f6c3fbc14acb</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-40371a1f550b</td><td>File bottle.py contains symbol bottle:AiohttpServer.get_event_loop</td></tr><tr><td class="mono">EDGE-b788b4f8e28a</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-44f086cf14b8</td><td>File bottle.py contains symbol bottle:AiohttpServer.run</td></tr><tr><td class="mono">EDGE-f60c81a1d09e</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ec75037cd20a</td><td>File bottle.py contains symbol bottle:AiohttpUVLoopServer</td></tr><tr><td class="mono">EDGE-13a5a1f0d9b7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-369f9b911a5f</td><td>File bottle.py contains symbol bottle:AiohttpUVLoopServer.get_event_loop</td></tr><tr><td class="mono">EDGE-84d090365516</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-498157d76a92</td><td>File bottle.py contains symbol bottle:AppEngineServer</td></tr><tr><td class="mono">EDGE-81c64e6b4095</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-374a5f69997f</td><td>File bottle.py contains symbol bottle:AppEngineServer.run</td></tr><tr><td class="mono">EDGE-faca6896068e</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ae9b2a1bbe59</td><td>File bottle.py contains symbol bottle:AppStack</td></tr><tr><td class="mono">EDGE-432e1f63cc6c</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4d4af6c40c7b</td><td>File bottle.py contains symbol bottle:AppStack.__call__</td></tr><tr><td class="mono">EDGE-6ec581701c73</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a81b000bc009</td><td>File bottle.py contains symbol bottle:AppStack.default</td></tr><tr><td class="mono">EDGE-f44a6d0b1467</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3e45977195d5</td><td>File bottle.py contains symbol bottle:AppStack.push</td></tr><tr><td class="mono">EDGE-b19754996e25</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d6dbc98ef3e2</td><td>File bottle.py contains symbol bottle:AsyncioServerAdapter</td></tr><tr><td class="mono">EDGE-280dbd96623d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-767b5a938bf6</td><td>File bottle.py contains symbol bottle:AsyncioServerAdapter.get_event_loop</td></tr><tr><td class="mono">EDGE-20554d073631</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e9e1465a7b37</td><td>File bottle.py contains symbol bottle:AutoServer</td></tr><tr><td class="mono">EDGE-71dde9ed1118</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c958c3eb7a80</td><td>File bottle.py contains symbol bottle:AutoServer.run</td></tr><tr><td class="mono">EDGE-0c4e6a9506b7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2293cb84bab6</td><td>File bottle.py contains symbol bottle:BaseRequest</td></tr><tr><td class="mono">EDGE-b15d9051674d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ca3b08c491a7</td><td>File bottle.py contains symbol bottle:BaseRequest.POST</td></tr><tr><td class="mono">EDGE-f7548ec8f56c</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b835b5111d0d</td><td>File bottle.py contains symbol bottle:BaseRequest.__delattr__</td></tr><tr><td class="mono">EDGE-a423edeff533</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e68b0ba11e96</td><td>File bottle.py contains symbol bottle:BaseRequest.__delitem__</td></tr><tr><td class="mono">EDGE-9bf8d12bb2d5</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-96076604e42a</td><td>File bottle.py contains symbol bottle:BaseRequest.__getattr__</td></tr><tr><td class="mono">EDGE-e6878a4bf3b4</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-73b8a048a805</td><td>File bottle.py contains symbol bottle:BaseRequest.__getitem__</td></tr><tr><td class="mono">EDGE-24fff176be3a</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fb3f6ca50b16</td><td>File bottle.py contains symbol bottle:BaseRequest.__init__</td></tr><tr><td class="mono">EDGE-78a8b6a4fa5e</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1d72ef370036</td><td>File bottle.py contains symbol bottle:BaseRequest.__iter__</td></tr><tr><td class="mono">EDGE-75f51aba9c57</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8f1d097e1aa0</td><td>File bottle.py contains symbol bottle:BaseRequest.__len__</td></tr><tr><td class="mono">EDGE-f2ee07ba479e</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f535fc1be86e</td><td>File bottle.py contains symbol bottle:BaseRequest.__repr__</td></tr><tr><td class="mono">EDGE-4fbb371f0bef</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d69000a192b4</td><td>File bottle.py contains symbol bottle:BaseRequest.__setattr__</td></tr><tr><td class="mono">EDGE-652b8e0f0fb3</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8032531c67f1</td><td>File bottle.py contains symbol bottle:BaseRequest.__setitem__</td></tr><tr><td class="mono">EDGE-68d6f22786cb</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ba65f4bd31ac</td><td>File bottle.py contains symbol bottle:BaseRequest._body</td></tr><tr><td class="mono">EDGE-1338a1d38491</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9ef1e405d9e4</td><td>File bottle.py contains symbol bottle:BaseRequest._get_body_string</td></tr><tr><td class="mono">EDGE-76a9eef84c2d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-29370647aeb8</td><td>File bottle.py contains symbol bottle:BaseRequest._iter_body</td></tr><tr><td class="mono">EDGE-92e6bb4a002a</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e36e6cad8f72</td><td>File bottle.py contains symbol bottle:BaseRequest._iter_chunked</td></tr><tr><td class="mono">EDGE-5a287d145ced</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1486d8d5cf86</td><td>File bottle.py contains symbol bottle:BaseRequest.app</td></tr><tr><td class="mono">EDGE-0c7f9f9a210f</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8ce9c7b4c97e</td><td>File bottle.py contains symbol bottle:BaseRequest.auth</td></tr><tr><td class="mono">EDGE-0924fe8b894b</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-86a0a2d4c0ad</td><td>File bottle.py contains symbol bottle:BaseRequest.body</td></tr><tr><td class="mono">EDGE-c0d67407f140</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4e3dde91c893</td><td>File bottle.py contains symbol bottle:BaseRequest.chunked</td></tr><tr><td class="mono">EDGE-0bda88181405</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-022eb779eeb5</td><td>File bottle.py contains symbol bottle:BaseRequest.content_length</td></tr><tr><td class="mono">EDGE-f684bb81523e</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-acf49ad57f4b</td><td>File bottle.py contains symbol bottle:BaseRequest.content_type</td></tr><tr><td class="mono">EDGE-33eaeb989f74</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f8cfeddbfa21</td><td>File bottle.py contains symbol bottle:BaseRequest.cookies</td></tr><tr><td class="mono">EDGE-33afc9061f59</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-79206e45ac9c</td><td>File bottle.py contains symbol bottle:BaseRequest.copy</td></tr><tr><td class="mono">EDGE-4c8e53c7ed0c</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e17bb3c62cfa</td><td>File bottle.py contains symbol bottle:BaseRequest.files</td></tr><tr><td class="mono">EDGE-4414fdb708bb</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-42f9aebd0e5e</td><td>File bottle.py contains symbol bottle:BaseRequest.forms</td></tr><tr><td class="mono">EDGE-d59506b7b44d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-72ab75284da8</td><td>File bottle.py contains symbol bottle:BaseRequest.fullpath</td></tr><tr><td class="mono">EDGE-a5adb21b2d5d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a82662fdcdc3</td><td>File bottle.py contains symbol bottle:BaseRequest.get</td></tr><tr><td class="mono">EDGE-bf70a9063547</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f4275a64582e</td><td>File bottle.py contains symbol bottle:BaseRequest.get_cookie</td></tr><tr><td class="mono">EDGE-e1e3656c0913</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0bcbe6894cdf</td><td>File bottle.py contains symbol bottle:BaseRequest.get_header</td></tr><tr><td class="mono">EDGE-490b20ec6952</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e93b4554dd66</td><td>File bottle.py contains symbol bottle:BaseRequest.headers</td></tr><tr><td class="mono">EDGE-4627b1d75999</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-015023f45b04</td><td>File bottle.py contains symbol bottle:BaseRequest.is_ajax</td></tr><tr><td class="mono">EDGE-8283090db3ee</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-984c1a4b5bad</td><td>File bottle.py contains symbol bottle:BaseRequest.is_xhr</td></tr><tr><td class="mono">EDGE-558d1ffe67a1</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-319b806b56da</td><td>File bottle.py contains symbol bottle:BaseRequest.json</td></tr><tr><td class="mono">EDGE-0d94e9896cfd</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-5ca69923dbfb</td><td>File bottle.py contains symbol bottle:BaseRequest.keys</td></tr><tr><td class="mono">EDGE-0fb12841e854</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-10d6ec910c2d</td><td>File bottle.py contains symbol bottle:BaseRequest.method</td></tr><tr><td class="mono">EDGE-0dda5d3805df</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-51046de2467a</td><td>File bottle.py contains symbol bottle:BaseRequest.params</td></tr><tr><td class="mono">EDGE-99524587c59a</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a53831c7079f</td><td>File bottle.py contains symbol bottle:BaseRequest.path</td></tr><tr><td class="mono">EDGE-3454d9efe42e</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3344bd52618c</td><td>File bottle.py contains symbol bottle:BaseRequest.path_shift</td></tr><tr><td class="mono">EDGE-db3286780c55</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3cc6c263dcf2</td><td>File bottle.py contains symbol bottle:BaseRequest.query</td></tr><tr><td class="mono">EDGE-57b64d148536</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f6b2b68fd509</td><td>File bottle.py contains symbol bottle:BaseRequest.query_string</td></tr><tr><td class="mono">EDGE-2d7d982681ce</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-682cd2846c2d</td><td>File bottle.py contains symbol bottle:BaseRequest.remote_addr</td></tr><tr><td class="mono">EDGE-2f46e42bd76b</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9065adc599a8</td><td>File bottle.py contains symbol bottle:BaseRequest.remote_route</td></tr><tr><td class="mono">EDGE-34f0f0b3a42b</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9616bd8b47c4</td><td>File bottle.py contains symbol bottle:BaseRequest.route</td></tr><tr><td class="mono">EDGE-8443fa1be4b3</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e7a3c269db4f</td><td>File bottle.py contains symbol bottle:BaseRequest.script_name</td></tr><tr><td class="mono">EDGE-2165fa89b12f</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-66df99f587e8</td><td>File bottle.py contains symbol bottle:BaseRequest.url</td></tr><tr><td class="mono">EDGE-65083bd87e36</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a6062695463a</td><td>File bottle.py contains symbol bottle:BaseRequest.url_args</td></tr><tr><td class="mono">EDGE-e4e08eab5579</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-864c4b6403cc</td><td>File bottle.py contains symbol bottle:BaseRequest.urlparts</td></tr><tr><td class="mono">EDGE-76b2efe8c562</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0669294bad1e</td><td>File bottle.py contains symbol bottle:BaseResponse</td></tr><tr><td class="mono">EDGE-a63a9f644b53</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3506632be46c</td><td>File bottle.py contains symbol bottle:BaseResponse.__contains__</td></tr><tr><td class="mono">EDGE-6f2954d5edc7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-a252f73e912b</td><td>File bottle.py contains symbol bottle:BaseResponse.__delitem__</td></tr><tr><td class="mono">EDGE-8ccd472b5d3a</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2c32c9d9f191</td><td>File bottle.py contains symbol bottle:BaseResponse.__getitem__</td></tr><tr><td class="mono">EDGE-d7c40a5caebd</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-068024bd067e</td><td>File bottle.py contains symbol bottle:BaseResponse.__init__</td></tr><tr><td class="mono">EDGE-5fef62418163</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6a232416371c</td><td>File bottle.py contains symbol bottle:BaseResponse.__iter__</td></tr><tr><td class="mono">EDGE-947580f3d472</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-109436c8c3be</td><td>File bottle.py contains symbol bottle:BaseResponse.__repr__</td></tr><tr><td class="mono">EDGE-db1249328fe3</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b54b829d2c4c</td><td>File bottle.py contains symbol bottle:BaseResponse.__setitem__</td></tr><tr><td class="mono">EDGE-3f212aacda3c</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1b0496e64dc0</td><td>File bottle.py contains symbol bottle:BaseResponse._set_status</td></tr><tr><td class="mono">EDGE-128f6d2310de</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8b1f2c895e20</td><td>File bottle.py contains symbol bottle:BaseResponse._setdefault_header</td></tr><tr><td class="mono">EDGE-b3d645740ef2</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-485972dca343</td><td>File bottle.py contains symbol bottle:BaseResponse.add_header</td></tr><tr><td class="mono">EDGE-388484403844</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-dbd11bd5e398</td><td>File bottle.py contains symbol bottle:BaseResponse.charset</td></tr><tr><td class="mono">EDGE-cdf92a8754d7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-654bb612d6af</td><td>File bottle.py contains symbol bottle:BaseResponse.close</td></tr><tr><td class="mono">EDGE-cef33fe48d44</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-02f0206f23c2</td><td>File bottle.py contains symbol bottle:BaseResponse.copy</td></tr><tr><td class="mono">EDGE-08d2a6a44a18</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9dd209897b19</td><td>File bottle.py contains symbol bottle:BaseResponse.delete_cookie</td></tr><tr><td class="mono">EDGE-71fe78c62301</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-decda807d5ab</td><td>File bottle.py contains symbol bottle:BaseResponse.get_header</td></tr><tr><td class="mono">EDGE-102ceae0c264</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-bcfec084d8c6</td><td>File bottle.py contains symbol bottle:BaseResponse.headerlist</td></tr><tr><td class="mono">EDGE-5f97e8a598d7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ded933cd18c0</td><td>File bottle.py contains symbol bottle:BaseResponse.headers</td></tr><tr><td class="mono">EDGE-e972923b7c35</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e9b5f28e99fa</td><td>File bottle.py contains symbol bottle:BaseResponse.iter_headers</td></tr><tr><td class="mono">EDGE-0f6d47e984db</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-20d8ae92b14f</td><td>File bottle.py contains symbol bottle:BaseResponse.set_cookie</td></tr><tr><td class="mono">EDGE-94578b7dfd26</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-98f7b8379832</td><td>File bottle.py contains symbol bottle:BaseResponse.set_header</td></tr><tr><td class="mono">EDGE-a9ac6eb9a158</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4176ab023b44</td><td>File bottle.py contains symbol bottle:BaseResponse.status_code</td></tr><tr><td class="mono">EDGE-b5c12c25cf4d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f778d7c8c56c</td><td>File bottle.py contains symbol bottle:BaseResponse.status_line</td></tr><tr><td class="mono">EDGE-97f6f9d9a674</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-496cd55ba360</td><td>File bottle.py contains symbol bottle:BaseTemplate</td></tr><tr><td class="mono">EDGE-6ec133540775</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8f8d6ea0f688</td><td>File bottle.py contains symbol bottle:BaseTemplate.__init__</td></tr><tr><td class="mono">EDGE-b435be772523</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-37c22c3affed</td><td>File bottle.py contains symbol bottle:BaseTemplate.global_config</td></tr><tr><td class="mono">EDGE-15eeac9c4661</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-edf2c56fba26</td><td>File bottle.py contains symbol bottle:BaseTemplate.prepare</td></tr><tr><td class="mono">EDGE-7cfe9f957815</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b82a2c40e354</td><td>File bottle.py contains symbol bottle:BaseTemplate.render</td></tr><tr><td class="mono">EDGE-72956b9b49e7</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b7d99186a9c9</td><td>File bottle.py contains symbol bottle:BaseTemplate.search</td></tr><tr><td class="mono">EDGE-26792c6e6cbe</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fb15beebc1b7</td><td>File bottle.py contains symbol bottle:BjoernServer</td></tr><tr><td class="mono">EDGE-494919fb418d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d3c883283327</td><td>File bottle.py contains symbol bottle:BjoernServer.run</td></tr><tr><td class="mono">EDGE-7583febf493d</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fe9e701910d7</td><td>File bottle.py contains symbol bottle:Bottle</td></tr><tr><td class="mono">EDGE-aa4b3df529cb</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-63d6994b4076</td><td>File bottle.py contains symbol bottle:Bottle.__call__</td></tr><tr><td class="mono">EDGE-027132a3bc8f</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-746dfffddef3</td><td>File bottle.py contains symbol bottle:Bottle.__enter__</td></tr><tr><td class="mono">EDGE-3f8bd4a8cabf</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4e91c0193ec9</td><td>File bottle.py contains symbol bottle:Bottle.__exit__</td></tr><tr><td class="mono">EDGE-4cb5d5687aaf</td><td class="mono">EV-A-1b10b59fa505</td><td><span class="pill">contains</span></td><td class="mono">EV-A-5d4248d3400a</td><td>File bottle.py contains symbol bottle:Bottle.__init__</td></tr></tbody></table></div>
+  <h2>Investigation Timeline</h2><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Dept</th><th>Timestamp</th><th>Commit</th><th>Event</th><th>Summary</th><th>Evidence</th></tr></thead><tbody><tr><td>1</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-10T12:07:14+02:00</td><td class="mono">cea0c9a523</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:BaseRequest.__init__ [unverified_change] perf: Reduce thread-local lookups</td><td><code class="rel-id">EV-E-cc2268ba2c81</code> <code class="rel-id">EV-E-40f0fbc817af</code></td></tr><tr><td>2</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-10T12:07:14+02:00</td><td class="mono">cea0c9a523</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:Bottle._cast [unverified_change] perf: Reduce thread-local lookups</td><td><code class="rel-id">EV-E-cc2268ba2c81</code> <code class="rel-id">EV-E-40f0fbc817af</code></td></tr><tr><td>3</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-10T12:50:28+02:00</td><td class="mono">775fd577fc</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:BaseResponse.headerlist [unverified_change] perf: Avoid unnecessary work in BaseResponse.headerlist</td><td><code class="rel-id">EV-E-d1eb694d55eb</code></td></tr><tr><td>4</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-10T12:59:44+02:00</td><td class="mono">8ec5fe2942</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:_hkey [unverified_change] perf: Cache normalized header names</td><td><code class="rel-id">EV-E-3c175a0bb16c</code></td></tr><tr><td>5</td><td><span class="pill">Dept E</span></td><td class="mono">2026-10-23T17:11:43+02:00</td><td class="mono">aba0c1a7ee</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:_MultipartPart.write_header [unverified_change] change: Drop legacy multipart header stitching</td><td><code class="rel-id">EV-E-e73535130900</code></td></tr><tr><td>6</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:_MultipartParser.__init__ [unverified_change] fix: Avoid certain charsets when decoding untrusted input</td><td><code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></td></tr><tr><td>7</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:_MultipartPart.__init__ [unverified_change] fix: Avoid certain charsets when decoding untrusted input</td><td><code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></td></tr><tr><td>8</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">symbol_evolution:unverified_change</td><td>bottle.py:_MultipartPart.value [unverified_change] fix: Avoid certain charsets when decoding untrusted input</td><td><code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></td></tr><tr><td>9</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:_hkey.return[0] (unverified_change)</td><td><code class="rel-id">EV-E-1a75f84120c6</code></td></tr><tr><td>10</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:Bottle._cast() (unverified_change)</td><td><code class="rel-id">EV-E-7c2e2439a66e</code></td></tr><tr><td>11</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:BaseRequest.__init__() (unverified_change)</td><td><code class="rel-id">EV-E-1d2ea6d80ed0</code></td></tr><tr><td>12</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:BaseResponse.headerlist() (unverified_change)</td><td><code class="rel-id">EV-E-85461279165f</code></td></tr><tr><td>13</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:_MultipartParser.__init__() (unverified_change)</td><td><code class="rel-id">EV-E-1311d4c91939</code></td></tr><tr><td>14</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:_MultipartPart.__init__() (unverified_change)</td><td><code class="rel-id">EV-E-b32836074198</code></td></tr><tr><td>15</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:_MultipartPart.write_header() (unverified_change)</td><td><code class="rel-id">EV-E-bfaf808c75f1</code></td></tr><tr><td>16</td><td><span class="pill">Dept E</span></td><td class="mono">2026-11-28T11:45:29+01:00</td><td class="mono">4bf4816ab2</td><td class="mono">commit_diff:unverified_change</td><td>bottle.py:_MultipartPart.value() (unverified_change)</td><td><code class="rel-id">EV-E-0a1b668b6ee4</code></td></tr><tr><td>17</td><td><span class="pill">Dept A</span></td><td class="mono">-</td><td class="mono">HEAD</td><td class="mono">source_discovery</td><td>Indexed 30 file(s) (fingerprint 1a9d6848253c).</td><td><code class="rel-id">EV-A-1b10b59fa505</code> <code class="rel-id">EV-A-7bb841467ea5</code> <code class="rel-id">EV-A-9b3ed5368d09</code> <code class="rel-id">EV-A-844a0513fb56</code> <code class="rel-id">EV-A-7c2144153fb6</code> <code class="rel-id">EV-A-35337a40fa5c</code> <code class="rel-id">EV-A-9274593c7b4d</code> <code class="rel-id">EV-A-64f844ef0e00</code></td></tr><tr><td>18</td><td><span class="pill">Dept A</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">change_impact</td><td>18 directly changed symbol(s), 254 affected symbol(s) across 29 file(s)</td><td><code class="rel-id">EV-A-ba6586d836d8</code></td></tr><tr><td>19</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;key.title().replace(&#x27;_&#x27;, &#x27;-&#x27;)&#x27; vs &#x27;key.strip().title().replace(&#x27;_&#x27;, &#x27;-&#x27;)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-783ba5391ffe</code></td></tr><tr><td>20</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def _cast(self, out, peek=None):
+    &quot;&quot;&quot; Try to convert the parameter into something WSGI compatible and set
+        correct HTTP headers when possible.
+        Support: False, bytes/bytearray, str, dict, HTTPResponse, HTTPError,
+        file-like, iterable of bytes/bytearray or str instances.
+    &quot;&quot;&quot;
+
+    # Empty output is done here
+    if not out:
+        if &#x27;Content-Length&#x27; not in response:
+            response[&#x27;Content-Length&#x27;] = 0
+        return []
+    # Join lists of byte or unicode strings. Mixed lists are NOT supported
+    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):
+        out = out[0][0:0].join(out)  # b&#x27;abc&#x27;[0:0] -&gt; b&#x27;&#x27;
+    # Encode unicode strings
+    if isinstance(out, str):
+        out = out.encode(response.charset)
+    # Byte Strings are just returned
+    if isinstance(out, bytes):
+        if &#x27;Content-Length&#x27; not in response:
+            response[&#x27;Content-Length&#x27;] = len(out)
+        return [out]
+    # HTTPError or HTTPException (recursive, because they may wrap anything)
+    # TODO: Handle these explicitly in handle() or make them iterable.
+    if isinstance(out, HTTPError):
+        out.apply(response)
+        out = self.error_handler.get(out.status_code,
+                                     self.default_error_handler)(out)
+        return self._cast(out)
+    if isinstance(out, HTTPResponse):
+        out.apply(response)
+        return self._cast(out.body)
+
+    # File-like objects.
+    if hasattr(out, &#x27;read&#x27;):
+        if &#x27;wsgi.file_wrapper&#x27; in request.environ:
+            return request.environ[&#x27;wsgi.file_wrapper&#x27;](out)
+        elif hasattr(out, &#x27;close&#x27;) or not hasattr(out, &#x27;__iter__&#x27;):
+            return WSGIFileWrapper(out)
+
+    # Handle Iterables. We peek into them to detect their inner type.
+    try:
+        iout = iter(out)
+        first = next(iout)
+        while not first:
+            first = next(iout)
+    except StopIteration:
+        _try_close(out)
+        return self._cast(&#x27;&#x27;)
+    except HTTPResponse as E:
+        first = E
+    except (KeyboardInterrupt, SystemExit, MemoryError):
+        raise
+    except Exception as error:
+        _try_close(out)
+        if not self.catchall: raise
+        first = HTTPError(500, &#x27;Unhandled exception&#x27;, error, format_exc())
+
+    # These are the inner types allowed in iterator or generator objects.
+    if isinstance(first, HTTPResponse):
+        return self._cast(first)
+    elif isinstance(first, bytes):
+        new_iter = itertools.chain([first], iout)
+    elif isinstance(first, str):
+        encoder = lambda x: x.encode(response.charset)
+        new_iter = map(encoder, itertools.chain([first], iout))
+    else:
+        _try_close(out)
+        msg = &#x27;Unsupported response type: %s&#x27; % type(first)
+        return self._cast(HTTPError(500, msg))
+    if hasattr(out, &#x27;close&#x27;):
+        new_iter = _closeiter(new_iter, out.close)
+    return new_iter&#x27; vs &#x27;def _cast(self, out, peek=None):
+    &quot;&quot;&quot; Try to convert the parameter into something WSGI compatible and set
+        correct HTTP headers when possible.
+        Support: False, bytes/bytearray, str, dict, HTTPResponse, HTTPError,
+        file-like, iterable of bytes/bytearray or str instances.
+    &quot;&quot;&quot;
+
+    # Empty output is done here
+    if not out:
+        response._setdefault_header(&#x27;Content-Length&#x27;, &quot;0&quot;)
+        return []
+    # Join lists of byte or unicode strings. Mixed lists are NOT supported
+    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):
+        out = out[0][0:0].join(out)  # b&#x27;abc&#x27;[0:0] -&gt; b&#x27;&#x27;
+    # Encode unicode strings
+    if isinstance(out, str):
+        out = out.encode(response.charset)
+    # Byte Strings are just returned
+    if isinstance(out, bytes):
+        response._setdefault_header(&#x27;Content-Length&#x27;, len(out))
+        return [out]
+    # HTTPError or HTTPException (recursive, because they may wrap anything)
+    # TODO: Handle these explicitly in handle() or make them iterable.
+    if isinstance(out, HTTPError):
+        out.apply(response)
+        out = self.error_handler.get(out.status_code,
+                                     self.default_error_handler)(out)
+        return self._cast(out)
+    if isinstance(out, HTTPResponse):
+        out.apply(response)
+        return self._cast(out.body)
+
+    # File-like objects.
+    if hasattr(out, &#x27;read&#x27;):
+        if wrapper := request.environ.get(&#x27;wsgi.file_wrapper&#x27;):
+            return wrapper(out)
+        elif hasattr(out, &#x27;close&#x27;) or not hasattr(out, &#x27;__iter__&#x27;):
+            return WSGIFileWrapper(out)
+
+    # Handle Iterables. We peek into them to detect their inner type.
+    try:
+        iout = iter(out)
+        first = next(iout)
+        while not first:
+            first = next(iout)
+    except StopIteration:
+        _try_close(out)
+        return self._cast(&#x27;&#x27;)
+    except HTTPResponse as E:
+        first = E
+    except (KeyboardInterrupt, SystemExit, MemoryError):
+        raise
+    except Exception as error:
+        _try_close(out)
+        if not self.catchall: raise
+        first = HTTPError(500, &#x27;Unhandled exception&#x27;, error, format_exc())
+
+    # These are the inner types allowed in iterator or generator objects.
+    if isinstance(first, HTTPResponse):
+        return self._cast(first)
+    elif isinstance(first, bytes):
+        new_iter = itertools.chain([first], iout)
+    elif isinstance(first, str):
+        encoder = lambda x: x.encode(response.charset)
+        new_iter = map(encoder, itertools.chain([first], iout))
+    else:
+        _try_close(out)
+        msg = &#x27;Unsupported response type: %s&#x27; % type(first)
+        return self._cast(HTTPError(500, msg))
+    if hasattr(out, &#x27;close&#x27;):
+        new_iter = _closeiter(new_iter, out.close)
+    return new_iter&#x27;: Method call &#x27;self._cast()&#x27; is not supported.</td><td><code class="rel-id">EV-B-4533247ded3a</code></td></tr><tr><td>21</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def __init__(self, environ=None):
+    &quot;&quot;&quot; Wrap a WSGI environ dictionary. &quot;&quot;&quot;
+    #: The wrapped WSGI environ dictionary. This is the only real attribute.
+    #: All other attributes actually are read-only properties.
+    self.environ = {} if environ is None else environ
+    self.environ[&#x27;bottle.request&#x27;] = self&#x27; vs &#x27;def __init__(self, environ=None):
+    &quot;&quot;&quot; Wrap a WSGI environ dictionary. &quot;&quot;&quot;
+    #: The wrapped WSGI environ dictionary. This is the only real attribute.
+    #: All other attributes actually are read-only properties.
+    self.environ = env = {} if environ is None else environ
+    env[&#x27;bottle.request&#x27;] = self&#x27;: Mutating &#x27;self.environ&#x27; is not supported.</td><td><code class="rel-id">EV-B-3d67e7c3d88f</code></td></tr><tr><td>22</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;@property
+def headerlist(self):
+    &quot;&quot;&quot; WSGI conform list of (header, value) tuples. &quot;&quot;&quot;
+    out = []
+    headers = list(self._headers.items())
+    if &#x27;Content-Type&#x27; not in self._headers:
+        headers.append((&#x27;Content-Type&#x27;, [self.default_content_type]))
+    if self._status_code in self.bad_headers:
+        bad_headers = self.bad_headers[self._status_code]
+        headers = [h for h in headers if h[0] not in bad_headers]
+    out += [(name, val) for (name, vals) in headers for val in vals]
+    if self._cookies:
+        for c in self._cookies.values():
+            out.append((&#x27;Set-Cookie&#x27;, _hval(c.OutputString())))
+    out = [(k, v.encode(&#x27;utf8&#x27;, &#x27;surrogateescape&#x27;).decode(&#x27;latin1&#x27;)) for (k, v) in out]
+    return out&#x27; vs &#x27;@property
+def headerlist(self):
+    &quot;&quot;&quot; WSGI conform list of (header, value) tuples. &quot;&quot;&quot;
+    headers, out = self._headers, []
+    remove = self.bad_headers.get(self._status[0]) or ()
+    for name, values in headers.items():
+        if name in remove: continue
+        for value in values:
+            out.append((name, value if value.isascii() else value.encode(&#x27;utf8&#x27;, &#x27;surrogateescape&#x27;).decode(&#x27;latin1&#x27;)))
+    if &#x27;Content-Type&#x27; not in headers and &#x27;Content-Type&#x27; not in remove:
+        out.append((&#x27;Content-Type&#x27;, self.default_content_type))
+    if self._cookies:
+        for c in self._cookies.values():
+            out.append((&#x27;Set-Cookie&#x27;, c.OutputString()))
+    return out&#x27;: AST construct &#x27;List&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-6beab6038265</code></td></tr><tr><td>23</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def __init__(
+    self,
+    stream,
+    boundary,
+    content_length=-1,
+    disk_limit=2 ** 30,
+    mem_limit=2 ** 20,
+    memfile_limit=2 ** 18,
+    buffer_size=2 ** 16,
+    charset=&quot;latin1&quot;,
+):
+    self.stream = stream
+    self.boundary = boundary
+    self.content_length = content_length
+    self.disk_limit = disk_limit
+    self.memfile_limit = memfile_limit
+    self.mem_limit = min(mem_limit, self.disk_limit)
+    self.buffer_size = min(buffer_size, self.mem_limit)
+    self.charset = charset
+
+    if not boundary:
+        raise MultipartError(&quot;No boundary.&quot;)
+
+    if self.buffer_size - 6 &lt; len(boundary):  # &quot;--boundary--\r\n&quot;
+        raise MultipartError(&quot;Boundary does not fit into buffer_size.&quot;)&#x27; vs &#x27;def __init__(
+    self,
+    stream,
+    boundary,
+    content_length=-1,
+    disk_limit=2 ** 30,
+    mem_limit=2 ** 20,
+    memfile_limit=2 ** 18,
+    buffer_size=2 ** 16,
+    charset=&quot;utf-8&quot;,
+):
+    self.stream = stream
+    self.boundary = boundary
+    self.content_length = content_length
+    self.disk_limit = disk_limit
+    self.memfile_limit = memfile_limit
+    self.mem_limit = min(mem_limit, self.disk_limit)
+    self.buffer_size = min(buffer_size, self.mem_limit)
+    self.charset = _safe_charset(charset, &quot;utf-8&quot;)
+
+    if not boundary:
+        raise MultipartError(&quot;No boundary.&quot;)
+
+    if self.buffer_size - 6 &lt; len(boundary):  # &quot;--boundary--\r\n&quot;
+        raise MultipartError(&quot;Boundary does not fit into buffer_size.&quot;)&#x27;: Mutating &#x27;self.stream&#x27; is not supported.</td><td><code class="rel-id">EV-B-ef230bcb27c5</code></td></tr><tr><td>24</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=&quot;latin1&quot;):
+    self.headerlist = []
+    self.headers = None
+    self.file = False
+    self.size = 0
+    self._buf = b&quot;&quot;
+    self.disposition = None
+    self.name = None
+    self.filename = None
+    self.content_type = None
+    self.charset = charset
+    self.memfile_limit = memfile_limit
+    self.buffer_size = buffer_size&#x27; vs &#x27;def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=&quot;utf-8&quot;):
+    self.headerlist = []
+    self.headers = None
+    self.file = False
+    self.size = 0
+    self._buf = b&quot;&quot;
+    self.disposition = None
+    self.name = None
+    self.filename = None
+    self.content_type = None
+    self.charset = charset
+    self.memfile_limit = memfile_limit
+    self.buffer_size = buffer_size&#x27;: Mutating &#x27;self.headerlist&#x27; is not supported.</td><td><code class="rel-id">EV-B-6b31c4a1733d</code></td></tr><tr><td>25</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def write_header(self, line, nl):
+    line = str(line, self.charset)
+
+    if not nl:
+        raise MultipartError(&quot;Unexpected end of line in header.&quot;)
+
+    if not line.strip():  # blank line -&gt; end of header segment
+        self.finish_header()
+    elif line[0] in &quot; \t&quot; and self.headerlist:
+        name, value = self.headerlist.pop()
+        self.headerlist.append((name, value + line.strip()))
+    else:
+        if &quot;:&quot; not in line:
+            raise MultipartError(&quot;Syntax error in header: No colon.&quot;)
+
+        name, value = line.split(&quot;:&quot;, 1)
+        self.headerlist.append((name.strip(), value.strip()))&#x27; vs &#x27;def write_header(self, line, nl):
+    line = str(line, self.charset)
+
+    if not nl:
+        raise MultipartError(&quot;Unexpected end of line in header.&quot;)
+
+    if not line.strip():  # blank line -&gt; end of header segment
+        self.finish_header()
+    elif line[0] in &quot; \t&quot;:
+        raise MultipartError(&quot;Header continuation not supported&quot;)
+    else:
+        if &quot;:&quot; not in line:
+            raise MultipartError(&quot;Syntax error in header: No colon.&quot;)
+
+        name, value = line.split(&quot;:&quot;, 1)
+        self.headerlist.append((name.strip(), value.strip()))&#x27;: Method call &#x27;self.finish_header()&#x27; is not supported.</td><td><code class="rel-id">EV-B-9024381c79f8</code></td></tr><tr><td>26</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">4bf4816ab2</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;@property
+def value(self):
+    &quot;&quot;&quot; Data decoded with the specified charset &quot;&quot;&quot;
+    return str(self.raw, self.charset)&#x27; vs &#x27;@property
+def value(self):
+    &quot;&quot;&quot;Return the entire payload as a decoded text string.
+    Warning, this may consume a lot of memory, check :attr:`size` first.&quot;&quot;&quot;
+    return str(self.raw, _safe_charset(self.charset, &quot;utf-8&quot;))&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-41161c8869d1</code></td></tr><tr><td>27</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:BaseRequest.__init__ -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-cf6d50b9e758</code></td></tr><tr><td>28</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:BaseResponse.headerlist -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-9aa01b6a4a7b</code></td></tr><tr><td>29</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:Bottle._cast -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-260905514313</code></td></tr><tr><td>30</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:_MultipartParser.__init__ -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-a9ef3945bfc0</code></td></tr><tr><td>31</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:_MultipartPart.__init__ -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-19a25d2ba4b6</code></td></tr><tr><td>32</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:_MultipartPart.value -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-2c10ee228022</code></td></tr><tr><td>33</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:_MultipartPart.write_header -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-ca51e7fc684d</code></td></tr><tr><td>34</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>bottle.py:_hkey -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-5aea907f9567</code></td></tr></tbody></table></div>
+  <h2>Correlated Evidence</h2>
+  <div class="filter-bar">
+    <div class="filters" data-group="kind">
+      <span class="filter-lbl">Kind:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('kind', 'ALL', this)">All</button>
+      <button data-val="VERIFIED_OBSERVATION" onclick="setFilter('kind', 'VERIFIED_OBSERVATION', this)">Verified</button>
+      <button data-val="RECOMMENDATION" onclick="setFilter('kind', 'RECOMMENDATION', this)">Recommendations</button>
+      <button data-val="HYPOTHESIS" onclick="setFilter('kind', 'HYPOTHESIS', this)">Hypotheses</button>
+      <button data-val="SOLVER_RESULT" onclick="setFilter('kind', 'SOLVER_RESULT', this)">Solver Results</button>
+    </div>
+    <div class="filters" data-group="epistemic">
+      <span class="filter-lbl">Epistemic:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('epistemic', 'ALL', this)">All</button>
+      <button data-val="directly_observed" onclick="setFilter('epistemic', 'directly_observed', this)">directly_observed</button><button data-val="solver_derived" onclick="setFilter('epistemic', 'solver_derived', this)">solver_derived</button><button data-val="independently_verified" onclick="setFilter('epistemic', 'independently_verified', this)">independently_verified</button><button data-val="correlated" onclick="setFilter('epistemic', 'correlated', this)">correlated</button><button data-val="hypothesis" onclick="setFilter('epistemic', 'hypothesis', this)">hypothesis</button><button data-val="recommendation" onclick="setFilter('epistemic', 'recommendation', this)">recommendation</button><button data-val="unknown_unsupported" onclick="setFilter('epistemic', 'unknown_unsupported', this)">unknown_unsupported</button>
+    </div>
+    <div class="filters" data-group="dept">
+      <span class="filter-lbl">Department:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('dept', 'ALL', this)">All</button>
+      <button data-val="A" onclick="setFilter('dept', 'A', this)">Dept A</button><button data-val="B" onclick="setFilter('dept', 'B', this)">Dept B</button><button data-val="C" onclick="setFilter('dept', 'C', this)">Dept C</button><button data-val="D" onclick="setFilter('dept', 'D', this)">Dept D</button><button data-val="E" onclick="setFilter('dept', 'E', this)">Dept E</button><button data-val="F" onclick="setFilter('dept', 'F', this)">Dept F</button>
+    </div>
+    <input class="search-input" type="search" placeholder="Search findings, symbols, files, or evidence IDs..." oninput="setSearch(this.value)"/>
+  </div>
+  <div id="findings"><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0001 unsupported semantic construct &#x27;key.title().replace(&#x27;_&#x27;, &#x27;-&#x27;)&#x27; vs &#x27;key.strip().title().replace(&#x27;_&#x27;, &#x27;-&#x27;)&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. bottle.py:1562 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:1562</span></div><div class="meta-pills"><span class="pill">ID: EV-B-783ba5391ffe</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;key.title().replace(&#x27;_&#x27;, &#x27;-&#x27;)&#x27; vs &#x27;key.strip().title().replace(&#x27;_&#x27;, &#x27;-&#x27;)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-c6571eb822f2</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-3c175a0bb16c</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0002 unsupported semantic construct &#x27;def _cast(self, out, peek=none):
+    &quot;&quot;&quot; try to convert the parameter into something wsgi compatible and set
+        correct http headers when possible.
+        support: false, bytes/bytearray, str, dict, httpresponse, httperror,
+        file-like, iterable of bytes/bytearray or str instances.
+    &quot;&quot;&quot;
+
+    # empty output is done here
+    if not out:
+        if &#x27;content-length&#x27; not in response:
+            response[&#x27;content-length&#x27;] = 0
+        return []
+    # join lists of byte or unicode strings. mixed lists are not supported
+    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):
+        out = out[0][0:0].join(out)  # b&#x27;abc&#x27;[0:0] -&gt; b&#x27;&#x27;
+    # encode unicode strings
+    if isinstance(out, str):
+        out = out.encode(response.charset)
+    # byte strings are just returned
+    if isinstance(out, bytes):
+        if &#x27;content-length&#x27; not in response:
+            response[&#x27;content-length&#x27;] = len(out)
+        return [out]
+    # httperror or httpexception (recursive, because they may wrap anything)
+    # todo: handle these explicitly in handle() or make them iterable.
+    if isinstance(out, httperror):
+        out.apply(response)
+        out = self.error_handler.get(out.status_code,
+                                     self.default_error_handler)(out)
+        return self._cast(out)
+    if isinstance(out, httpresponse):
+        out.apply(response)
+        return self._cast(out.body)
+
+    # file-like objects.
+    if hasattr(out, &#x27;read&#x27;):
+        if &#x27;wsgi.file_wrapper&#x27; in request.environ:
+            return request.environ[&#x27;wsgi.file_wrapper&#x27;](out)
+        elif hasattr(out, &#x27;close&#x27;) or not hasattr(out, &#x27;__iter__&#x27;):
+            return wsgifilewrapper(out)
+
+    # handle iterables. we peek into them to detect their inner type.
+    try:
+        iout = iter(out)
+        first = next(iout)
+        while not first:
+            first = next(iout)
+    except stopiteration:
+        _try_close(out)
+        return self._cast(&#x27;&#x27;)
+    except httpresponse as e:
+        first = e
+    except (keyboardinterrupt, systemexit, memoryerror):
+        raise
+    except exception as error:
+        _try_close(out)
+        if not self.catchall: raise
+        first = httperror(500, &#x27;unhandled exception&#x27;, error, format_exc())
+
+    # these are the inner types allowed in iterator or generator objects.
+    if isinstance(first, httpresponse):
+        return self._cast(first)
+    elif isinstance(first, bytes):
+        new_iter = itertools.chain([first], iout)
+    elif isinstance(first, str):
+        encoder = lambda x: x.encode(response.charset)
+        new_iter = map(encoder, itertools.chain([first], iout))
+    else:
+        _try_close(out)
+        msg = &#x27;unsupported response type: %s&#x27; % type(first)
+        return self._cast(httperror(500, msg))
+    if hasattr(out, &#x27;close&#x27;):
+        new_iter = _closeiter(new_iter, out.close)
+    return new_iter&#x27; vs &#x27;def _cast(self, out, peek=none):
+    &quot;&quot;&quot; try to convert the parameter into something wsgi compatible and set
+        correct http headers when possible.
+        support: false, bytes/bytearray, str, dict, httpresponse, httperror,
+        file-like, iterable of bytes/bytearray or str instances.
+    &quot;&quot;&quot;
+
+    # empty output is done here
+    if not out:
+        response._setdefault_header(&#x27;content-length&#x27;, &quot;0&quot;)
+        return []
+    # join lists of byte or unicode strings. mixed lists are not supported
+    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):
+        out = out[0][0:0].join(out)  # b&#x27;abc&#x27;[0:0] -&gt; b&#x27;&#x27;
+    # encode unicode strings
+    if isinstance(out, str):
+        out = out.encode(response.charset)
+    # byte strings are just returned
+    if isinstance(out, bytes):
+        response._setdefault_header(&#x27;content-length&#x27;, len(out))
+        return [out]
+    # httperror or httpexception (recursive, because they may wrap anything)
+    # todo: handle these explicitly in handle() or make them iterable.
+    if isinstance(out, httperror):
+        out.apply(response)
+        out = self.error_handler.get(out.status_code,
+                                     self.default_error_handler)(out)
+        return self._cast(out)
+    if isinstance(out, httpresponse):
+        out.apply(response)
+        return self._cast(out.body)
+
+    # file-like objects.
+    if hasattr(out, &#x27;read&#x27;):
+        if wrapper := request.environ.get(&#x27;wsgi.file_wrapper&#x27;):
+            return wrapper(out)
+        elif hasattr(out, &#x27;close&#x27;) or not hasattr(out, &#x27;__iter__&#x27;):
+            return wsgifilewrapper(out)
+
+    # handle iterables. we peek into them to detect their inner type.
+    try:
+        iout = iter(out)
+        first = next(iout)
+        while not first:
+            first = next(iout)
+    except stopiteration:
+        _try_close(out)
+        return self._cast(&#x27;&#x27;)
+    except httpresponse as e:
+        first = e
+    except (keyboardinterrupt, systemexit, memoryerror):
+        raise
+    except exception as error:
+        _try_close(out)
+        if not self.catchall: raise
+        first = httperror(500, &#x27;unhandled exception&#x27;, error, format_exc())
+
+    # these are the inner types allowed in iterator or generator objects.
+    if isinstance(first, httpresponse):
+        return self._cast(first)
+    elif isinstance(first, bytes):
+        new_iter = itertools.chain([first], iout)
+    elif isinstance(first, str):
+        encoder = lambda x: x.encode(response.charset)
+        new_iter = map(encoder, itertools.chain([first], iout))
+    else:
+        _try_close(out)
+        msg = &#x27;unsupported response type: %s&#x27; % type(first)
+        return self._cast(httperror(500, msg))
+    if hasattr(out, &#x27;close&#x27;):
+        new_iter = _closeiter(new_iter, out.close)
+    return new_iter&#x27;: method call &#x27;self._cast()&#x27; is not supported. bottle.py:980 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:980</span></div><div class="meta-pills"><span class="pill">ID: EV-B-4533247ded3a</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def _cast(self, out, peek=None):
+    &quot;&quot;&quot; Try to convert the parameter into something WSGI compatible and set
+        correct HTTP headers when possible.
+        Support: False, bytes/bytearray, str, dict, HTTPResponse, HTTPError,
+        file-like, iterable of bytes/bytearray or str instances.
+    &quot;&quot;&quot;
+
+    # Empty output is done here
+    if not out:
+        if &#x27;Content-Length&#x27; not in response:
+            response[&#x27;Content-Length&#x27;] = 0
+        return []
+    # Join lists of byte or unicode strings. Mixed lists are NOT supported
+    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):
+        out = out[0][0:0].join(out)  # b&#x27;abc&#x27;[0:0] -&gt; b&#x27;&#x27;
+    # Encode unicode strings
+    if isinstance(out, str):
+        out = out.encode(response.charset)
+    # Byte Strings are just returned
+    if isinstance(out, bytes):
+        if &#x27;Content-Length&#x27; not in response:
+            response[&#x27;Content-Length&#x27;] = len(out)
+        return [out]
+    # HTTPError or HTTPException (recursive, because they may wrap anything)
+    # TODO: Handle these explicitly in handle() or make them iterable.
+    if isinstance(out, HTTPError):
+        out.apply(response)
+        out = self.error_handler.get(out.status_code,
+                                     self.default_error_handler)(out)
+        return self._cast(out)
+    if isinstance(out, HTTPResponse):
+        out.apply(response)
+        return self._cast(out.body)
+
+    # File-like objects.
+    if hasattr(out, &#x27;read&#x27;):
+        if &#x27;wsgi.file_wrapper&#x27; in request.environ:
+            return request.environ[&#x27;wsgi.file_wrapper&#x27;](out)
+        elif hasattr(out, &#x27;close&#x27;) or not hasattr(out, &#x27;__iter__&#x27;):
+            return WSGIFileWrapper(out)
+
+    # Handle Iterables. We peek into them to detect their inner type.
+    try:
+        iout = iter(out)
+        first = next(iout)
+        while not first:
+            first = next(iout)
+    except StopIteration:
+        _try_close(out)
+        return self._cast(&#x27;&#x27;)
+    except HTTPResponse as E:
+        first = E
+    except (KeyboardInterrupt, SystemExit, MemoryError):
+        raise
+    except Exception as error:
+        _try_close(out)
+        if not self.catchall: raise
+        first = HTTPError(500, &#x27;Unhandled exception&#x27;, error, format_exc())
+
+    # These are the inner types allowed in iterator or generator objects.
+    if isinstance(first, HTTPResponse):
+        return self._cast(first)
+    elif isinstance(first, bytes):
+        new_iter = itertools.chain([first], iout)
+    elif isinstance(first, str):
+        encoder = lambda x: x.encode(response.charset)
+        new_iter = map(encoder, itertools.chain([first], iout))
+    else:
+        _try_close(out)
+        msg = &#x27;Unsupported response type: %s&#x27; % type(first)
+        return self._cast(HTTPError(500, msg))
+    if hasattr(out, &#x27;close&#x27;):
+        new_iter = _closeiter(new_iter, out.close)
+    return new_iter&#x27; vs &#x27;def _cast(self, out, peek=None):
+    &quot;&quot;&quot; Try to convert the parameter into something WSGI compatible and set
+        correct HTTP headers when possible.
+        Support: False, bytes/bytearray, str, dict, HTTPResponse, HTTPError,
+        file-like, iterable of bytes/bytearray or str instances.
+    &quot;&quot;&quot;
+
+    # Empty output is done here
+    if not out:
+        response._setdefault_header(&#x27;Content-Length&#x27;, &quot;0&quot;)
+        return []
+    # Join lists of byte or unicode strings. Mixed lists are NOT supported
+    if isinstance(out, (tuple, list)) and isinstance(out[0], (bytes, str)):
+        out = out[0][0:0].join(out)  # b&#x27;abc&#x27;[0:0] -&gt; b&#x27;&#x27;
+    # Encode unicode strings
+    if isinstance(out, str):
+        out = out.encode(response.charset)
+    # Byte Strings are just returned
+    if isinstance(out, bytes):
+        response._setdefault_header(&#x27;Content-Length&#x27;, len(out))
+        return [out]
+    # HTTPError or HTTPException (recursive, because they may wrap anything)
+    # TODO: Handle these explicitly in handle() or make them iterable.
+    if isinstance(out, HTTPError):
+        out.apply(response)
+        out = self.error_handler.get(out.status_code,
+                                     self.default_error_handler)(out)
+        return self._cast(out)
+    if isinstance(out, HTTPResponse):
+        out.apply(response)
+        return self._cast(out.body)
+
+    # File-like objects.
+    if hasattr(out, &#x27;read&#x27;):
+        if wrapper := request.environ.get(&#x27;wsgi.file_wrapper&#x27;):
+            return wrapper(out)
+        elif hasattr(out, &#x27;close&#x27;) or not hasattr(out, &#x27;__iter__&#x27;):
+            return WSGIFileWrapper(out)
+
+    # Handle Iterables. We peek into them to detect their inner type.
+    try:
+        iout = iter(out)
+        first = next(iout)
+        while not first:
+            first = next(iout)
+    except StopIteration:
+        _try_close(out)
+        return self._cast(&#x27;&#x27;)
+    except HTTPResponse as E:
+        first = E
+    except (KeyboardInterrupt, SystemExit, MemoryError):
+        raise
+    except Exception as error:
+        _try_close(out)
+        if not self.catchall: raise
+        first = HTTPError(500, &#x27;Unhandled exception&#x27;, error, format_exc())
+
+    # These are the inner types allowed in iterator or generator objects.
+    if isinstance(first, HTTPResponse):
+        return self._cast(first)
+    elif isinstance(first, bytes):
+        new_iter = itertools.chain([first], iout)
+    elif isinstance(first, str):
+        encoder = lambda x: x.encode(response.charset)
+        new_iter = map(encoder, itertools.chain([first], iout))
+    else:
+        _try_close(out)
+        msg = &#x27;Unsupported response type: %s&#x27; % type(first)
+        return self._cast(HTTPError(500, msg))
+    if hasattr(out, &#x27;close&#x27;):
+        new_iter = _closeiter(new_iter, out.close)
+    return new_iter&#x27;: Method call &#x27;self._cast()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self._cast()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-fe9e701910d7</code> <code class="rel-id">EV-A-737c9086f3a1</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-cc2268ba2c81</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0003 unsupported semantic construct &#x27;def __init__(self, environ=none):
+    &quot;&quot;&quot; wrap a wsgi environ dictionary. &quot;&quot;&quot;
+    #: the wrapped wsgi environ dictionary. this is the only real attribute.
+    #: all other attributes actually are read-only properties.
+    self.environ = {} if environ is none else environ
+    self.environ[&#x27;bottle.request&#x27;] = self&#x27; vs &#x27;def __init__(self, environ=none):
+    &quot;&quot;&quot; wrap a wsgi environ dictionary. &quot;&quot;&quot;
+    #: the wrapped wsgi environ dictionary. this is the only real attribute.
+    #: all other attributes actually are read-only properties.
+    self.environ = env = {} if environ is none else environ
+    env[&#x27;bottle.request&#x27;] = self&#x27;: mutating &#x27;self.environ&#x27; is not supported. bottle.py:1121 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:1121</span></div><div class="meta-pills"><span class="pill">ID: EV-B-3d67e7c3d88f</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def __init__(self, environ=None):
+    &quot;&quot;&quot; Wrap a WSGI environ dictionary. &quot;&quot;&quot;
+    #: The wrapped WSGI environ dictionary. This is the only real attribute.
+    #: All other attributes actually are read-only properties.
+    self.environ = {} if environ is None else environ
+    self.environ[&#x27;bottle.request&#x27;] = self&#x27; vs &#x27;def __init__(self, environ=None):
+    &quot;&quot;&quot; Wrap a WSGI environ dictionary. &quot;&quot;&quot;
+    #: The wrapped WSGI environ dictionary. This is the only real attribute.
+    #: All other attributes actually are read-only properties.
+    self.environ = env = {} if environ is None else environ
+    env[&#x27;bottle.request&#x27;] = self&#x27;: Mutating &#x27;self.environ&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Mutating &#x27;self.environ&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-2293cb84bab6</code> <code class="rel-id">EV-A-fb3f6ca50b16</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-40f0fbc817af</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0004 unsupported semantic construct &#x27;@property
+def headerlist(self):
+    &quot;&quot;&quot; wsgi conform list of (header, value) tuples. &quot;&quot;&quot;
+    out = []
+    headers = list(self._headers.items())
+    if &#x27;content-type&#x27; not in self._headers:
+        headers.append((&#x27;content-type&#x27;, [self.default_content_type]))
+    if self._status_code in self.bad_headers:
+        bad_headers = self.bad_headers[self._status_code]
+        headers = [h for h in headers if h[0] not in bad_headers]
+    out += [(name, val) for (name, vals) in headers for val in vals]
+    if self._cookies:
+        for c in self._cookies.values():
+            out.append((&#x27;set-cookie&#x27;, _hval(c.outputstring())))
+    out = [(k, v.encode(&#x27;utf8&#x27;, &#x27;surrogateescape&#x27;).decode(&#x27;latin1&#x27;)) for (k, v) in out]
+    return out&#x27; vs &#x27;@property
+def headerlist(self):
+    &quot;&quot;&quot; wsgi conform list of (header, value) tuples. &quot;&quot;&quot;
+    headers, out = self._headers, []
+    remove = self.bad_headers.get(self._status[0]) or ()
+    for name, values in headers.items():
+        if name in remove: continue
+        for value in values:
+            out.append((name, value if value.isascii() else value.encode(&#x27;utf8&#x27;, &#x27;surrogateescape&#x27;).decode(&#x27;latin1&#x27;)))
+    if &#x27;content-type&#x27; not in headers and &#x27;content-type&#x27; not in remove:
+        out.append((&#x27;content-type&#x27;, self.default_content_type))
+    if self._cookies:
+        for c in self._cookies.values():
+            out.append((&#x27;set-cookie&#x27;, c.outputstring()))
+    return out&#x27;: ast construct &#x27;list&#x27; is outside the supported subset. bottle.py:1732 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:1732</span></div><div class="meta-pills"><span class="pill">ID: EV-B-6beab6038265</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;@property
+def headerlist(self):
+    &quot;&quot;&quot; WSGI conform list of (header, value) tuples. &quot;&quot;&quot;
+    out = []
+    headers = list(self._headers.items())
+    if &#x27;Content-Type&#x27; not in self._headers:
+        headers.append((&#x27;Content-Type&#x27;, [self.default_content_type]))
+    if self._status_code in self.bad_headers:
+        bad_headers = self.bad_headers[self._status_code]
+        headers = [h for h in headers if h[0] not in bad_headers]
+    out += [(name, val) for (name, vals) in headers for val in vals]
+    if self._cookies:
+        for c in self._cookies.values():
+            out.append((&#x27;Set-Cookie&#x27;, _hval(c.OutputString())))
+    out = [(k, v.encode(&#x27;utf8&#x27;, &#x27;surrogateescape&#x27;).decode(&#x27;latin1&#x27;)) for (k, v) in out]
+    return out&#x27; vs &#x27;@property
+def headerlist(self):
+    &quot;&quot;&quot; WSGI conform list of (header, value) tuples. &quot;&quot;&quot;
+    headers, out = self._headers, []
+    remove = self.bad_headers.get(self._status[0]) or ()
+    for name, values in headers.items():
+        if name in remove: continue
+        for value in values:
+            out.append((name, value if value.isascii() else value.encode(&#x27;utf8&#x27;, &#x27;surrogateescape&#x27;).decode(&#x27;latin1&#x27;)))
+    if &#x27;Content-Type&#x27; not in headers and &#x27;Content-Type&#x27; not in remove:
+        out.append((&#x27;Content-Type&#x27;, self.default_content_type))
+    if self._cookies:
+        for c in self._cookies.values():
+            out.append((&#x27;Set-Cookie&#x27;, c.OutputString()))
+    return out&#x27;: AST construct &#x27;List&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;List&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-0669294bad1e</code> <code class="rel-id">EV-A-bcfec084d8c6</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-d1eb694d55eb</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0005 unsupported semantic construct &#x27;def __init__(
+    self,
+    stream,
+    boundary,
+    content_length=-1,
+    disk_limit=2 ** 30,
+    mem_limit=2 ** 20,
+    memfile_limit=2 ** 18,
+    buffer_size=2 ** 16,
+    charset=&quot;latin1&quot;,
+):
+    self.stream = stream
+    self.boundary = boundary
+    self.content_length = content_length
+    self.disk_limit = disk_limit
+    self.memfile_limit = memfile_limit
+    self.mem_limit = min(mem_limit, self.disk_limit)
+    self.buffer_size = min(buffer_size, self.mem_limit)
+    self.charset = charset
+
+    if not boundary:
+        raise multiparterror(&quot;no boundary.&quot;)
+
+    if self.buffer_size - 6 &lt; len(boundary):  # &quot;--boundary--\r\n&quot;
+        raise multiparterror(&quot;boundary does not fit into buffer_size.&quot;)&#x27; vs &#x27;def __init__(
+    self,
+    stream,
+    boundary,
+    content_length=-1,
+    disk_limit=2 ** 30,
+    mem_limit=2 ** 20,
+    memfile_limit=2 ** 18,
+    buffer_size=2 ** 16,
+    charset=&quot;utf-8&quot;,
+):
+    self.stream = stream
+    self.boundary = boundary
+    self.content_length = content_length
+    self.disk_limit = disk_limit
+    self.memfile_limit = memfile_limit
+    self.mem_limit = min(mem_limit, self.disk_limit)
+    self.buffer_size = min(buffer_size, self.mem_limit)
+    self.charset = _safe_charset(charset, &quot;utf-8&quot;)
+
+    if not boundary:
+        raise multiparterror(&quot;no boundary.&quot;)
+
+    if self.buffer_size - 6 &lt; len(boundary):  # &quot;--boundary--\r\n&quot;
+        raise multiparterror(&quot;boundary does not fit into buffer_size.&quot;)&#x27;: mutating &#x27;self.stream&#x27; is not supported. bottle.py:3155 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:3155</span></div><div class="meta-pills"><span class="pill">ID: EV-B-ef230bcb27c5</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def __init__(
+    self,
+    stream,
+    boundary,
+    content_length=-1,
+    disk_limit=2 ** 30,
+    mem_limit=2 ** 20,
+    memfile_limit=2 ** 18,
+    buffer_size=2 ** 16,
+    charset=&quot;latin1&quot;,
+):
+    self.stream = stream
+    self.boundary = boundary
+    self.content_length = content_length
+    self.disk_limit = disk_limit
+    self.memfile_limit = memfile_limit
+    self.mem_limit = min(mem_limit, self.disk_limit)
+    self.buffer_size = min(buffer_size, self.mem_limit)
+    self.charset = charset
+
+    if not boundary:
+        raise MultipartError(&quot;No boundary.&quot;)
+
+    if self.buffer_size - 6 &lt; len(boundary):  # &quot;--boundary--\r\n&quot;
+        raise MultipartError(&quot;Boundary does not fit into buffer_size.&quot;)&#x27; vs &#x27;def __init__(
+    self,
+    stream,
+    boundary,
+    content_length=-1,
+    disk_limit=2 ** 30,
+    mem_limit=2 ** 20,
+    memfile_limit=2 ** 18,
+    buffer_size=2 ** 16,
+    charset=&quot;utf-8&quot;,
+):
+    self.stream = stream
+    self.boundary = boundary
+    self.content_length = content_length
+    self.disk_limit = disk_limit
+    self.memfile_limit = memfile_limit
+    self.mem_limit = min(mem_limit, self.disk_limit)
+    self.buffer_size = min(buffer_size, self.mem_limit)
+    self.charset = _safe_charset(charset, &quot;utf-8&quot;)
+
+    if not boundary:
+        raise MultipartError(&quot;No boundary.&quot;)
+
+    if self.buffer_size - 6 &lt; len(boundary):  # &quot;--boundary--\r\n&quot;
+        raise MultipartError(&quot;Boundary does not fit into buffer_size.&quot;)&#x27;: Mutating &#x27;self.stream&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Mutating &#x27;self.stream&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-73584cfed03e</code> <code class="rel-id">EV-A-7bb1bc091bc3</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0006 unsupported semantic construct &#x27;def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=&quot;latin1&quot;):
+    self.headerlist = []
+    self.headers = none
+    self.file = false
+    self.size = 0
+    self._buf = b&quot;&quot;
+    self.disposition = none
+    self.name = none
+    self.filename = none
+    self.content_type = none
+    self.charset = charset
+    self.memfile_limit = memfile_limit
+    self.buffer_size = buffer_size&#x27; vs &#x27;def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=&quot;utf-8&quot;):
+    self.headerlist = []
+    self.headers = none
+    self.file = false
+    self.size = 0
+    self._buf = b&quot;&quot;
+    self.disposition = none
+    self.name = none
+    self.filename = none
+    self.content_type = none
+    self.charset = charset
+    self.memfile_limit = memfile_limit
+    self.buffer_size = buffer_size&#x27;: mutating &#x27;self.headerlist&#x27; is not supported. bottle.py:3279 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:3279</span></div><div class="meta-pills"><span class="pill">ID: EV-B-6b31c4a1733d</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=&quot;latin1&quot;):
+    self.headerlist = []
+    self.headers = None
+    self.file = False
+    self.size = 0
+    self._buf = b&quot;&quot;
+    self.disposition = None
+    self.name = None
+    self.filename = None
+    self.content_type = None
+    self.charset = charset
+    self.memfile_limit = memfile_limit
+    self.buffer_size = buffer_size&#x27; vs &#x27;def __init__(self, buffer_size=2 ** 16, memfile_limit=2 ** 18, charset=&quot;utf-8&quot;):
+    self.headerlist = []
+    self.headers = None
+    self.file = False
+    self.size = 0
+    self._buf = b&quot;&quot;
+    self.disposition = None
+    self.name = None
+    self.filename = None
+    self.content_type = None
+    self.charset = charset
+    self.memfile_limit = memfile_limit
+    self.buffer_size = buffer_size&#x27;: Mutating &#x27;self.headerlist&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Mutating &#x27;self.headerlist&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-529295830e69</code> <code class="rel-id">EV-A-5fc85956ef24</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0007 unsupported semantic construct &#x27;def write_header(self, line, nl):
+    line = str(line, self.charset)
+
+    if not nl:
+        raise multiparterror(&quot;unexpected end of line in header.&quot;)
+
+    if not line.strip():  # blank line -&gt; end of header segment
+        self.finish_header()
+    elif line[0] in &quot; \t&quot; and self.headerlist:
+        name, value = self.headerlist.pop()
+        self.headerlist.append((name, value + line.strip()))
+    else:
+        if &quot;:&quot; not in line:
+            raise multiparterror(&quot;syntax error in header: no colon.&quot;)
+
+        name, value = line.split(&quot;:&quot;, 1)
+        self.headerlist.append((name.strip(), value.strip()))&#x27; vs &#x27;def write_header(self, line, nl):
+    line = str(line, self.charset)
+
+    if not nl:
+        raise multiparterror(&quot;unexpected end of line in header.&quot;)
+
+    if not line.strip():  # blank line -&gt; end of header segment
+        self.finish_header()
+    elif line[0] in &quot; \t&quot;:
+        raise multiparterror(&quot;header continuation not supported&quot;)
+    else:
+        if &quot;:&quot; not in line:
+            raise multiparterror(&quot;syntax error in header: no colon.&quot;)
+
+        name, value = line.split(&quot;:&quot;, 1)
+        self.headerlist.append((name.strip(), value.strip()))&#x27;: method call &#x27;self.finish_header()&#x27; is not supported. bottle.py:3298 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:3298</span></div><div class="meta-pills"><span class="pill">ID: EV-B-9024381c79f8</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def write_header(self, line, nl):
+    line = str(line, self.charset)
+
+    if not nl:
+        raise MultipartError(&quot;Unexpected end of line in header.&quot;)
+
+    if not line.strip():  # blank line -&gt; end of header segment
+        self.finish_header()
+    elif line[0] in &quot; \t&quot; and self.headerlist:
+        name, value = self.headerlist.pop()
+        self.headerlist.append((name, value + line.strip()))
+    else:
+        if &quot;:&quot; not in line:
+            raise MultipartError(&quot;Syntax error in header: No colon.&quot;)
+
+        name, value = line.split(&quot;:&quot;, 1)
+        self.headerlist.append((name.strip(), value.strip()))&#x27; vs &#x27;def write_header(self, line, nl):
+    line = str(line, self.charset)
+
+    if not nl:
+        raise MultipartError(&quot;Unexpected end of line in header.&quot;)
+
+    if not line.strip():  # blank line -&gt; end of header segment
+        self.finish_header()
+    elif line[0] in &quot; \t&quot;:
+        raise MultipartError(&quot;Header continuation not supported&quot;)
+    else:
+        if &quot;:&quot; not in line:
+            raise MultipartError(&quot;Syntax error in header: No colon.&quot;)
+
+        name, value = line.split(&quot;:&quot;, 1)
+        self.headerlist.append((name.strip(), value.strip()))&#x27;: Method call &#x27;self.finish_header()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self.finish_header()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-529295830e69</code> <code class="rel-id">EV-A-bb3857d07783</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-e73535130900</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0008 unsupported semantic construct &#x27;@property
+def value(self):
+    &quot;&quot;&quot; data decoded with the specified charset &quot;&quot;&quot;
+    return str(self.raw, self.charset)&#x27; vs &#x27;@property
+def value(self):
+    &quot;&quot;&quot;return the entire payload as a decoded text string.
+    warning, this may consume a lot of memory, check :attr:`size` first.&quot;&quot;&quot;
+    return str(self.raw, _safe_charset(self.charset, &quot;utf-8&quot;))&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. bottle.py:3368 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">bottle.py:3368</span></div><div class="meta-pills"><span class="pill">ID: EV-B-41161c8869d1</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;@property
+def value(self):
+    &quot;&quot;&quot; Data decoded with the specified charset &quot;&quot;&quot;
+    return str(self.raw, self.charset)&#x27; vs &#x27;@property
+def value(self):
+    &quot;&quot;&quot;Return the entire payload as a decoded text string.
+    Warning, this may consume a lot of memory, check :attr:`size` first.&quot;&quot;&quot;
+    return str(self.raw, _safe_charset(self.charset, &quot;utf-8&quot;))&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-de2fd21f9d36</code> <code class="rel-id">EV-A-529295830e69</code> <code class="rel-id">EV-A-346d70f3764a</code> <code class="rel-id">EV-E-1a75f84120c6</code> <code class="rel-id">EV-E-7c2e2439a66e</code> <code class="rel-id">EV-E-1d2ea6d80ed0</code> <code class="rel-id">EV-E-85461279165f</code> <code class="rel-id">EV-E-1311d4c91939</code> <code class="rel-id">EV-E-b32836074198</code> <code class="rel-id">EV-E-bfaf808c75f1</code> <code class="rel-id">EV-E-0a1b668b6ee4</code> <code class="rel-id">EV-E-f28331efcf3c</code> <code class="rel-id">EV-E-47b01d0223f4</code> <code class="rel-id">EV-E-2da46ff8e382</code></div></div></div>
+  
+  <h2>Explicit Limitations</h2>
+  <ul><li>Subprocess execution is not an OS security sandbox (isolation_only_not_security_sandbox).</li><li>Surviving mutants without EQUIVALENT proof are hypotheses, not proven test defects.</li><li>Static expression analysis covers only the declared pure Python subset and explicit domain bounds.</li><li>Observed runtime traces reflect executed inputs only and cannot prove general program equivalence.</li></ul>
+</div>
+<script id="tl-summary-data" type="application/json">{"report_sha256": "65df6ccdb77fd7cfc05a7422e8f73d54ea5bb3627468c72f70771e557df56311", "node_count": 1052, "edge_count": 1399, "contradiction_count": 0, "timeline_count": 34, "finding_titles": ["Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct"]}</script>
+<script>
+const TL_STATE = { kind: 'ALL', epistemic: 'ALL', dept: 'ALL', query: '' };
+function applyFilters() {
+  document.querySelectorAll('.finding').forEach(el => {
+    const okKind = TL_STATE.kind === 'ALL' || el.dataset.kind === TL_STATE.kind;
+    const okEpi = TL_STATE.epistemic === 'ALL' || el.dataset.epistemic === TL_STATE.epistemic;
+    const okDept = TL_STATE.dept === 'ALL' || el.dataset.dept === TL_STATE.dept;
+    const okQuery = !TL_STATE.query || (el.dataset.search || '').includes(TL_STATE.query);
+    el.style.display = (okKind && okEpi && okDept && okQuery) ? 'block' : 'none';
+  });
+}
+function setFilter(group, val, btn) {
+  TL_STATE[group] = val;
+  const bar = btn.closest('.filters');
+  if (bar) {
+    bar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  }
+  btn.classList.add('active');
+  applyFilters();
+}
+function setSearch(val) {
+  TL_STATE.query = (val || '').trim().toLowerCase();
+  applyFilters();
+}
+function filterKind(kind, btn) {
+  setFilter('kind', kind, btn);
+}
+</script>
+</body>
+</html>

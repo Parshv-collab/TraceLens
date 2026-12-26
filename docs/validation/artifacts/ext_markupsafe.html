@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>TraceLens Behavioural Time-Machine</title>
+<style>
+  body{background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:24px;line-height:1.5}
+  .wrap{max-width:1080px;margin:0 auto}
+  h1,h2{color:#f8fafc;margin-top:28px}
+  .meta{font-family:monospace;font-size:12px;color:#94a3b8;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:18px 0}
+  .card{background:#111827;border:1px solid #1e293b;border-radius:10px;padding:14px}
+  .c-val{font-size:26px;font-weight:700}
+  .c-lbl{font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+  .filters button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 12px;margin-right:6px;cursor:pointer}
+  .filters button.active{background:#0284c7;border-color:#38bdf8}
+  .finding,.synth-box{background:#111827;border:1px solid #1e293b;border-radius:8px;padding:14px;margin:10px 0}
+  .f-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .f-title{font-weight:600;color:#f8fafc}
+  .f-loc{margin-left:auto;font-family:monospace;font-size:12px;color:#94a3b8}
+  .f-sum{margin-top:6px;color:#cbd5e1}
+  .witness{margin-top:8px;font-size:13px;color:#34d399}
+  .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .VERIFIED_OBSERVATION{background:#064e3b;color:#6ee7b7}
+  .RECOMMENDATION{background:#78350f;color:#fcd34d}
+  .HYPOTHESIS{background:#4c1d95;color:#ddd6fe}
+  .SOLVER_RESULT{background:#1e3a8a;color:#93c5fd}
+  pre{background:#020617;padding:12px;border-radius:6px;overflow-x:auto;border:1px solid #1e293b}
+  ul{color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TraceLens — Behavioural Time-Machine Report</h1>
+  <div class="meta">
+    Report SHA-256: 8ed59d307eed64cd35377a100df93d41a8b28833f45b3569303e3e8882de2b46 |
+    Platform: v0.1.0 (schema 1.0.0) |
+    Git Rev: 4e111271b1494995708a9e878a10829b5e10c7ba |
+    Python: 3.14.4
+  </div>
+  <div class="grid"><div class="card"><div class="c-val" style="color:#38bdf8">0</div><div class="c-lbl">Findings</div></div><div class="card"><div class="c-val" style="color:#34d399">0</div><div class="c-lbl">Verified</div></div><div class="card"><div class="c-val" style="color:#fbbf24">0</div><div class="c-lbl">Recommendations</div></div><div class="card"><div class="c-val" style="color:#a78bfa">0</div><div class="c-lbl">Hypotheses</div></div></div>
+  
+  <h2>Correlated Evidence</h2>
+  <div class="filters">
+    <button class="active" onclick="filterKind('ALL', this)">All</button>
+    <button onclick="filterKind('VERIFIED_OBSERVATION', this)">Verified</button>
+    <button onclick="filterKind('RECOMMENDATION', this)">Recommendations</button>
+    <button onclick="filterKind('HYPOTHESIS', this)">Hypotheses</button>
+    <button onclick="filterKind('SOLVER_RESULT', this)">Solver Results</button>
+  </div>
+  <div id="findings"><p>No findings recorded.</p></div>
+  
+  <h2>Explicit Limitations</h2>
+  <ul><li>Subprocess execution is not an OS security sandbox.</li><li>Surviving mutants without EQUIVALENT proof are hypotheses, not proven test defects.</li><li>Static expression analysis covers only the declared pure Python subset.</li></ul>
+</div>
+<script>
+function filterKind(kind, btn) {
+  document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.finding').forEach(el => {
+    el.style.display = (kind === 'ALL' || el.dataset.kind === kind) ? 'block' : 'none';
+  });
+}
+</script>
+</body>
+</html>

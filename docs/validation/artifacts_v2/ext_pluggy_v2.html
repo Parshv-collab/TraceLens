@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>TraceLens — Behavioural Time-Machine Report</title>
+<style>
+  body{background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:24px;line-height:1.5}
+  .wrap{max-width:1160px;margin:0 auto}
+  h1,h2{color:#f8fafc;margin-top:28px}
+  .meta{font-family:monospace;font-size:12px;color:#94a3b8;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:18px 0}
+  .card{background:#111827;border:1px solid #1e293b;border-radius:10px;padding:14px}
+  .c-val{font-size:24px;font-weight:700}
+  .c-lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+  .filter-bar{display:flex;flex-direction:column;gap:8px;background:#111827;padding:12px;border-radius:8px;border:1px solid #1e293b;margin-bottom:14px}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .filter-lbl{font-size:11px;color:#94a3b8;text-transform:uppercase;min-width:86px}
+  .filters button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+  .filters button.active{background:#0284c7;border-color:#38bdf8}
+  .search-input{background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px 10px;width:100%;max-width:420px;font-size:13px}
+  .finding,.synth-box,.contra-card{background:#111827;border:1px solid #1e293b;border-radius:8px;padding:14px;margin:10px 0}
+  .contra-card.sev-error{border-color:#ef4444}
+  .contra-card.sev-warning{border-color:#f59e0b}
+  .f-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .f-title{font-weight:600;color:#f8fafc}
+  .f-loc{margin-left:auto;font-family:monospace;font-size:12px;color:#94a3b8}
+  .f-sum{margin-top:6px;color:#cbd5e1}
+  .meta-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pill{font-size:11px;font-family:monospace;background:#1e293b;color:#cbd5e1;padding:2px 7px;border-radius:4px}
+  .witness{margin-top:8px;font-size:13px;color:#34d399}
+  .rel-row{margin-top:6px;font-size:12px;color:#94a3b8}
+  .rel-id{background:#020617;padding:1px 5px;border-radius:4px;color:#38bdf8;font-size:11px}
+  .unc-list{margin:6px 0 0 18px;font-size:12px;color:#fbbf24}
+  .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .VERIFIED_OBSERVATION{background:#064e3b;color:#6ee7b7}
+  .RECOMMENDATION{background:#78350f;color:#fcd34d}
+  .HYPOTHESIS{background:#4c1d95;color:#ddd6fe}
+  .SOLVER_RESULT{background:#1e3a8a;color:#93c5fd}
+  .tbl-wrap{overflow-x:auto;margin-top:10px}
+  table{width:100%;border-collapse:collapse;background:#111827;border-radius:8px;overflow:hidden;font-size:12px}
+  th,td{border:1px solid #1e293b;padding:7px 9px;text-align:left;vertical-align:top}
+  th{background:#0f172a;color:#94a3b8;text-transform:uppercase;font-size:11px}
+  .mono{font-family:monospace}
+  .muted{color:#94a3b8;font-style:italic}
+  pre{background:#020617;padding:12px;border-radius:6px;overflow-x:auto;border:1px solid #1e293b}
+  ul{color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TraceLens — Behavioural Time-Machine Report</h1>
+  <div class="meta">
+    Report SHA-256: ffa06fb77e402693ab11cdfe2e46cbef3e32e87a0fe9f62af3b9510eccd1e77c |
+    Platform: v0.1.0 (schema 1.0.0) |
+    Git Rev: 0484f3b0ac17c056a1ddcb0edf1cde924146b63f |
+    Python: 3.14.4
+  </div>
+  <div class="grid"><div class="card"><div class="c-val" style="color:#38bdf8">14</div><div class="c-lbl">Findings</div></div><div class="card"><div class="c-val" style="color:#34d399">0</div><div class="c-lbl">Verified</div></div><div class="card"><div class="c-val" style="color:#fbbf24">0</div><div class="c-lbl">Recommendations</div></div><div class="card"><div class="c-val" style="color:#a78bfa">0</div><div class="c-lbl">Hypotheses</div></div><div class="card"><div class="c-val" style="color:#64748b">0</div><div class="c-lbl">Contradictions</div></div><div class="card"><div class="c-val" style="color:#22d3ee">574</div><div class="c-lbl">Evidence Nodes</div></div><div class="card"><div class="c-val" style="color:#c084fc">44</div><div class="c-lbl">Timeline Events</div></div></div>
+  
+  <h2>Detected Contradictions</h2><p class="muted">No cross-system contradictions detected.</p>
+  <h2>Evidence Provenance Graph</h2><svg viewBox="0 0 960 1664" width="100%" height="1664" style="background:#0f172a;border-radius:8px;">
+<defs><marker id="prov-arr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#94a3b8"/></marker></defs>
+<text x="80.0" y="24" fill="#38bdf8" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept A</text>
+<text x="240.0" y="24" fill="#34d399" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept B</text>
+<text x="400.0" y="24" fill="#fbbf24" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept C</text>
+<text x="560.0" y="24" fill="#f472b6" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept D</text>
+<text x="720.0" y="24" fill="#a78bfa" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept E</text>
+<text x="880.0" y="24" fill="#fb7185" font-size="12" font-weight="bold" text-anchor="middle" font-family="system-ui,sans-serif">Dept F</text>
+<g><title>EV-A-8c524ed90a55 [directly_observed] docs/conf.py (46 AST spans, sha256=bcedc3e3fc)</title><circle cx="80.0" cy="58.0" r="7" fill="#38bdf8"/><text x="80.0" y="74.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/con..</text></g>
+<g><title>EV-A-aa4ed1502a46 [directly_observed] docs/examples/toy-example.py (25 AST spans, sha256=d273235972)</title><circle cx="80.0" cy="100.0" r="7" fill="#38bdf8"/><text x="80.0" y="116.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-dfd7bd0b7cd3 [directly_observed] docs/examples/eggsample/setup.py (4 AST spans, sha256=b3a4145bdf)</title><circle cx="80.0" cy="142.0" r="7" fill="#38bdf8"/><text x="80.0" y="158.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-ad34ea0d09b0 [directly_observed] docs/examples/eggsample/eggsample/__init__.py (3 AST spans, sha256=0ebc89e9ed)</title><circle cx="80.0" cy="184.0" r="7" fill="#38bdf8"/><text x="80.0" y="200.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-0cb32d15acab [directly_observed] docs/examples/eggsample/eggsample/hookspecs.py (5 AST spans, sha256=0704b9eff6)</title><circle cx="80.0" cy="226.0" r="7" fill="#38bdf8"/><text x="80.0" y="242.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-af7b0606d7d5 [directly_observed] docs/examples/eggsample/eggsample/host.py (52 AST spans, sha256=db8bfc75ad)</title><circle cx="80.0" cy="268.0" r="7" fill="#38bdf8"/><text x="80.0" y="284.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-d1e6ed372230 [directly_observed] docs/examples/eggsample/eggsample/lib.py (8 AST spans, sha256=5cc64d19e4)</title><circle cx="80.0" cy="310.0" r="7" fill="#38bdf8"/><text x="80.0" y="326.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-a72ab74c4ba3 [directly_observed] docs/examples/eggsample-spam/eggsample_spam.py (10 AST spans, sha256=2d8f7477e2)</title><circle cx="80.0" cy="352.0" r="7" fill="#38bdf8"/><text x="80.0" y="368.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-9c9d5dac0a9c [directly_observed] docs/examples/eggsample-spam/setup.py (2 AST spans, sha256=a4965ad61d)</title><circle cx="80.0" cy="394.0" r="7" fill="#38bdf8"/><text x="80.0" y="410.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file docs/exa..</text></g>
+<g><title>EV-A-556b54ebba79 [directly_observed] downstream/run_downstream.py (236 AST spans, sha256=f2a4b5b05a)</title><circle cx="80.0" cy="436.0" r="7" fill="#38bdf8"/><text x="80.0" y="452.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file downstre..</text></g>
+<g><title>EV-A-1e0e4cee6880 [directly_observed] scripts/release.py (54 AST spans, sha256=5b351c5a80)</title><circle cx="80.0" cy="478.0" r="7" fill="#38bdf8"/><text x="80.0" y="494.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file scripts/..</text></g>
+<g><title>EV-A-be471eb9cae1 [directly_observed] scripts/towncrier-draft-to-file.py (10 AST spans, sha256=a6f6821cfa)</title><circle cx="80.0" cy="520.0" r="7" fill="#38bdf8"/><text x="80.0" y="536.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file scripts/..</text></g>
+<g><title>EV-A-e5fd99d24b76 [directly_observed] src/pluggy/__init__.py (21 AST spans, sha256=f94737c0d7)</title><circle cx="80.0" cy="562.0" r="7" fill="#38bdf8"/><text x="80.0" y="578.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-67a2098b1b2c [directly_observed] src/pluggy/_caller.py (172 AST spans, sha256=66f8a8a3b7)</title><circle cx="80.0" cy="604.0" r="7" fill="#38bdf8"/><text x="80.0" y="620.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-ba4ed79c05e0 [directly_observed] src/pluggy/_callers.py (7 AST spans, sha256=9098c0a3be)</title><circle cx="80.0" cy="646.0" r="7" fill="#38bdf8"/><text x="80.0" y="662.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-26c9b67bd4c7 [directly_observed] src/pluggy/_compat.py (19 AST spans, sha256=608f8682e4)</title><circle cx="80.0" cy="688.0" r="7" fill="#38bdf8"/><text x="80.0" y="704.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-ddbe799f1b15 [directly_observed] src/pluggy/_config.py (22 AST spans, sha256=1025531b08)</title><circle cx="80.0" cy="730.0" r="7" fill="#38bdf8"/><text x="80.0" y="746.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-fc35eba5b586 [directly_observed] src/pluggy/_decorators.py (124 AST spans, sha256=ad6f29c393)</title><circle cx="80.0" cy="772.0" r="7" fill="#38bdf8"/><text x="80.0" y="788.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-23631d5360b6 [directly_observed] src/pluggy/_execution.py (108 AST spans, sha256=44eeb36a49)</title><circle cx="80.0" cy="814.0" r="7" fill="#38bdf8"/><text x="80.0" y="830.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-ae0590506720 [directly_observed] src/pluggy/_hooks.py (19 AST spans, sha256=90514abb06)</title><circle cx="80.0" cy="856.0" r="7" fill="#38bdf8"/><text x="80.0" y="872.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-b8d3bb2fa0b7 [directly_observed] src/pluggy/_impl.py (32 AST spans, sha256=e96d34847c)</title><circle cx="80.0" cy="898.0" r="7" fill="#38bdf8"/><text x="80.0" y="914.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-d199d21d41dc [directly_observed] src/pluggy/_manager.py (428 AST spans, sha256=98d366eae3)</title><circle cx="80.0" cy="940.0" r="7" fill="#38bdf8"/><text x="80.0" y="956.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-a5c1e7a2e9cb [directly_observed] src/pluggy/_result.py (55 AST spans, sha256=f2668b4859)</title><circle cx="80.0" cy="982.0" r="7" fill="#38bdf8"/><text x="80.0" y="998.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-e8399e38fa4d [directly_observed] src/pluggy/_tracing.py (130 AST spans, sha256=3e9fcc6802)</title><circle cx="80.0" cy="1024.0" r="7" fill="#38bdf8"/><text x="80.0" y="1040.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-86ba204a8dcb [directly_observed] src/pluggy/_warnings.py (5 AST spans, sha256=b5dd00bd90)</title><circle cx="80.0" cy="1066.0" r="7" fill="#38bdf8"/><text x="80.0" y="1082.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file src/plug..</text></g>
+<g><title>EV-A-3a84ef6dcba5 [directly_observed] testing/benchmark.py (141 AST spans, sha256=337a53c834)</title><circle cx="80.0" cy="1108.0" r="7" fill="#38bdf8"/><text x="80.0" y="1124.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-0244f218ac3f [directly_observed] testing/conftest.py (17 AST spans, sha256=5ef9794939)</title><circle cx="80.0" cy="1150.0" r="7" fill="#38bdf8"/><text x="80.0" y="1166.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-d0bc093cfc25 [directly_observed] testing/test_details.py (251 AST spans, sha256=b37b27fea7)</title><circle cx="80.0" cy="1192.0" r="7" fill="#38bdf8"/><text x="80.0" y="1208.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-ae5883885507 [directly_observed] testing/test_helpers.py (184 AST spans, sha256=f562facb60)</title><circle cx="80.0" cy="1234.0" r="7" fill="#38bdf8"/><text x="80.0" y="1250.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-9aa1e63a20ba [directly_observed] testing/test_hookcaller.py (333 AST spans, sha256=8d5eab213d)</title><circle cx="80.0" cy="1276.0" r="7" fill="#38bdf8"/><text x="80.0" y="1292.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-a7b3b4389a98 [directly_observed] testing/test_invocations.py (417 AST spans, sha256=b52358fdd8)</title><circle cx="80.0" cy="1318.0" r="7" fill="#38bdf8"/><text x="80.0" y="1334.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-4916c16e3ff0 [directly_observed] testing/test_multicall.py (300 AST spans, sha256=0a17d5dc27)</title><circle cx="80.0" cy="1360.0" r="7" fill="#38bdf8"/><text x="80.0" y="1376.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-95668159f9a9 [directly_observed] testing/test_pluginmanager.py (1092 AST spans, sha256=bc0aceee68)</title><circle cx="80.0" cy="1402.0" r="7" fill="#38bdf8"/><text x="80.0" y="1418.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-c1318fa6b083 [directly_observed] testing/test_result.py (19 AST spans, sha256=4be53ed8a8)</title><circle cx="80.0" cy="1444.0" r="7" fill="#38bdf8"/><text x="80.0" y="1460.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-4c7745099cbc [directly_observed] testing/test_tracer.py (328 AST spans, sha256=b67c660e83)</title><circle cx="80.0" cy="1486.0" r="7" fill="#38bdf8"/><text x="80.0" y="1502.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+<g><title>EV-A-f96a287162ad [directly_observed] testing/test_warnings.py (54 AST spans, sha256=1e83918457)</title><circle cx="80.0" cy="1528.0" r="7" fill="#38bdf8"/><text x="80.0" y="1544.0" fill="#e2e8f0" font-size="10" text-anchor="middle" font-family="monospace">Source file testing/..</text></g>
+</svg><div class="tbl-wrap"><table><thead><tr><th>Edge ID</th><th>Source</th><th>Relation</th><th>Target</th><th>Provenance Justification</th></tr></thead><tbody><tr><td class="mono">EDGE-330751a0f3f0</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8234b31de5ab</td><td>File docs/conf.py contains symbol docs.conf</td></tr><tr><td class="mono">EDGE-f8589e12ff10</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e7572fe4bb70</td><td>File docs/conf.py contains symbol docs.conf:author</td></tr><tr><td class="mono">EDGE-98d3b16ba2d2</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-869f8d918eef</td><td>File docs/conf.py contains symbol docs.conf:autodoc_member_order</td></tr><tr><td class="mono">EDGE-f95e18bf97e7</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e057867e2f33</td><td>File docs/conf.py contains symbol docs.conf:configure_logging</td></tr><tr><td class="mono">EDGE-1051685ddd0d</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6aa98877b6e2</td><td>File docs/conf.py contains symbol docs.conf:copyright</td></tr><tr><td class="mono">EDGE-4e7846b9933f</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-06217fa176de</td><td>File docs/conf.py contains symbol docs.conf:extensions</td></tr><tr><td class="mono">EDGE-c24ef75f2650</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-e3917c84038e</td><td>File docs/conf.py contains symbol docs.conf:html_sidebars</td></tr><tr><td class="mono">EDGE-9e34d239407b</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0e852e959f36</td><td>File docs/conf.py contains symbol docs.conf:html_static_path</td></tr><tr><td class="mono">EDGE-d04c8b11fabd</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fd13e31868b6</td><td>File docs/conf.py contains symbol docs.conf:html_theme</td></tr><tr><td class="mono">EDGE-9d065f5f1945</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9f8ef2821a7b</td><td>File docs/conf.py contains symbol docs.conf:html_theme_options</td></tr><tr><td class="mono">EDGE-2c7de9301d18</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ad0f95383fb0</td><td>File docs/conf.py contains symbol docs.conf:intersphinx_mapping</td></tr><tr><td class="mono">EDGE-3ec1aac016d5</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fa5c51605122</td><td>File docs/conf.py contains symbol docs.conf:language</td></tr><tr><td class="mono">EDGE-4198340ab538</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-151096501f89</td><td>File docs/conf.py contains symbol docs.conf:man_pages</td></tr><tr><td class="mono">EDGE-c79476c62041</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-564d611869d1</td><td>File docs/conf.py contains symbol docs.conf:master_doc</td></tr><tr><td class="mono">EDGE-c08858deaa0a</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-505727108f08</td><td>File docs/conf.py contains symbol docs.conf:nitpick_ignore</td></tr><tr><td class="mono">EDGE-2741c57a3ad9</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-19e6798a3ff0</td><td>File docs/conf.py contains symbol docs.conf:nitpicky</td></tr><tr><td class="mono">EDGE-ddd662565efd</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3919741bb992</td><td>File docs/conf.py contains symbol docs.conf:project</td></tr><tr><td class="mono">EDGE-0ba34461d5d2</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-70288763e114</td><td>File docs/conf.py contains symbol docs.conf:pygments_style</td></tr><tr><td class="mono">EDGE-0a950c9f34a5</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-93e4a6fe17b1</td><td>File docs/conf.py contains symbol docs.conf:release</td></tr><tr><td class="mono">EDGE-dea4aba59fed</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-fcadcad21646</td><td>File docs/conf.py contains symbol docs.conf:setup</td></tr><tr><td class="mono">EDGE-58926dc8dd87</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ce1927e95913</td><td>File docs/conf.py contains symbol docs.conf:source_suffix</td></tr><tr><td class="mono">EDGE-1f64b1a07fd3</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3cc23e2c3181</td><td>File docs/conf.py contains symbol docs.conf:templates_path</td></tr><tr><td class="mono">EDGE-7996334ec6cc</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0458f0000b90</td><td>File docs/conf.py contains symbol docs.conf:texinfo_documents</td></tr><tr><td class="mono">EDGE-38019621af68</td><td class="mono">EV-A-8c524ed90a55</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1831e82b12e5</td><td>File docs/conf.py contains symbol docs.conf:version</td></tr><tr><td class="mono">EDGE-c2303f0922f7</td><td class="mono">EV-A-a72ab74c4ba3</td><td><span class="pill">contains</span></td><td class="mono">EV-A-32d9d04940dd</td><td>File docs/examples/eggsample-spam/eggsample_spam.py contains symbol docs.examples.eggsample-spam.eggsample_spam</td></tr><tr><td class="mono">EDGE-4b808bf55940</td><td class="mono">EV-A-a72ab74c4ba3</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7c359e4830c8</td><td>File docs/examples/eggsample-spam/eggsample_spam.py contains symbol docs.examples.eggsample-spam.eggsample_spam:eggsample_add_ingredients</td></tr><tr><td class="mono">EDGE-d983631e2ed3</td><td class="mono">EV-A-a72ab74c4ba3</td><td><span class="pill">contains</span></td><td class="mono">EV-A-36bb3e5626a2</td><td>File docs/examples/eggsample-spam/eggsample_spam.py contains symbol docs.examples.eggsample-spam.eggsample_spam:eggsample_prep_condiments</td></tr><tr><td class="mono">EDGE-806849d4984a</td><td class="mono">EV-A-9c9d5dac0a9c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7a643f1d3979</td><td>File docs/examples/eggsample-spam/setup.py contains symbol docs.examples.eggsample-spam.setup</td></tr><tr><td class="mono">EDGE-c1f0b1ebe937</td><td class="mono">EV-A-ad34ea0d09b0</td><td><span class="pill">contains</span></td><td class="mono">EV-A-acbfcd5f3be7</td><td>File docs/examples/eggsample/eggsample/__init__.py contains symbol docs.examples.eggsample.eggsample</td></tr><tr><td class="mono">EDGE-fd2fa8cfa4de</td><td class="mono">EV-A-0cb32d15acab</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1ebd0a57906f</td><td>File docs/examples/eggsample/eggsample/hookspecs.py contains symbol docs.examples.eggsample.eggsample.hookspecs</td></tr><tr><td class="mono">EDGE-ad29fec2555c</td><td class="mono">EV-A-0cb32d15acab</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c3dce8b86f39</td><td>File docs/examples/eggsample/eggsample/hookspecs.py contains symbol docs.examples.eggsample.eggsample.hookspecs:eggsample_add_ingredients</td></tr><tr><td class="mono">EDGE-18524ae41100</td><td class="mono">EV-A-0cb32d15acab</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6575d92fb39b</td><td>File docs/examples/eggsample/eggsample/hookspecs.py contains symbol docs.examples.eggsample.eggsample.hookspecs:eggsample_prep_condiments</td></tr><tr><td class="mono">EDGE-3dc2bcae0605</td><td class="mono">EV-A-0cb32d15acab</td><td><span class="pill">contains</span></td><td class="mono">EV-A-d2859b2f1ed9</td><td>File docs/examples/eggsample/eggsample/hookspecs.py contains symbol docs.examples.eggsample.eggsample.hookspecs:hookspec</td></tr><tr><td class="mono">EDGE-50559ec4d011</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-df3196a019b7</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host</td></tr><tr><td class="mono">EDGE-1b99ef6c6915</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4bbdaf6b1683</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:EggsellentCook</td></tr><tr><td class="mono">EDGE-0e8821435cbf</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-09351a349094</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:EggsellentCook.__init__</td></tr><tr><td class="mono">EDGE-4d6cf905128d</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9fcec811cb26</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:EggsellentCook.add_ingredients</td></tr><tr><td class="mono">EDGE-b23720721c73</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-3b9262a1feb7</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:EggsellentCook.prepare_the_food</td></tr><tr><td class="mono">EDGE-1e9999c46a41</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7860449aeaca</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:EggsellentCook.serve_the_food</td></tr><tr><td class="mono">EDGE-661ba575672a</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-df20299630de</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:condiments_tray</td></tr><tr><td class="mono">EDGE-d11a7d5a6362</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-2f1fa81dc5bb</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:get_plugin_manager</td></tr><tr><td class="mono">EDGE-315ea38737f2</td><td class="mono">EV-A-af7b0606d7d5</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1a40bd4a5547</td><td>File docs/examples/eggsample/eggsample/host.py contains symbol docs.examples.eggsample.eggsample.host:main</td></tr><tr><td class="mono">EDGE-7404200ca5f4</td><td class="mono">EV-A-d1e6ed372230</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8cb079b71091</td><td>File docs/examples/eggsample/eggsample/lib.py contains symbol docs.examples.eggsample.eggsample.lib</td></tr><tr><td class="mono">EDGE-b979d01a2b92</td><td class="mono">EV-A-d1e6ed372230</td><td><span class="pill">contains</span></td><td class="mono">EV-A-550edef57b21</td><td>File docs/examples/eggsample/eggsample/lib.py contains symbol docs.examples.eggsample.eggsample.lib:eggsample_add_ingredients</td></tr><tr><td class="mono">EDGE-cb7311501f1c</td><td class="mono">EV-A-d1e6ed372230</td><td><span class="pill">contains</span></td><td class="mono">EV-A-544562ecb3cd</td><td>File docs/examples/eggsample/eggsample/lib.py contains symbol docs.examples.eggsample.eggsample.lib:eggsample_prep_condiments</td></tr><tr><td class="mono">EDGE-60f11e14e9f8</td><td class="mono">EV-A-ad34ea0d09b0</td><td><span class="pill">contains</span></td><td class="mono">EV-A-5b711fa1739b</td><td>File docs/examples/eggsample/eggsample/__init__.py contains symbol docs.examples.eggsample.eggsample:hookimpl</td></tr><tr><td class="mono">EDGE-3439418db5ba</td><td class="mono">EV-A-dfd7bd0b7cd3</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6351f0d1435c</td><td>File docs/examples/eggsample/setup.py contains symbol docs.examples.eggsample.setup</td></tr><tr><td class="mono">EDGE-af715325867a</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-547cfecd6334</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example</td></tr><tr><td class="mono">EDGE-532cf9555109</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c5d90ce10311</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:MySpec</td></tr><tr><td class="mono">EDGE-550ca260da20</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7ebb1fa2d3d9</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:MySpec.myhook</td></tr><tr><td class="mono">EDGE-31725046d11d</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-04fbd8e9d660</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:Plugin_1</td></tr><tr><td class="mono">EDGE-babb4d9e05ce</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-46896a734119</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:Plugin_1.myhook</td></tr><tr><td class="mono">EDGE-e89c1298a23a</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-11f909282932</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:Plugin_2</td></tr><tr><td class="mono">EDGE-ad600e3834a7</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c73a011f496b</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:Plugin_2.myhook</td></tr><tr><td class="mono">EDGE-bdb26bfcd1da</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-5e02a7f8ed75</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:hookimpl</td></tr><tr><td class="mono">EDGE-fdf92d6fc5a5</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9c15e3caacdf</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:hookspec</td></tr><tr><td class="mono">EDGE-6262ab991092</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8d4e65329818</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:pm</td></tr><tr><td class="mono">EDGE-93dde16d7041</td><td class="mono">EV-A-aa4ed1502a46</td><td><span class="pill">contains</span></td><td class="mono">EV-A-358974138b73</td><td>File docs/examples/toy-example.py contains symbol docs.examples.toy-example:results</td></tr><tr><td class="mono">EDGE-70e6b21414aa</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8160299c65eb</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream</td></tr><tr><td class="mono">EDGE-f8adff014d7a</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7497c7044507</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:DOWNSTREAM_DIR</td></tr><tr><td class="mono">EDGE-468f80f8d493</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4bd216fc0356</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:Environment</td></tr><tr><td class="mono">EDGE-f33617754b7b</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f0cfa0eb300d</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:EnvironmentScript</td></tr><tr><td class="mono">EDGE-e9863cd86805</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-48a024b427ad</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:EnvironmentUv</td></tr><tr><td class="mono">EDGE-57895d942e74</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7b51d577ff29</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:EnvironmentUv.editables_non_empty_strings</td></tr><tr><td class="mono">EDGE-b99048b49e62</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b0561557b7bf</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:GitConfig</td></tr><tr><td class="mono">EDGE-66182f8162c1</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f3f2ea241575</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:RECIPES_DIR</td></tr><tr><td class="mono">EDGE-84d859450fdd</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-618bec8b6f0b</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:RecipeFile</td></tr><tr><td class="mono">EDGE-8c027d7e031a</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-43d96a824235</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:RecipeFile.script_has_no_test_steps</td></tr><tr><td class="mono">EDGE-aa4837cc60e4</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-713f0f19fb38</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:TestStep</td></tr><tr><td class="mono">EDGE-76a0feca0caf</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-6987d7883ccb</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:VENV_DIRNAME</td></tr><tr><td class="mono">EDGE-125ecf57f0b5</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-130492767d2e</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:build_parser</td></tr><tr><td class="mono">EDGE-5ea2279334ab</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-754244d8baad</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:build_uv_install_argv</td></tr><tr><td class="mono">EDGE-ca8062d35a3e</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-5828febf1deb</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:echo_cmd</td></tr><tr><td class="mono">EDGE-505fd79afdbd</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4185d3c9f23a</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:ensure_uv_venv</td></tr><tr><td class="mono">EDGE-1a48269e25f7</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-80fb7a9eda4f</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:format_validation_error</td></tr><tr><td class="mono">EDGE-564f6b91831d</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1187aa1548aa</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:git_clone_or_pull</td></tr><tr><td class="mono">EDGE-c34f39f881e5</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-50dfc13959a0</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:list_recipes</td></tr><tr><td class="mono">EDGE-4ba3f4d4e3bf</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b1d8cdeb5489</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:load_recipe</td></tr><tr><td class="mono">EDGE-b2c30bd6e5d3</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-64c384fd5fce</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:main</td></tr><tr><td class="mono">EDGE-e1d23ecde2b5</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-c284b7111700</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:run_cmd</td></tr><tr><td class="mono">EDGE-f0b9ab081680</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-247d62f79c04</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:run_recipe</td></tr><tr><td class="mono">EDGE-ff8ad4f9f406</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ec116bb53259</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:subprocess_env</td></tr><tr><td class="mono">EDGE-673e125953b3</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4821a4c4882e</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:venv_bin_dir</td></tr><tr><td class="mono">EDGE-5b1433e941af</td><td class="mono">EV-A-556b54ebba79</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9a72544c181f</td><td>File downstream/run_downstream.py contains symbol downstream.run_downstream:venv_python</td></tr><tr><td class="mono">EDGE-3125219cc958</td><td class="mono">EV-A-e5fd99d24b76</td><td><span class="pill">contains</span></td><td class="mono">EV-A-ec881d3136e4</td><td>File src/pluggy/__init__.py contains symbol pluggy</td></tr><tr><td class="mono">EDGE-a74923db3a71</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-20cbae4cfd0b</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller</td></tr><tr><td class="mono">EDGE-7595c9c110de</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-7465dc263c39</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller</td></tr><tr><td class="mono">EDGE-a7d66a487d30</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-52e47304e4f8</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.__call__</td></tr><tr><td class="mono">EDGE-c295103005fc</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-55f274c31933</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.__init__</td></tr><tr><td class="mono">EDGE-6d655f3d4f22</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-4935f4702dac</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.__repr__</td></tr><tr><td class="mono">EDGE-bf613d79bcbd</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8fed6bdc5406</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller._add_hookimpl</td></tr><tr><td class="mono">EDGE-a8aa35878cd5</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-b9da983908cd</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller._apply_defaults</td></tr><tr><td class="mono">EDGE-1098a332b0e5</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-633ffc29b4a9</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller._maybe_apply_history</td></tr><tr><td class="mono">EDGE-74fd765c4a0b</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-f9d5428ff56d</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller._remove_plugin</td></tr><tr><td class="mono">EDGE-55b20b4d4318</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-91b7928d4b6a</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller._verify_all_args_are_provided</td></tr><tr><td class="mono">EDGE-d4f983817c04</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-61f0d3df9b4b</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.call_extra</td></tr><tr><td class="mono">EDGE-d92632ee2b3f</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-8ac1b6554dce</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.call_historic</td></tr><tr><td class="mono">EDGE-b006c47589ae</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-9d662bdd7f3e</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.get_hookimpls</td></tr><tr><td class="mono">EDGE-ace80dfe1b48</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-0dfb88ec9520</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.has_spec</td></tr><tr><td class="mono">EDGE-61e0b60db93c</td><td class="mono">EV-A-67a2098b1b2c</td><td><span class="pill">contains</span></td><td class="mono">EV-A-1688176ff586</td><td>File src/pluggy/_caller.py contains symbol pluggy._caller:HookCaller.is_historic</td></tr></tbody></table></div>
+  <h2>Investigation Timeline</h2><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Dept</th><th>Timestamp</th><th>Commit</th><th>Event</th><th>Summary</th><th>Evidence</th></tr></thead><tbody><tr><td>1</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_decorators.py:varnames.assign:_is_class_method (unverified_change)</td><td><code class="rel-id">EV-E-a18ac94160df</code></td></tr><tr><td>2</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_decorators.py:HookSpec.__init__() (unverified_change)</td><td><code class="rel-id">EV-E-4f03080a7d3c</code></td></tr><tr><td>3</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_impl.py:HookImpl.__init__() (unverified_change)</td><td><code class="rel-id">EV-E-36c14bc02406</code></td></tr><tr><td>4</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.__init__() (unverified_change)</td><td><code class="rel-id">EV-E-366f2936d6b5</code></td></tr><tr><td>5</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.register() (unverified_change)</td><td><code class="rel-id">EV-E-4ddb1d719c47</code></td></tr><tr><td>6</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.unregister() (unverified_change)</td><td><code class="rel-id">EV-E-86357da46fef</code></td></tr><tr><td>7</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.load_setuptools_entrypoints() (unverified_change)</td><td><code class="rel-id">EV-E-ddaeab86f6cf</code></td></tr><tr><td>8</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.list_plugin_distinfo() (unverified_change)</td><td><code class="rel-id">EV-E-564f628e492c</code></td></tr><tr><td>9</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.list_plugin_distributions() (unverified_change)</td><td><code class="rel-id">EV-E-4cac1d28f50f</code></td></tr><tr><td>10</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_manager.py:PluginManager.enable_tracing() (unverified_change)</td><td><code class="rel-id">EV-E-41cceaad9d18</code></td></tr><tr><td>11</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_tracing.py:_safe_str() (unverified_change)</td><td><code class="rel-id">EV-E-6c1a2c528e6e</code></td></tr><tr><td>12</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_tracing.py:_safe_repr() (unverified_change)</td><td><code class="rel-id">EV-E-ed092c75316b</code></td></tr><tr><td>13</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_tracing.py:_render_value() (unverified_change)</td><td><code class="rel-id">EV-E-d02ffb6724c1</code></td></tr><tr><td>14</td><td><span class="pill">Dept E</span></td><td class="mono">2026-12-22T09:25:50+01:00</td><td class="mono">0484f3b0ac</td><td class="mono">commit_diff:unverified_change</td><td>src/pluggy/_tracing.py:TagTracer._format_message() (unverified_change)</td><td><code class="rel-id">EV-E-69ddee57a063</code></td></tr><tr><td>15</td><td><span class="pill">Dept A</span></td><td class="mono">-</td><td class="mono">0484f3b</td><td class="mono">source_discovery</td><td>Indexed 36 file(s) (fingerprint 0da96c2f973b).</td><td><code class="rel-id">EV-A-8c524ed90a55</code> <code class="rel-id">EV-A-aa4ed1502a46</code> <code class="rel-id">EV-A-dfd7bd0b7cd3</code> <code class="rel-id">EV-A-ad34ea0d09b0</code> <code class="rel-id">EV-A-0cb32d15acab</code> <code class="rel-id">EV-A-af7b0606d7d5</code> <code class="rel-id">EV-A-d1e6ed372230</code> <code class="rel-id">EV-A-a72ab74c4ba3</code></td></tr><tr><td>16</td><td><span class="pill">Dept A</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">change_impact</td><td>20 directly changed symbol(s), 246 affected symbol(s) across 24 file(s)</td><td><code class="rel-id">EV-A-a6043c5f5cc6</code></td></tr><tr><td>17</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;&#x27;.&#x27; in _tail&#x27; vs &#x27;&#x27;.&#x27; in _tail and (not is_staticmethod)&#x27;: Comparison operator &#x27;In&#x27; is not supported.</td><td><code class="rel-id">EV-B-a25fd207d2b1</code></td></tr><tr><td>18</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def __init__(self, namespace: _Namespace, name: str, opts: HookspecOpts) -&gt; None:
+    self.namespace = namespace
+    self.name = name
+    self.function: Callable[..., object] = getattr(namespace, name)
+    legacy_noself = inspect.isclass(namespace) and not isinstance(
+        inspect.getattr_static(namespace, name), staticmethod
+    )
+    self.argnames, self.kwargnames = varnames(
+        self.function, legacy_noself=legacy_noself
+    )
+    defaults = inspect.unwrap(self.function).__defaults__
+    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))
+    self.opts = opts
+    self.warn_on_impl = opts.get(&quot;warn_on_impl&quot;)
+    self.warn_on_impl_args = opts.get(&quot;warn_on_impl_args&quot;)&#x27; vs &#x27;def __init__(self, namespace: _Namespace, name: str, opts: HookspecOpts) -&gt; None:
+    self.namespace = namespace
+    self.name = name
+    self.function: Callable[..., object] = getattr(namespace, name)
+    is_staticmethod = isinstance(
+        inspect.getattr_static(namespace, name), staticmethod
+    )
+    self.argnames, self.kwargnames = varnames(
+        self.function,
+        legacy_noself=inspect.isclass(namespace) and not is_staticmethod,
+        is_staticmethod=is_staticmethod,
+    )
+    defaults = inspect.unwrap(self.function).__defaults__
+    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))
+    self.opts = opts
+    self.warn_on_impl = opts.get(&quot;warn_on_impl&quot;)
+    self.warn_on_impl_args = opts.get(&quot;warn_on_impl_args&quot;)&#x27;: Mutating &#x27;self.namespace&#x27; is not supported.</td><td><code class="rel-id">EV-B-6118e5cd6fa1</code></td></tr><tr><td>19</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def __init__(
+    self,
+    plugin: _Plugin,
+    plugin_name: str,
+    function: _HookImplFunction[object],
+    hook_impl_opts: HookimplOpts,
+) -&gt; None:
+    &quot;&quot;&quot;:meta private:&quot;&quot;&quot;
+    #: The hook implementation function.
+    self.function: Final = function
+    argnames, kwargnames = varnames(self.function)
+    #: The positional parameter names of ``function``.
+    self.argnames: Final = argnames
+    #: The keyword parameter names of ``function`` which declare defaults.
+    #: Keyword-only parameters are *not* included.
+    self.kwargnames: Final = kwargnames
+    #: The plugin which defined this hook implementation.
+    self.plugin: Final = plugin
+    #: The :class:`HookimplOpts` used to configure this hook implementation.
+    self.opts: Final = hook_impl_opts
+    #: The name of the plugin which defined this hook implementation.
+    self.plugin_name: Final = plugin_name
+    #: Whether the hook implementation is a :ref:`wrapper &lt;hookwrapper&gt;`.
+    self.wrapper: Final = hook_impl_opts[&quot;wrapper&quot;]
+    #: Whether the hook implementation is an :ref:`old-style wrapper
+    #: &lt;old_style_hookwrappers&gt;`.
+    self.hookwrapper: Final = hook_impl_opts[&quot;hookwrapper&quot;]
+    #: Whether validation against a hook specification is :ref:`optional
+    #: &lt;optionalhook&gt;`.
+    self.optionalhook: Final = hook_impl_opts[&quot;optionalhook&quot;]
+    #: Whether to try to order this hook implementation :ref:`first
+    #: &lt;callorder&gt;`.
+    self.tryfirst: Final = hook_impl_opts[&quot;tryfirst&quot;]
+    #: Whether to try to order this hook implementation :ref:`last
+    #: &lt;callorder&gt;`.
+    self.trylast: Final = hook_impl_opts[&quot;trylast&quot;]&#x27; vs &#x27;def __init__(
+    self,
+    plugin: _Plugin,
+    plugin_name: str,
+    function: _HookImplFunction[object],
+    hook_impl_opts: HookimplOpts,
+    *,
+    is_staticmethod: bool = False,
+) -&gt; None:
+    &quot;&quot;&quot;:meta private:&quot;&quot;&quot;
+    #: The hook implementation function.
+    self.function: Final = function
+    argnames, kwargnames = varnames(self.function, is_staticmethod=is_staticmethod)
+    #: The positional parameter names of ``function``.
+    self.argnames: Final = argnames
+    #: The keyword parameter names of ``function`` which declare defaults.
+    #: Keyword-only parameters are *not* included.
+    self.kwargnames: Final = kwargnames
+    #: The plugin which defined this hook implementation.
+    self.plugin: Final = plugin
+    #: The :class:`HookimplOpts` used to configure this hook implementation.
+    self.opts: Final = hook_impl_opts
+    #: The name of the plugin which defined this hook implementation.
+    self.plugin_name: Final = plugin_name
+    #: Whether the hook implementation is a :ref:`wrapper &lt;hookwrapper&gt;`.
+    self.wrapper: Final = hook_impl_opts[&quot;wrapper&quot;]
+    #: Whether the hook implementation is an :ref:`old-style wrapper
+    #: &lt;old_style_hookwrappers&gt;`.
+    self.hookwrapper: Final = hook_impl_opts[&quot;hookwrapper&quot;]
+    #: Whether validation against a hook specification is :ref:`optional
+    #: &lt;optionalhook&gt;`.
+    self.optionalhook: Final = hook_impl_opts[&quot;optionalhook&quot;]
+    #: Whether to try to order this hook implementation :ref:`first
+    #: &lt;callorder&gt;`.
+    self.tryfirst: Final = hook_impl_opts[&quot;tryfirst&quot;]
+    #: Whether to try to order this hook implementation :ref:`last
+    #: &lt;callorder&gt;`.
+    self.trylast: Final = hook_impl_opts[&quot;trylast&quot;]&#x27;: Mutating &#x27;self.function&#x27; is not supported.</td><td><code class="rel-id">EV-B-d1d7951e7e62</code></td></tr><tr><td>20</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def __init__(self, project_name: str) -&gt; None:
+    #: The project name.
+    self.project_name: Final = project_name
+    self._name2plugin: Final[dict[str, _Plugin]] = {}
+    self._plugin_distinfo: Final[
+        list[tuple[_Plugin, importlib.metadata.Distribution]]
+    ] = []
+    #: The &quot;hook relay&quot;, used to call a hook on all registered plugins.
+    #: See :ref:`calling`.
+    self.hook: Final = HookRelay()
+    #: The tracing entry point. See :ref:`tracing`.
+    self.trace: Final[_tracing.TagTracerSub] = _tracing.TagTracer().get(
+        &quot;pluginmanage&quot;
+    )
+    self._inner_hookexec = _multicall&#x27; vs &#x27;def __init__(self, project_name: str) -&gt; None:
+    #: The project name.
+    self.project_name: Final = project_name
+    self._name2plugin: Final[dict[str, _Plugin]] = {}
+    self._name2dist: Final[dict[str, importlib.metadata.Distribution]] = {}
+    #: The &quot;hook relay&quot;, used to call a hook on all registered plugins.
+    #: See :ref:`calling`.
+    self.hook: Final = HookRelay()
+    #: The tracing entry point. See :ref:`tracing`.
+    self.trace: Final[_tracing.TagTracerSub] = _tracing.TagTracer().get(
+        &quot;pluginmanage&quot;
+    )
+    self._inner_hookexec = _multicall&#x27;: Mutating &#x27;self.project_name&#x27; is not supported.</td><td><code class="rel-id">EV-B-5a2ba3987514</code></td></tr><tr><td>21</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def register(self, plugin: _Plugin, name: str | None = None) -&gt; str | None:
+    &quot;&quot;&quot;Register a plugin and return its name.
+
+    :param name:
+        The name under which to register the plugin. If not specified, a
+        name is generated using :func:`get_canonical_name`.
+
+    :returns:
+        The plugin name. If the name is blocked from registering, returns
+        ``None``.
+
+    If the plugin is already registered, raises a :exc:`ValueError`.
+    &quot;&quot;&quot;
+    if plugin is None:
+        # Registering a `None` plugin causes problems (#731). However, some
+        # users are doing it, so can&#x27;t error out (#749). Just ignore
+        # instead.
+        return None
+
+    plugin_name = name or self.get_canonical_name(plugin)
+
+    if plugin_name in self._name2plugin:
+        if self._name2plugin.get(plugin_name, -1) is None:
+            return None  # blocked plugin, return None to indicate no registration
+        raise ValueError(
+            &quot;Plugin name already registered: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    if plugin in self._name2plugin.values():
+        raise ValueError(
+            &quot;Plugin already registered under a different name: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    # Validate every hookimpl before changing any state, so a plugin that
+    # fails validation leaves the manager untouched.
+    hookimpls: list[tuple[str, HookImpl, bool]] = []
+    for attr_name in dir(plugin):
+        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)
+        if hookimpl_opts is not None:
+            normalize_hookimpl_opts(hookimpl_opts)
+            found = _static_hook_attr(plugin, attr_name)
+            # Only reachable when a subclass overrode parse_hookimpl_opts
+            # to claim an attribute pluggy cannot bind.
+            assert found is not None, (
+                f&quot;{plugin!r}.{attr_name} is not a hookable attribute&quot;
+            )
+            method: _HookImplFunction[object] = found[1]
+            hookimpl = HookImpl(plugin, plugin_name, method, hookimpl_opts)
+            hook_name = hookimpl_opts.get(&quot;specname&quot;) or attr_name
+            hook: HookCaller | None = getattr(self.hook, hook_name, None)
+            verified = False
+            if hook is not None and hook.has_spec():
+                self._verify_hook(hook, hookimpl)
+                verified = True
+            hookimpls.append((hook_name, hookimpl, verified))
+
+    self._name2plugin[plugin_name] = plugin
+    for hook_name, hookimpl, verified in hookimpls:
+        hook = getattr(self.hook, hook_name, None)
+        if hook is None:
+            hook = HookCaller(hook_name, self._hookexec)
+            setattr(self.hook, hook_name, hook)
+        elif not verified and hook.has_spec():
+            # An earlier impl&#x27;s historic replay added this spec after the
+            # first pass. Failing here leaves the plugin partially
+            # registered, but only user code during replay can get here.
+            self._verify_hook(hook, hookimpl)
+        hook._maybe_apply_history(hookimpl)
+        hook._add_hookimpl(hookimpl)
+    return plugin_name&#x27; vs &#x27;def register(self, plugin: _Plugin, name: str | None = None) -&gt; str | None:
+    &quot;&quot;&quot;Register a plugin and return its name.
+
+    :param name:
+        The name under which to register the plugin. If not specified, a
+        name is generated using :func:`get_canonical_name`.
+
+    :returns:
+        The plugin name. If the name is blocked from registering, returns
+        ``None``.
+
+    If the plugin is already registered, raises a :exc:`ValueError`.
+    &quot;&quot;&quot;
+    if plugin is None:
+        # Registering a `None` plugin causes problems (#731). However, some
+        # users are doing it, so can&#x27;t error out (#749). Just ignore
+        # instead.
+        return None
+
+    plugin_name = name or self.get_canonical_name(plugin)
+
+    if plugin_name in self._name2plugin:
+        if self._name2plugin.get(plugin_name, -1) is None:
+            return None  # blocked plugin, return None to indicate no registration
+        raise ValueError(
+            &quot;Plugin name already registered: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    if plugin in self._name2plugin.values():
+        raise ValueError(
+            &quot;Plugin already registered under a different name: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    # Validate every hookimpl before changing any state, so a plugin that
+    # fails validation leaves the manager untouched.
+    hookimpls: list[tuple[str, HookImpl, bool]] = []
+    for attr_name in dir(plugin):
+        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)
+        if hookimpl_opts is not None:
+            normalize_hookimpl_opts(hookimpl_opts)
+            found = _static_hook_attr(plugin, attr_name)
+            # Only reachable when a subclass overrode parse_hookimpl_opts
+            # to claim an attribute pluggy cannot bind.
+            assert found is not None, (
+                f&quot;{plugin!r}.{attr_name} is not a hookable attribute&quot;
+            )
+            method: _HookImplFunction[object] = found[1]
+            hookimpl = HookImpl(
+                plugin,
+                plugin_name,
+                method,
+                hookimpl_opts,
+                is_staticmethod=isinstance(found[0], staticmethod),
+            )
+            hook_name = hookimpl_opts.get(&quot;specname&quot;) or attr_name
+            hook: HookCaller | None = getattr(self.hook, hook_name, None)
+            verified = False
+            if hook is not None and hook.has_spec():
+                self._verify_hook(hook, hookimpl)
+                verified = True
+            hookimpls.append((hook_name, hookimpl, verified))
+
+    self._name2plugin[plugin_name] = plugin
+    for hook_name, hookimpl, verified in hookimpls:
+        hook = getattr(self.hook, hook_name, None)
+        if hook is None:
+            hook = HookCaller(hook_name, self._hookexec)
+            setattr(self.hook, hook_name, hook)
+        elif not verified and hook.has_spec():
+            # An earlier impl&#x27;s historic replay added this spec after the
+            # first pass. Failing here leaves the plugin partially
+            # registered, but only user code during replay can get here.
+            self._verify_hook(hook, hookimpl)
+        hook._maybe_apply_history(hookimpl)
+        hook._add_hookimpl(hookimpl)
+    return plugin_name&#x27;: Method call &#x27;self.get_canonical_name()&#x27; is not supported.</td><td><code class="rel-id">EV-B-408badaaf67f</code></td></tr><tr><td>22</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def unregister(
+    self, plugin: _Plugin | None = None, name: str | None = None
+) -&gt; Any | None:
+    &quot;&quot;&quot;Unregister a plugin and all of its hook implementations.
+
+    The plugin can be specified either by the plugin object or the plugin
+    name. If both are specified, they must agree.
+
+    Returns the unregistered plugin, or ``None`` if not found.
+    &quot;&quot;&quot;
+    if name is None:
+        assert plugin is not None, &quot;one of name or plugin needs to be specified&quot;
+        name = self.get_name(plugin)
+        assert name is not None, &quot;plugin is not registered&quot;
+
+    if plugin is None:
+        plugin = self.get_plugin(name)
+        if plugin is None:
+            return None
+    else:
+        # Both given: hook callers are looked up by plugin but the registry
+        # entry is removed by name, so they must refer to the same plugin.
+        registered_plugin = self._name2plugin.get(name)
+        registered_name = self.get_name(plugin)
+        if (registered_plugin is not None and registered_plugin is not plugin) or (
+            registered_name is not None and registered_name != name
+        ):
+            raise ValueError(
+                f&quot;Plugin name {name!r} and plugin {plugin!r} do not agree&quot;
+                f&quot; (name is registered to {registered_plugin!r},&quot;
+                f&quot; plugin is registered as {registered_name!r})&quot;
+            )
+
+    hookcallers = self.get_hookcallers(plugin)
+    if hookcallers:
+        for hookcaller in hookcallers:
+            hookcaller._remove_plugin(plugin)
+
+    # if self._name2plugin[name] == None registration was blocked: ignore
+    if self._name2plugin.get(name) is not None:
+        del self._name2plugin[name]
+
+    return plugin&#x27; vs &#x27;def unregister(
+    self, plugin: _Plugin | None = None, name: str | None = None
+) -&gt; Any | None:
+    &quot;&quot;&quot;Unregister a plugin and all of its hook implementations.
+
+    The plugin can be specified either by the plugin object or the plugin
+    name. If both are specified, they must agree.
+
+    Returns the unregistered plugin, or ``None`` if not found.
+
+    :raises TypeError:
+        If neither ``plugin`` nor ``name`` is given.
+    :raises ValueError:
+        If ``plugin`` is given but is not registered.
+    &quot;&quot;&quot;
+    if name is None:
+        if plugin is None:
+            raise TypeError(&quot;one of name or plugin needs to be specified&quot;)
+        name = self.get_name(plugin)
+        if name is None:
+            raise ValueError(&quot;plugin is not registered&quot;)
+
+    if plugin is None:
+        plugin = self.get_plugin(name)
+        if plugin is None:
+            return None
+    else:
+        # Both given: hook callers are looked up by plugin but the registry
+        # entry is removed by name, so they must refer to the same plugin.
+        registered_plugin = self._name2plugin.get(name)
+        registered_name = self.get_name(plugin)
+        if (registered_plugin is not None and registered_plugin is not plugin) or (
+            registered_name is not None and registered_name != name
+        ):
+            raise ValueError(
+                f&quot;Plugin name {name!r} and plugin {plugin!r} do not agree&quot;
+                f&quot; (name is registered to {registered_plugin!r},&quot;
+                f&quot; plugin is registered as {registered_name!r})&quot;
+            )
+
+    hookcallers = self.get_hookcallers(plugin)
+    if hookcallers:
+        for hookcaller in hookcallers:
+            hookcaller._remove_plugin(plugin)
+
+    if not self.is_blocked(name):
+        self._name2plugin.pop(name, None)
+    self._name2dist.pop(name, None)
+
+    return plugin&#x27;: Method call &#x27;self.get_name()&#x27; is not supported.</td><td><code class="rel-id">EV-B-e5f283b8aa83</code></td></tr><tr><td>23</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def load_setuptools_entrypoints(self, group: str, name: str | None = None) -&gt; int:
+    &quot;&quot;&quot;Load modules from querying the specified setuptools ``group``.
+
+    :param group:
+        Entry point group to load plugins.
+    :param name:
+        If given, loads only plugins with the given ``name``.
+
+    :return:
+        The number of plugins loaded by this call.
+    &quot;&quot;&quot;
+    import importlib.metadata
+
+    count = 0
+    for dist in list(importlib.metadata.distributions()):
+        for ep in dist.entry_points:
+            if (
+                ep.group != group
+                or (name is not None and ep.name != name)
+                # already registered
+                or self.has_plugin(ep.name)
+                or self.is_blocked(ep.name)
+            ):
+                continue
+            plugin = ep.load()
+            self.register(plugin, name=ep.name)
+            self._plugin_distinfo.append((plugin, dist))
+            count += 1
+    return count&#x27; vs &#x27;def load_setuptools_entrypoints(self, group: str, name: str | None = None) -&gt; int:
+    &quot;&quot;&quot;Load modules from querying the specified setuptools ``group``.
+
+    :param group:
+        Entry point group to load plugins.
+    :param name:
+        If given, loads only plugins with the given ``name``.
+
+    :return:
+        The number of plugins loaded by this call.
+    &quot;&quot;&quot;
+    import importlib.metadata
+
+    count = 0
+    for dist in list(importlib.metadata.distributions()):
+        for ep in dist.entry_points:
+            if (
+                ep.group != group
+                or (name is not None and ep.name != name)
+                # already registered
+                or self.has_plugin(ep.name)
+                or self.is_blocked(ep.name)
+            ):
+                continue
+            plugin = ep.load()
+            plugin_name = self.register(plugin, name=ep.name)
+            if plugin_name is None:
+                continue
+            self._name2dist[plugin_name] = dist
+            count += 1
+    return count&#x27;: Method call &#x27;self.has_plugin()&#x27; is not supported.</td><td><code class="rel-id">EV-B-4c1ed517c80d</code></td></tr><tr><td>24</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def list_plugin_distinfo(self) -&gt; list[tuple[_Plugin, DistFacade]]:
+    &quot;&quot;&quot;Return a list of (plugin, distinfo) pairs for all
+    setuptools-registered plugins.
+
+    .. note::
+        The distinfo objects are wrapped with :class:`~pluggy._compat.DistFacade`
+        for backward compatibility with the legacy pkg_resources API.
+        Prefer :meth:`list_plugin_distributions` for raw
+        :class:`importlib.metadata.Distribution` objects.
+    &quot;&quot;&quot;
+    from ._compat import DistFacade
+
+    return [(plugin, DistFacade(dist)) for plugin, dist in self._plugin_distinfo]&#x27; vs &#x27;def list_plugin_distinfo(self) -&gt; list[tuple[_Plugin, DistFacade]]:
+    &quot;&quot;&quot;Return a list of (plugin, distinfo) pairs for all
+    setuptools-registered plugins.
+
+    .. note::
+        The distinfo objects are wrapped with :class:`~pluggy._compat.DistFacade`
+        for backward compatibility with the legacy pkg_resources API.
+        Prefer :meth:`list_plugin_distributions` for raw
+        :class:`importlib.metadata.Distribution` objects.
+    &quot;&quot;&quot;
+    from ._compat import DistFacade
+
+    return [
+        (plugin, DistFacade(dist))
+        for plugin, dist in self.list_plugin_distributions()
+    ]&#x27;: Statement &#x27;ImportFrom&#x27; is outside the CFG liftable subset.</td><td><code class="rel-id">EV-B-af33ea28221b</code></td></tr><tr><td>25</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def list_plugin_distributions(
+    self,
+) -&gt; list[tuple[_Plugin, importlib.metadata.Distribution]]:
+    &quot;&quot;&quot;Return a list of (plugin, distribution) pairs for all plugins
+    loaded via entry points.
+
+    .. versionadded:: 1.7
+    &quot;&quot;&quot;
+    return list(self._plugin_distinfo)&#x27; vs &#x27;def list_plugin_distributions(
+    self,
+) -&gt; list[tuple[_Plugin, importlib.metadata.Distribution]]:
+    &quot;&quot;&quot;Return a list of (plugin, distribution) pairs for all plugins
+    loaded via entry points.
+
+    .. versionadded:: 1.7
+    &quot;&quot;&quot;
+    return [
+        (self._name2plugin[name], dist) for name, dist in self._name2dist.items()
+    ]&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-6f1f44087fb6</code></td></tr><tr><td>26</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def enable_tracing(self) -&gt; Callable[[], None]:
+    &quot;&quot;&quot;Enable tracing of hook calls.
+
+    Returns an undo function which, when called, removes the added tracing.
+    &quot;&quot;&quot;
+    hooktrace = self.trace.root.get(&quot;hook&quot;)
+
+    def before(
+        hook_name: str, methods: Sequence[HookImpl], kwargs: Mapping[str, object]
+    ) -&gt; None:
+        hooktrace.root.indent += 1
+        hooktrace(hook_name, kwargs)
+
+    def after(
+        outcome: Result[object],
+        hook_name: str,
+        methods: Sequence[HookImpl],
+        kwargs: Mapping[str, object],
+    ) -&gt; None:
+        if outcome.exception is None:
+            hooktrace(&quot;finish&quot;, hook_name, &quot;--&gt;&quot;, outcome.get_result())
+        hooktrace.root.indent -= 1
+
+    return self.add_hookcall_monitoring(before, after)&#x27; vs &#x27;def enable_tracing(self) -&gt; Callable[[], None]:
+    &quot;&quot;&quot;Enable tracing of hook calls.
+
+    Returns an undo function which, when called, removes the added tracing.
+    &quot;&quot;&quot;
+    hooktrace = self.trace.root.get(&quot;hook&quot;)
+
+    def before(
+        hook_name: str, methods: Sequence[HookImpl], kwargs: Mapping[str, object]
+    ) -&gt; None:
+        hooktrace.root.indent += 1
+        hooktrace(hook_name, kwargs)
+
+    def after(
+        outcome: Result[object],
+        hook_name: str,
+        methods: Sequence[HookImpl],
+        kwargs: Mapping[str, object],
+    ) -&gt; None:
+        if outcome.exception is None:
+            # The trailing {} ends the message: without it a dict result
+            # would be listed as if it were the call&#x27;s arguments.
+            hooktrace(&quot;finish&quot;, hook_name, &quot;--&gt;&quot;, outcome.get_result(), {})
+        hooktrace.root.indent -= 1
+
+    return self.add_hookcall_monitoring(before, after)&#x27;: Method call &#x27;self.add_hookcall_monitoring()&#x27; is not supported.</td><td><code class="rel-id">EV-B-7729c4bb36ab</code></td></tr><tr><td>27</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def _safe_str(obj: object) -&gt; str:
+    &quot;&quot;&quot;``str(obj)`` for tracing, with a failing ``__str__`` rendered, not raised.
+
+    The result has lone surrogates escaped, so any text writer accepts it.
+    &quot;&quot;&quot;
+    try:
+        text = str(obj)
+    except Exception as exc:
+        text = _describe_failure(exc, obj, &quot;str&quot;)
+    return _escape_surrogates(text)&#x27; vs &#x27;def _safe_str(obj: object) -&gt; str:
+    return _safe(str, obj, &quot;str&quot;)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-625368d52af8</code></td></tr><tr><td>28</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def _safe_repr(obj: object) -&gt; str:
+    &quot;&quot;&quot;``repr(obj)`` for tracing, with a failing ``__repr__`` rendered, not raised.
+
+    The result has lone surrogates escaped, so any text writer accepts it.
+    &quot;&quot;&quot;
+    try:
+        text = repr(obj)
+    except Exception as exc:
+        text = _describe_failure(exc, obj, &quot;repr&quot;)
+    return _escape_surrogates(text)&#x27; vs &#x27;def _safe_repr(obj: object) -&gt; str:
+    return _safe(repr, obj, &quot;repr&quot;)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-984e208f7730</code></td></tr><tr><td>29</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def _render_value(obj: object) -&gt; str:
+    &quot;&quot;&quot;Render a traced value, adding detail only where ``str`` is ambiguous.&quot;&quot;&quot;
+    # Before the str check: a StrEnum member is a str whose str() drops the name.
+    if isinstance(obj, (enum.Enum, os.PathLike)):
+        return _safe_repr(obj)
+    if isinstance(obj, str):
+        if len(obj.splitlines()) &gt; 1:
+            return _safe_str(obj)
+        if _is_plain_token(obj):
+            return _safe_str(obj)
+        return _safe_repr(obj)
+    return _safe_str(obj)&#x27; vs &#x27;def _render_value(obj: object) -&gt; str:
+    &quot;&quot;&quot;Render a traced value, adding detail only where ``str`` is ambiguous.&quot;&quot;&quot;
+    # type(), not isinstance(): a Mock(spec=str) claims str through __class__.
+    cls = type(obj)
+    # Before the str check: a StrEnum member is a str whose str() drops the name.
+    if issubclass(cls, (enum.Enum, os.PathLike)):
+        return _safe_repr(obj)
+    if issubclass(cls, str):
+        text = cast(str, obj)
+        if len(text.splitlines()) &gt; 1 or _is_plain_token(text):
+            return _safe_str(text)
+        return _safe_repr(text)
+    return _safe_str(obj)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-8b3170e8ff18</code></td></tr><tr><td>30</td><td><span class="pill">Dept B</span></td><td class="mono">-</td><td class="mono">0484f3b0ac</td><td class="mono">semantic_verdict</td><td>[UNSUPPORTED] &#x27;def _format_message(self, tags: Sequence[str], args: Sequence[object]) -&gt; str:
+    if isinstance(args[-1], dict):
+        extra = args[-1]
+        args = args[:-1]
+    else:
+        extra = {}
+
+    content = &quot; &quot;.join(map(_safe_str, args))
+    indent = &quot;  &quot; * self.indent
+
+    lines = [f&quot;{indent}{content} [{&#x27;:&#x27;.join(tags)}]\n&quot;]
+
+    for name, value in extra.items():
+        rendered = _render_value(value)
+        # A bare \r is a line break too: inline, the terminal would
+        # return to column 0 and overwrite the key.
+        body = rendered.splitlines()
+        if body in ([], [rendered]):
+            lines.append(f&quot;{indent}    {name}: {rendered}\n&quot;)
+        else:
+            lines.append(f&quot;{indent}    {name}:\n&quot;)
+            lines.extend(_format_block(indent, body))
+
+    return &quot;&quot;.join(lines)&#x27; vs &#x27;def _format_message(self, tags: Sequence[str], args: Sequence[object]) -&gt; str:
+    if issubclass(type(args[-1]), dict):
+        extra = cast(dict[str, object], args[-1])
+        args = args[:-1]
+    else:
+        extra = {}
+
+    content = &quot; &quot;.join(map(_safe_str, args))
+    indent = &quot;  &quot; * self.indent
+
+    lines = [f&quot;{indent}{content} [{&#x27;:&#x27;.join(tags)}]\n&quot;]
+
+    for name, value in extra.items():
+        rendered = _safe(_render_value, value, &quot;format&quot;)
+        # A bare \r is a line break too: inline, the terminal would
+        # return to column 0 and overwrite the key.
+        body = rendered.splitlines()
+        if body in ([], [rendered]):
+            lines.append(f&quot;{indent}    {name}: {rendered}\n&quot;)
+        else:
+            lines.append(f&quot;{indent}    {name}:\n&quot;)
+            lines.extend(_format_block(indent, body))
+
+    return &quot;&quot;.join(lines)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</td><td><code class="rel-id">EV-B-e35b9fb1e6e9</code></td></tr><tr><td>31</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_decorators.py:HookSpec.__init__ -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-e5f2b82275e2</code></td></tr><tr><td>32</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_decorators.py:varnames -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-1b70a9da2113</code></td></tr><tr><td>33</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_impl.py:HookImpl.__init__ -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-36cd2b77b3de</code></td></tr><tr><td>34</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.__init__ -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-72dc2dff212b</code></td></tr><tr><td>35</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.enable_tracing -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-1a2381e0f8b6</code></td></tr><tr><td>36</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.list_plugin_distinfo -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-68e36583d854</code></td></tr><tr><td>37</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.list_plugin_distributions -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-ccb3bc293bc3</code></td></tr><tr><td>38</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.load_setuptools_entrypoints -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-6da43ea30790</code></td></tr><tr><td>39</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.register -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-819f1314ec2d</code></td></tr><tr><td>40</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_manager.py:PluginManager.unregister -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-f8f58b2800c4</code></td></tr><tr><td>41</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_tracing.py:TagTracer._format_message -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-f6ebc99f6659</code></td></tr><tr><td>42</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_tracing.py:_render_value -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-26ef1914c008</code></td></tr><tr><td>43</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_tracing.py:_safe_repr -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-569eb0e266a1</code></td></tr><tr><td>44</td><td><span class="pill">Dept F</span></td><td class="mono">-</td><td class="mono">-</td><td class="mono">refactor_item</td><td>src/pluggy/_tracing.py:_safe_str -&gt; UNSUPPORTED</td><td><code class="rel-id">EV-F-5f5afe3d750c</code></td></tr></tbody></table></div>
+  <h2>Correlated Evidence</h2>
+  <div class="filter-bar">
+    <div class="filters" data-group="kind">
+      <span class="filter-lbl">Kind:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('kind', 'ALL', this)">All</button>
+      <button data-val="VERIFIED_OBSERVATION" onclick="setFilter('kind', 'VERIFIED_OBSERVATION', this)">Verified</button>
+      <button data-val="RECOMMENDATION" onclick="setFilter('kind', 'RECOMMENDATION', this)">Recommendations</button>
+      <button data-val="HYPOTHESIS" onclick="setFilter('kind', 'HYPOTHESIS', this)">Hypotheses</button>
+      <button data-val="SOLVER_RESULT" onclick="setFilter('kind', 'SOLVER_RESULT', this)">Solver Results</button>
+    </div>
+    <div class="filters" data-group="epistemic">
+      <span class="filter-lbl">Epistemic:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('epistemic', 'ALL', this)">All</button>
+      <button data-val="directly_observed" onclick="setFilter('epistemic', 'directly_observed', this)">directly_observed</button><button data-val="solver_derived" onclick="setFilter('epistemic', 'solver_derived', this)">solver_derived</button><button data-val="independently_verified" onclick="setFilter('epistemic', 'independently_verified', this)">independently_verified</button><button data-val="correlated" onclick="setFilter('epistemic', 'correlated', this)">correlated</button><button data-val="hypothesis" onclick="setFilter('epistemic', 'hypothesis', this)">hypothesis</button><button data-val="recommendation" onclick="setFilter('epistemic', 'recommendation', this)">recommendation</button><button data-val="unknown_unsupported" onclick="setFilter('epistemic', 'unknown_unsupported', this)">unknown_unsupported</button>
+    </div>
+    <div class="filters" data-group="dept">
+      <span class="filter-lbl">Department:</span>
+      <button class="active" data-val="ALL" onclick="setFilter('dept', 'ALL', this)">All</button>
+      <button data-val="A" onclick="setFilter('dept', 'A', this)">Dept A</button><button data-val="B" onclick="setFilter('dept', 'B', this)">Dept B</button><button data-val="C" onclick="setFilter('dept', 'C', this)">Dept C</button><button data-val="D" onclick="setFilter('dept', 'D', this)">Dept D</button><button data-val="E" onclick="setFilter('dept', 'E', this)">Dept E</button><button data-val="F" onclick="setFilter('dept', 'F', this)">Dept F</button>
+    </div>
+    <input class="search-input" type="search" placeholder="Search findings, symbols, files, or evidence IDs..." oninput="setSearch(this.value)"/>
+  </div>
+  <div id="findings"><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0001 unsupported semantic construct &#x27;&#x27;.&#x27; in _tail&#x27; vs &#x27;&#x27;.&#x27; in _tail and (not is_staticmethod)&#x27;: comparison operator &#x27;in&#x27; is not supported. src/pluggy/_decorators.py:314 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_decorators.py:314</span></div><div class="meta-pills"><span class="pill">ID: EV-B-a25fd207d2b1</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;&#x27;.&#x27; in _tail&#x27; vs &#x27;&#x27;.&#x27; in _tail and (not is_staticmethod)&#x27;: Comparison operator &#x27;In&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Comparison operator &#x27;In&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-23874c9fed0f</code> <code class="rel-id">EV-A-1aa25950abb4</code> <code class="rel-id">EV-E-a18ac94160df</code> <code class="rel-id">EV-E-4f03080a7d3c</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0002 unsupported semantic construct &#x27;def __init__(self, namespace: _namespace, name: str, opts: hookspecopts) -&gt; none:
+    self.namespace = namespace
+    self.name = name
+    self.function: callable[..., object] = getattr(namespace, name)
+    legacy_noself = inspect.isclass(namespace) and not isinstance(
+        inspect.getattr_static(namespace, name), staticmethod
+    )
+    self.argnames, self.kwargnames = varnames(
+        self.function, legacy_noself=legacy_noself
+    )
+    defaults = inspect.unwrap(self.function).__defaults__
+    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))
+    self.opts = opts
+    self.warn_on_impl = opts.get(&quot;warn_on_impl&quot;)
+    self.warn_on_impl_args = opts.get(&quot;warn_on_impl_args&quot;)&#x27; vs &#x27;def __init__(self, namespace: _namespace, name: str, opts: hookspecopts) -&gt; none:
+    self.namespace = namespace
+    self.name = name
+    self.function: callable[..., object] = getattr(namespace, name)
+    is_staticmethod = isinstance(
+        inspect.getattr_static(namespace, name), staticmethod
+    )
+    self.argnames, self.kwargnames = varnames(
+        self.function,
+        legacy_noself=inspect.isclass(namespace) and not is_staticmethod,
+        is_staticmethod=is_staticmethod,
+    )
+    defaults = inspect.unwrap(self.function).__defaults__
+    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))
+    self.opts = opts
+    self.warn_on_impl = opts.get(&quot;warn_on_impl&quot;)
+    self.warn_on_impl_args = opts.get(&quot;warn_on_impl_args&quot;)&#x27;: mutating &#x27;self.namespace&#x27; is not supported. src/pluggy/_decorators.py:345 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_decorators.py:345</span></div><div class="meta-pills"><span class="pill">ID: EV-B-6118e5cd6fa1</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def __init__(self, namespace: _Namespace, name: str, opts: HookspecOpts) -&gt; None:
+    self.namespace = namespace
+    self.name = name
+    self.function: Callable[..., object] = getattr(namespace, name)
+    legacy_noself = inspect.isclass(namespace) and not isinstance(
+        inspect.getattr_static(namespace, name), staticmethod
+    )
+    self.argnames, self.kwargnames = varnames(
+        self.function, legacy_noself=legacy_noself
+    )
+    defaults = inspect.unwrap(self.function).__defaults__
+    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))
+    self.opts = opts
+    self.warn_on_impl = opts.get(&quot;warn_on_impl&quot;)
+    self.warn_on_impl_args = opts.get(&quot;warn_on_impl_args&quot;)&#x27; vs &#x27;def __init__(self, namespace: _Namespace, name: str, opts: HookspecOpts) -&gt; None:
+    self.namespace = namespace
+    self.name = name
+    self.function: Callable[..., object] = getattr(namespace, name)
+    is_staticmethod = isinstance(
+        inspect.getattr_static(namespace, name), staticmethod
+    )
+    self.argnames, self.kwargnames = varnames(
+        self.function,
+        legacy_noself=inspect.isclass(namespace) and not is_staticmethod,
+        is_staticmethod=is_staticmethod,
+    )
+    defaults = inspect.unwrap(self.function).__defaults__
+    self.kwargdefaults = dict(zip(self.kwargnames, defaults or ()))
+    self.opts = opts
+    self.warn_on_impl = opts.get(&quot;warn_on_impl&quot;)
+    self.warn_on_impl_args = opts.get(&quot;warn_on_impl_args&quot;)&#x27;: Mutating &#x27;self.namespace&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Mutating &#x27;self.namespace&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-23874c9fed0f</code> <code class="rel-id">EV-A-d9cdb372959d</code> <code class="rel-id">EV-A-3222c8a22f2a</code> <code class="rel-id">EV-E-a18ac94160df</code> <code class="rel-id">EV-E-4f03080a7d3c</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0003 unsupported semantic construct &#x27;def __init__(
+    self,
+    plugin: _plugin,
+    plugin_name: str,
+    function: _hookimplfunction[object],
+    hook_impl_opts: hookimplopts,
+) -&gt; none:
+    &quot;&quot;&quot;:meta private:&quot;&quot;&quot;
+    #: the hook implementation function.
+    self.function: final = function
+    argnames, kwargnames = varnames(self.function)
+    #: the positional parameter names of ``function``.
+    self.argnames: final = argnames
+    #: the keyword parameter names of ``function`` which declare defaults.
+    #: keyword-only parameters are *not* included.
+    self.kwargnames: final = kwargnames
+    #: the plugin which defined this hook implementation.
+    self.plugin: final = plugin
+    #: the :class:`hookimplopts` used to configure this hook implementation.
+    self.opts: final = hook_impl_opts
+    #: the name of the plugin which defined this hook implementation.
+    self.plugin_name: final = plugin_name
+    #: whether the hook implementation is a :ref:`wrapper &lt;hookwrapper&gt;`.
+    self.wrapper: final = hook_impl_opts[&quot;wrapper&quot;]
+    #: whether the hook implementation is an :ref:`old-style wrapper
+    #: &lt;old_style_hookwrappers&gt;`.
+    self.hookwrapper: final = hook_impl_opts[&quot;hookwrapper&quot;]
+    #: whether validation against a hook specification is :ref:`optional
+    #: &lt;optionalhook&gt;`.
+    self.optionalhook: final = hook_impl_opts[&quot;optionalhook&quot;]
+    #: whether to try to order this hook implementation :ref:`first
+    #: &lt;callorder&gt;`.
+    self.tryfirst: final = hook_impl_opts[&quot;tryfirst&quot;]
+    #: whether to try to order this hook implementation :ref:`last
+    #: &lt;callorder&gt;`.
+    self.trylast: final = hook_impl_opts[&quot;trylast&quot;]&#x27; vs &#x27;def __init__(
+    self,
+    plugin: _plugin,
+    plugin_name: str,
+    function: _hookimplfunction[object],
+    hook_impl_opts: hookimplopts,
+    *,
+    is_staticmethod: bool = false,
+) -&gt; none:
+    &quot;&quot;&quot;:meta private:&quot;&quot;&quot;
+    #: the hook implementation function.
+    self.function: final = function
+    argnames, kwargnames = varnames(self.function, is_staticmethod=is_staticmethod)
+    #: the positional parameter names of ``function``.
+    self.argnames: final = argnames
+    #: the keyword parameter names of ``function`` which declare defaults.
+    #: keyword-only parameters are *not* included.
+    self.kwargnames: final = kwargnames
+    #: the plugin which defined this hook implementation.
+    self.plugin: final = plugin
+    #: the :class:`hookimplopts` used to configure this hook implementation.
+    self.opts: final = hook_impl_opts
+    #: the name of the plugin which defined this hook implementation.
+    self.plugin_name: final = plugin_name
+    #: whether the hook implementation is a :ref:`wrapper &lt;hookwrapper&gt;`.
+    self.wrapper: final = hook_impl_opts[&quot;wrapper&quot;]
+    #: whether the hook implementation is an :ref:`old-style wrapper
+    #: &lt;old_style_hookwrappers&gt;`.
+    self.hookwrapper: final = hook_impl_opts[&quot;hookwrapper&quot;]
+    #: whether validation against a hook specification is :ref:`optional
+    #: &lt;optionalhook&gt;`.
+    self.optionalhook: final = hook_impl_opts[&quot;optionalhook&quot;]
+    #: whether to try to order this hook implementation :ref:`first
+    #: &lt;callorder&gt;`.
+    self.tryfirst: final = hook_impl_opts[&quot;tryfirst&quot;]
+    #: whether to try to order this hook implementation :ref:`last
+    #: &lt;callorder&gt;`.
+    self.trylast: final = hook_impl_opts[&quot;trylast&quot;]&#x27;: mutating &#x27;self.function&#x27; is not supported. src/pluggy/_impl.py:43 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_impl.py:43</span></div><div class="meta-pills"><span class="pill">ID: EV-B-d1d7951e7e62</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def __init__(
+    self,
+    plugin: _Plugin,
+    plugin_name: str,
+    function: _HookImplFunction[object],
+    hook_impl_opts: HookimplOpts,
+) -&gt; None:
+    &quot;&quot;&quot;:meta private:&quot;&quot;&quot;
+    #: The hook implementation function.
+    self.function: Final = function
+    argnames, kwargnames = varnames(self.function)
+    #: The positional parameter names of ``function``.
+    self.argnames: Final = argnames
+    #: The keyword parameter names of ``function`` which declare defaults.
+    #: Keyword-only parameters are *not* included.
+    self.kwargnames: Final = kwargnames
+    #: The plugin which defined this hook implementation.
+    self.plugin: Final = plugin
+    #: The :class:`HookimplOpts` used to configure this hook implementation.
+    self.opts: Final = hook_impl_opts
+    #: The name of the plugin which defined this hook implementation.
+    self.plugin_name: Final = plugin_name
+    #: Whether the hook implementation is a :ref:`wrapper &lt;hookwrapper&gt;`.
+    self.wrapper: Final = hook_impl_opts[&quot;wrapper&quot;]
+    #: Whether the hook implementation is an :ref:`old-style wrapper
+    #: &lt;old_style_hookwrappers&gt;`.
+    self.hookwrapper: Final = hook_impl_opts[&quot;hookwrapper&quot;]
+    #: Whether validation against a hook specification is :ref:`optional
+    #: &lt;optionalhook&gt;`.
+    self.optionalhook: Final = hook_impl_opts[&quot;optionalhook&quot;]
+    #: Whether to try to order this hook implementation :ref:`first
+    #: &lt;callorder&gt;`.
+    self.tryfirst: Final = hook_impl_opts[&quot;tryfirst&quot;]
+    #: Whether to try to order this hook implementation :ref:`last
+    #: &lt;callorder&gt;`.
+    self.trylast: Final = hook_impl_opts[&quot;trylast&quot;]&#x27; vs &#x27;def __init__(
+    self,
+    plugin: _Plugin,
+    plugin_name: str,
+    function: _HookImplFunction[object],
+    hook_impl_opts: HookimplOpts,
+    *,
+    is_staticmethod: bool = False,
+) -&gt; None:
+    &quot;&quot;&quot;:meta private:&quot;&quot;&quot;
+    #: The hook implementation function.
+    self.function: Final = function
+    argnames, kwargnames = varnames(self.function, is_staticmethod=is_staticmethod)
+    #: The positional parameter names of ``function``.
+    self.argnames: Final = argnames
+    #: The keyword parameter names of ``function`` which declare defaults.
+    #: Keyword-only parameters are *not* included.
+    self.kwargnames: Final = kwargnames
+    #: The plugin which defined this hook implementation.
+    self.plugin: Final = plugin
+    #: The :class:`HookimplOpts` used to configure this hook implementation.
+    self.opts: Final = hook_impl_opts
+    #: The name of the plugin which defined this hook implementation.
+    self.plugin_name: Final = plugin_name
+    #: Whether the hook implementation is a :ref:`wrapper &lt;hookwrapper&gt;`.
+    self.wrapper: Final = hook_impl_opts[&quot;wrapper&quot;]
+    #: Whether the hook implementation is an :ref:`old-style wrapper
+    #: &lt;old_style_hookwrappers&gt;`.
+    self.hookwrapper: Final = hook_impl_opts[&quot;hookwrapper&quot;]
+    #: Whether validation against a hook specification is :ref:`optional
+    #: &lt;optionalhook&gt;`.
+    self.optionalhook: Final = hook_impl_opts[&quot;optionalhook&quot;]
+    #: Whether to try to order this hook implementation :ref:`first
+    #: &lt;callorder&gt;`.
+    self.tryfirst: Final = hook_impl_opts[&quot;tryfirst&quot;]
+    #: Whether to try to order this hook implementation :ref:`last
+    #: &lt;callorder&gt;`.
+    self.trylast: Final = hook_impl_opts[&quot;trylast&quot;]&#x27;: Mutating &#x27;self.function&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Mutating &#x27;self.function&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-81e0eccca4b1</code> <code class="rel-id">EV-A-f06337d1e609</code> <code class="rel-id">EV-A-7b4febb2609a</code> <code class="rel-id">EV-E-36c14bc02406</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0004 unsupported semantic construct &#x27;def __init__(self, project_name: str) -&gt; none:
+    #: the project name.
+    self.project_name: final = project_name
+    self._name2plugin: final[dict[str, _plugin]] = {}
+    self._plugin_distinfo: final[
+        list[tuple[_plugin, importlib.metadata.distribution]]
+    ] = []
+    #: the &quot;hook relay&quot;, used to call a hook on all registered plugins.
+    #: see :ref:`calling`.
+    self.hook: final = hookrelay()
+    #: the tracing entry point. see :ref:`tracing`.
+    self.trace: final[_tracing.tagtracersub] = _tracing.tagtracer().get(
+        &quot;pluginmanage&quot;
+    )
+    self._inner_hookexec = _multicall&#x27; vs &#x27;def __init__(self, project_name: str) -&gt; none:
+    #: the project name.
+    self.project_name: final = project_name
+    self._name2plugin: final[dict[str, _plugin]] = {}
+    self._name2dist: final[dict[str, importlib.metadata.distribution]] = {}
+    #: the &quot;hook relay&quot;, used to call a hook on all registered plugins.
+    #: see :ref:`calling`.
+    self.hook: final = hookrelay()
+    #: the tracing entry point. see :ref:`tracing`.
+    self.trace: final[_tracing.tagtracersub] = _tracing.tagtracer().get(
+        &quot;pluginmanage&quot;
+    )
+    self._inner_hookexec = _multicall&#x27;: mutating &#x27;self.project_name&#x27; is not supported. src/pluggy/_manager.py:158 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:158</span></div><div class="meta-pills"><span class="pill">ID: EV-B-5a2ba3987514</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def __init__(self, project_name: str) -&gt; None:
+    #: The project name.
+    self.project_name: Final = project_name
+    self._name2plugin: Final[dict[str, _Plugin]] = {}
+    self._plugin_distinfo: Final[
+        list[tuple[_Plugin, importlib.metadata.Distribution]]
+    ] = []
+    #: The &quot;hook relay&quot;, used to call a hook on all registered plugins.
+    #: See :ref:`calling`.
+    self.hook: Final = HookRelay()
+    #: The tracing entry point. See :ref:`tracing`.
+    self.trace: Final[_tracing.TagTracerSub] = _tracing.TagTracer().get(
+        &quot;pluginmanage&quot;
+    )
+    self._inner_hookexec = _multicall&#x27; vs &#x27;def __init__(self, project_name: str) -&gt; None:
+    #: The project name.
+    self.project_name: Final = project_name
+    self._name2plugin: Final[dict[str, _Plugin]] = {}
+    self._name2dist: Final[dict[str, importlib.metadata.Distribution]] = {}
+    #: The &quot;hook relay&quot;, used to call a hook on all registered plugins.
+    #: See :ref:`calling`.
+    self.hook: Final = HookRelay()
+    #: The tracing entry point. See :ref:`tracing`.
+    self.trace: Final[_tracing.TagTracerSub] = _tracing.TagTracer().get(
+        &quot;pluginmanage&quot;
+    )
+    self._inner_hookexec = _multicall&#x27;: Mutating &#x27;self.project_name&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Mutating &#x27;self.project_name&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-6e538837e0a9</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0005 unsupported semantic construct &#x27;def register(self, plugin: _plugin, name: str | none = none) -&gt; str | none:
+    &quot;&quot;&quot;register a plugin and return its name.
+
+    :param name:
+        the name under which to register the plugin. if not specified, a
+        name is generated using :func:`get_canonical_name`.
+
+    :returns:
+        the plugin name. if the name is blocked from registering, returns
+        ``none``.
+
+    if the plugin is already registered, raises a :exc:`valueerror`.
+    &quot;&quot;&quot;
+    if plugin is none:
+        # registering a `none` plugin causes problems (#731). however, some
+        # users are doing it, so can&#x27;t error out (#749). just ignore
+        # instead.
+        return none
+
+    plugin_name = name or self.get_canonical_name(plugin)
+
+    if plugin_name in self._name2plugin:
+        if self._name2plugin.get(plugin_name, -1) is none:
+            return none  # blocked plugin, return none to indicate no registration
+        raise valueerror(
+            &quot;plugin name already registered: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    if plugin in self._name2plugin.values():
+        raise valueerror(
+            &quot;plugin already registered under a different name: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    # validate every hookimpl before changing any state, so a plugin that
+    # fails validation leaves the manager untouched.
+    hookimpls: list[tuple[str, hookimpl, bool]] = []
+    for attr_name in dir(plugin):
+        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)
+        if hookimpl_opts is not none:
+            normalize_hookimpl_opts(hookimpl_opts)
+            found = _static_hook_attr(plugin, attr_name)
+            # only reachable when a subclass overrode parse_hookimpl_opts
+            # to claim an attribute pluggy cannot bind.
+            assert found is not none, (
+                f&quot;{plugin!r}.{attr_name} is not a hookable attribute&quot;
+            )
+            method: _hookimplfunction[object] = found[1]
+            hookimpl = hookimpl(plugin, plugin_name, method, hookimpl_opts)
+            hook_name = hookimpl_opts.get(&quot;specname&quot;) or attr_name
+            hook: hookcaller | none = getattr(self.hook, hook_name, none)
+            verified = false
+            if hook is not none and hook.has_spec():
+                self._verify_hook(hook, hookimpl)
+                verified = true
+            hookimpls.append((hook_name, hookimpl, verified))
+
+    self._name2plugin[plugin_name] = plugin
+    for hook_name, hookimpl, verified in hookimpls:
+        hook = getattr(self.hook, hook_name, none)
+        if hook is none:
+            hook = hookcaller(hook_name, self._hookexec)
+            setattr(self.hook, hook_name, hook)
+        elif not verified and hook.has_spec():
+            # an earlier impl&#x27;s historic replay added this spec after the
+            # first pass. failing here leaves the plugin partially
+            # registered, but only user code during replay can get here.
+            self._verify_hook(hook, hookimpl)
+        hook._maybe_apply_history(hookimpl)
+        hook._add_hookimpl(hookimpl)
+    return plugin_name&#x27; vs &#x27;def register(self, plugin: _plugin, name: str | none = none) -&gt; str | none:
+    &quot;&quot;&quot;register a plugin and return its name.
+
+    :param name:
+        the name under which to register the plugin. if not specified, a
+        name is generated using :func:`get_canonical_name`.
+
+    :returns:
+        the plugin name. if the name is blocked from registering, returns
+        ``none``.
+
+    if the plugin is already registered, raises a :exc:`valueerror`.
+    &quot;&quot;&quot;
+    if plugin is none:
+        # registering a `none` plugin causes problems (#731). however, some
+        # users are doing it, so can&#x27;t error out (#749). just ignore
+        # instead.
+        return none
+
+    plugin_name = name or self.get_canonical_name(plugin)
+
+    if plugin_name in self._name2plugin:
+        if self._name2plugin.get(plugin_name, -1) is none:
+            return none  # blocked plugin, return none to indicate no registration
+        raise valueerror(
+            &quot;plugin name already registered: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    if plugin in self._name2plugin.values():
+        raise valueerror(
+            &quot;plugin already registered under a different name: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    # validate every hookimpl before changing any state, so a plugin that
+    # fails validation leaves the manager untouched.
+    hookimpls: list[tuple[str, hookimpl, bool]] = []
+    for attr_name in dir(plugin):
+        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)
+        if hookimpl_opts is not none:
+            normalize_hookimpl_opts(hookimpl_opts)
+            found = _static_hook_attr(plugin, attr_name)
+            # only reachable when a subclass overrode parse_hookimpl_opts
+            # to claim an attribute pluggy cannot bind.
+            assert found is not none, (
+                f&quot;{plugin!r}.{attr_name} is not a hookable attribute&quot;
+            )
+            method: _hookimplfunction[object] = found[1]
+            hookimpl = hookimpl(
+                plugin,
+                plugin_name,
+                method,
+                hookimpl_opts,
+                is_staticmethod=isinstance(found[0], staticmethod),
+            )
+            hook_name = hookimpl_opts.get(&quot;specname&quot;) or attr_name
+            hook: hookcaller | none = getattr(self.hook, hook_name, none)
+            verified = false
+            if hook is not none and hook.has_spec():
+                self._verify_hook(hook, hookimpl)
+                verified = true
+            hookimpls.append((hook_name, hookimpl, verified))
+
+    self._name2plugin[plugin_name] = plugin
+    for hook_name, hookimpl, verified in hookimpls:
+        hook = getattr(self.hook, hook_name, none)
+        if hook is none:
+            hook = hookcaller(hook_name, self._hookexec)
+            setattr(self.hook, hook_name, hook)
+        elif not verified and hook.has_spec():
+            # an earlier impl&#x27;s historic replay added this spec after the
+            # first pass. failing here leaves the plugin partially
+            # registered, but only user code during replay can get here.
+            self._verify_hook(hook, hookimpl)
+        hook._maybe_apply_history(hookimpl)
+        hook._add_hookimpl(hookimpl)
+    return plugin_name&#x27;: method call &#x27;self.get_canonical_name()&#x27; is not supported. src/pluggy/_manager.py:183 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:183</span></div><div class="meta-pills"><span class="pill">ID: EV-B-408badaaf67f</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def register(self, plugin: _Plugin, name: str | None = None) -&gt; str | None:
+    &quot;&quot;&quot;Register a plugin and return its name.
+
+    :param name:
+        The name under which to register the plugin. If not specified, a
+        name is generated using :func:`get_canonical_name`.
+
+    :returns:
+        The plugin name. If the name is blocked from registering, returns
+        ``None``.
+
+    If the plugin is already registered, raises a :exc:`ValueError`.
+    &quot;&quot;&quot;
+    if plugin is None:
+        # Registering a `None` plugin causes problems (#731). However, some
+        # users are doing it, so can&#x27;t error out (#749). Just ignore
+        # instead.
+        return None
+
+    plugin_name = name or self.get_canonical_name(plugin)
+
+    if plugin_name in self._name2plugin:
+        if self._name2plugin.get(plugin_name, -1) is None:
+            return None  # blocked plugin, return None to indicate no registration
+        raise ValueError(
+            &quot;Plugin name already registered: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    if plugin in self._name2plugin.values():
+        raise ValueError(
+            &quot;Plugin already registered under a different name: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    # Validate every hookimpl before changing any state, so a plugin that
+    # fails validation leaves the manager untouched.
+    hookimpls: list[tuple[str, HookImpl, bool]] = []
+    for attr_name in dir(plugin):
+        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)
+        if hookimpl_opts is not None:
+            normalize_hookimpl_opts(hookimpl_opts)
+            found = _static_hook_attr(plugin, attr_name)
+            # Only reachable when a subclass overrode parse_hookimpl_opts
+            # to claim an attribute pluggy cannot bind.
+            assert found is not None, (
+                f&quot;{plugin!r}.{attr_name} is not a hookable attribute&quot;
+            )
+            method: _HookImplFunction[object] = found[1]
+            hookimpl = HookImpl(plugin, plugin_name, method, hookimpl_opts)
+            hook_name = hookimpl_opts.get(&quot;specname&quot;) or attr_name
+            hook: HookCaller | None = getattr(self.hook, hook_name, None)
+            verified = False
+            if hook is not None and hook.has_spec():
+                self._verify_hook(hook, hookimpl)
+                verified = True
+            hookimpls.append((hook_name, hookimpl, verified))
+
+    self._name2plugin[plugin_name] = plugin
+    for hook_name, hookimpl, verified in hookimpls:
+        hook = getattr(self.hook, hook_name, None)
+        if hook is None:
+            hook = HookCaller(hook_name, self._hookexec)
+            setattr(self.hook, hook_name, hook)
+        elif not verified and hook.has_spec():
+            # An earlier impl&#x27;s historic replay added this spec after the
+            # first pass. Failing here leaves the plugin partially
+            # registered, but only user code during replay can get here.
+            self._verify_hook(hook, hookimpl)
+        hook._maybe_apply_history(hookimpl)
+        hook._add_hookimpl(hookimpl)
+    return plugin_name&#x27; vs &#x27;def register(self, plugin: _Plugin, name: str | None = None) -&gt; str | None:
+    &quot;&quot;&quot;Register a plugin and return its name.
+
+    :param name:
+        The name under which to register the plugin. If not specified, a
+        name is generated using :func:`get_canonical_name`.
+
+    :returns:
+        The plugin name. If the name is blocked from registering, returns
+        ``None``.
+
+    If the plugin is already registered, raises a :exc:`ValueError`.
+    &quot;&quot;&quot;
+    if plugin is None:
+        # Registering a `None` plugin causes problems (#731). However, some
+        # users are doing it, so can&#x27;t error out (#749). Just ignore
+        # instead.
+        return None
+
+    plugin_name = name or self.get_canonical_name(plugin)
+
+    if plugin_name in self._name2plugin:
+        if self._name2plugin.get(plugin_name, -1) is None:
+            return None  # blocked plugin, return None to indicate no registration
+        raise ValueError(
+            &quot;Plugin name already registered: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    if plugin in self._name2plugin.values():
+        raise ValueError(
+            &quot;Plugin already registered under a different name: &quot;
+            f&quot;{plugin_name}={plugin}\n{self._name2plugin}&quot;
+        )
+
+    # Validate every hookimpl before changing any state, so a plugin that
+    # fails validation leaves the manager untouched.
+    hookimpls: list[tuple[str, HookImpl, bool]] = []
+    for attr_name in dir(plugin):
+        hookimpl_opts = self.parse_hookimpl_opts(plugin, attr_name)
+        if hookimpl_opts is not None:
+            normalize_hookimpl_opts(hookimpl_opts)
+            found = _static_hook_attr(plugin, attr_name)
+            # Only reachable when a subclass overrode parse_hookimpl_opts
+            # to claim an attribute pluggy cannot bind.
+            assert found is not None, (
+                f&quot;{plugin!r}.{attr_name} is not a hookable attribute&quot;
+            )
+            method: _HookImplFunction[object] = found[1]
+            hookimpl = HookImpl(
+                plugin,
+                plugin_name,
+                method,
+                hookimpl_opts,
+                is_staticmethod=isinstance(found[0], staticmethod),
+            )
+            hook_name = hookimpl_opts.get(&quot;specname&quot;) or attr_name
+            hook: HookCaller | None = getattr(self.hook, hook_name, None)
+            verified = False
+            if hook is not None and hook.has_spec():
+                self._verify_hook(hook, hookimpl)
+                verified = True
+            hookimpls.append((hook_name, hookimpl, verified))
+
+    self._name2plugin[plugin_name] = plugin
+    for hook_name, hookimpl, verified in hookimpls:
+        hook = getattr(self.hook, hook_name, None)
+        if hook is None:
+            hook = HookCaller(hook_name, self._hookexec)
+            setattr(self.hook, hook_name, hook)
+        elif not verified and hook.has_spec():
+            # An earlier impl&#x27;s historic replay added this spec after the
+            # first pass. Failing here leaves the plugin partially
+            # registered, but only user code during replay can get here.
+            self._verify_hook(hook, hookimpl)
+        hook._maybe_apply_history(hookimpl)
+        hook._add_hookimpl(hookimpl)
+    return plugin_name&#x27;: Method call &#x27;self.get_canonical_name()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self.get_canonical_name()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-fd2543cefae4</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0006 unsupported semantic construct &#x27;def unregister(
+    self, plugin: _plugin | none = none, name: str | none = none
+) -&gt; any | none:
+    &quot;&quot;&quot;unregister a plugin and all of its hook implementations.
+
+    the plugin can be specified either by the plugin object or the plugin
+    name. if both are specified, they must agree.
+
+    returns the unregistered plugin, or ``none`` if not found.
+    &quot;&quot;&quot;
+    if name is none:
+        assert plugin is not none, &quot;one of name or plugin needs to be specified&quot;
+        name = self.get_name(plugin)
+        assert name is not none, &quot;plugin is not registered&quot;
+
+    if plugin is none:
+        plugin = self.get_plugin(name)
+        if plugin is none:
+            return none
+    else:
+        # both given: hook callers are looked up by plugin but the registry
+        # entry is removed by name, so they must refer to the same plugin.
+        registered_plugin = self._name2plugin.get(name)
+        registered_name = self.get_name(plugin)
+        if (registered_plugin is not none and registered_plugin is not plugin) or (
+            registered_name is not none and registered_name != name
+        ):
+            raise valueerror(
+                f&quot;plugin name {name!r} and plugin {plugin!r} do not agree&quot;
+                f&quot; (name is registered to {registered_plugin!r},&quot;
+                f&quot; plugin is registered as {registered_name!r})&quot;
+            )
+
+    hookcallers = self.get_hookcallers(plugin)
+    if hookcallers:
+        for hookcaller in hookcallers:
+            hookcaller._remove_plugin(plugin)
+
+    # if self._name2plugin[name] == none registration was blocked: ignore
+    if self._name2plugin.get(name) is not none:
+        del self._name2plugin[name]
+
+    return plugin&#x27; vs &#x27;def unregister(
+    self, plugin: _plugin | none = none, name: str | none = none
+) -&gt; any | none:
+    &quot;&quot;&quot;unregister a plugin and all of its hook implementations.
+
+    the plugin can be specified either by the plugin object or the plugin
+    name. if both are specified, they must agree.
+
+    returns the unregistered plugin, or ``none`` if not found.
+
+    :raises typeerror:
+        if neither ``plugin`` nor ``name`` is given.
+    :raises valueerror:
+        if ``plugin`` is given but is not registered.
+    &quot;&quot;&quot;
+    if name is none:
+        if plugin is none:
+            raise typeerror(&quot;one of name or plugin needs to be specified&quot;)
+        name = self.get_name(plugin)
+        if name is none:
+            raise valueerror(&quot;plugin is not registered&quot;)
+
+    if plugin is none:
+        plugin = self.get_plugin(name)
+        if plugin is none:
+            return none
+    else:
+        # both given: hook callers are looked up by plugin but the registry
+        # entry is removed by name, so they must refer to the same plugin.
+        registered_plugin = self._name2plugin.get(name)
+        registered_name = self.get_name(plugin)
+        if (registered_plugin is not none and registered_plugin is not plugin) or (
+            registered_name is not none and registered_name != name
+        ):
+            raise valueerror(
+                f&quot;plugin name {name!r} and plugin {plugin!r} do not agree&quot;
+                f&quot; (name is registered to {registered_plugin!r},&quot;
+                f&quot; plugin is registered as {registered_name!r})&quot;
+            )
+
+    hookcallers = self.get_hookcallers(plugin)
+    if hookcallers:
+        for hookcaller in hookcallers:
+            hookcaller._remove_plugin(plugin)
+
+    if not self.is_blocked(name):
+        self._name2plugin.pop(name, none)
+    self._name2dist.pop(name, none)
+
+    return plugin&#x27;: method call &#x27;self.get_name()&#x27; is not supported. src/pluggy/_manager.py:285 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:285</span></div><div class="meta-pills"><span class="pill">ID: EV-B-e5f283b8aa83</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def unregister(
+    self, plugin: _Plugin | None = None, name: str | None = None
+) -&gt; Any | None:
+    &quot;&quot;&quot;Unregister a plugin and all of its hook implementations.
+
+    The plugin can be specified either by the plugin object or the plugin
+    name. If both are specified, they must agree.
+
+    Returns the unregistered plugin, or ``None`` if not found.
+    &quot;&quot;&quot;
+    if name is None:
+        assert plugin is not None, &quot;one of name or plugin needs to be specified&quot;
+        name = self.get_name(plugin)
+        assert name is not None, &quot;plugin is not registered&quot;
+
+    if plugin is None:
+        plugin = self.get_plugin(name)
+        if plugin is None:
+            return None
+    else:
+        # Both given: hook callers are looked up by plugin but the registry
+        # entry is removed by name, so they must refer to the same plugin.
+        registered_plugin = self._name2plugin.get(name)
+        registered_name = self.get_name(plugin)
+        if (registered_plugin is not None and registered_plugin is not plugin) or (
+            registered_name is not None and registered_name != name
+        ):
+            raise ValueError(
+                f&quot;Plugin name {name!r} and plugin {plugin!r} do not agree&quot;
+                f&quot; (name is registered to {registered_plugin!r},&quot;
+                f&quot; plugin is registered as {registered_name!r})&quot;
+            )
+
+    hookcallers = self.get_hookcallers(plugin)
+    if hookcallers:
+        for hookcaller in hookcallers:
+            hookcaller._remove_plugin(plugin)
+
+    # if self._name2plugin[name] == None registration was blocked: ignore
+    if self._name2plugin.get(name) is not None:
+        del self._name2plugin[name]
+
+    return plugin&#x27; vs &#x27;def unregister(
+    self, plugin: _Plugin | None = None, name: str | None = None
+) -&gt; Any | None:
+    &quot;&quot;&quot;Unregister a plugin and all of its hook implementations.
+
+    The plugin can be specified either by the plugin object or the plugin
+    name. If both are specified, they must agree.
+
+    Returns the unregistered plugin, or ``None`` if not found.
+
+    :raises TypeError:
+        If neither ``plugin`` nor ``name`` is given.
+    :raises ValueError:
+        If ``plugin`` is given but is not registered.
+    &quot;&quot;&quot;
+    if name is None:
+        if plugin is None:
+            raise TypeError(&quot;one of name or plugin needs to be specified&quot;)
+        name = self.get_name(plugin)
+        if name is None:
+            raise ValueError(&quot;plugin is not registered&quot;)
+
+    if plugin is None:
+        plugin = self.get_plugin(name)
+        if plugin is None:
+            return None
+    else:
+        # Both given: hook callers are looked up by plugin but the registry
+        # entry is removed by name, so they must refer to the same plugin.
+        registered_plugin = self._name2plugin.get(name)
+        registered_name = self.get_name(plugin)
+        if (registered_plugin is not None and registered_plugin is not plugin) or (
+            registered_name is not None and registered_name != name
+        ):
+            raise ValueError(
+                f&quot;Plugin name {name!r} and plugin {plugin!r} do not agree&quot;
+                f&quot; (name is registered to {registered_plugin!r},&quot;
+                f&quot; plugin is registered as {registered_name!r})&quot;
+            )
+
+    hookcallers = self.get_hookcallers(plugin)
+    if hookcallers:
+        for hookcaller in hookcallers:
+            hookcaller._remove_plugin(plugin)
+
+    if not self.is_blocked(name):
+        self._name2plugin.pop(name, None)
+    self._name2dist.pop(name, None)
+
+    return plugin&#x27;: Method call &#x27;self.get_name()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self.get_name()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-8e963eb5781f</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0007 unsupported semantic construct &#x27;def load_setuptools_entrypoints(self, group: str, name: str | none = none) -&gt; int:
+    &quot;&quot;&quot;load modules from querying the specified setuptools ``group``.
+
+    :param group:
+        entry point group to load plugins.
+    :param name:
+        if given, loads only plugins with the given ``name``.
+
+    :return:
+        the number of plugins loaded by this call.
+    &quot;&quot;&quot;
+    import importlib.metadata
+
+    count = 0
+    for dist in list(importlib.metadata.distributions()):
+        for ep in dist.entry_points:
+            if (
+                ep.group != group
+                or (name is not none and ep.name != name)
+                # already registered
+                or self.has_plugin(ep.name)
+                or self.is_blocked(ep.name)
+            ):
+                continue
+            plugin = ep.load()
+            self.register(plugin, name=ep.name)
+            self._plugin_distinfo.append((plugin, dist))
+            count += 1
+    return count&#x27; vs &#x27;def load_setuptools_entrypoints(self, group: str, name: str | none = none) -&gt; int:
+    &quot;&quot;&quot;load modules from querying the specified setuptools ``group``.
+
+    :param group:
+        entry point group to load plugins.
+    :param name:
+        if given, loads only plugins with the given ``name``.
+
+    :return:
+        the number of plugins loaded by this call.
+    &quot;&quot;&quot;
+    import importlib.metadata
+
+    count = 0
+    for dist in list(importlib.metadata.distributions()):
+        for ep in dist.entry_points:
+            if (
+                ep.group != group
+                or (name is not none and ep.name != name)
+                # already registered
+                or self.has_plugin(ep.name)
+                or self.is_blocked(ep.name)
+            ):
+                continue
+            plugin = ep.load()
+            plugin_name = self.register(plugin, name=ep.name)
+            if plugin_name is none:
+                continue
+            self._name2dist[plugin_name] = dist
+            count += 1
+    return count&#x27;: method call &#x27;self.has_plugin()&#x27; is not supported. src/pluggy/_manager.py:508 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:508</span></div><div class="meta-pills"><span class="pill">ID: EV-B-4c1ed517c80d</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def load_setuptools_entrypoints(self, group: str, name: str | None = None) -&gt; int:
+    &quot;&quot;&quot;Load modules from querying the specified setuptools ``group``.
+
+    :param group:
+        Entry point group to load plugins.
+    :param name:
+        If given, loads only plugins with the given ``name``.
+
+    :return:
+        The number of plugins loaded by this call.
+    &quot;&quot;&quot;
+    import importlib.metadata
+
+    count = 0
+    for dist in list(importlib.metadata.distributions()):
+        for ep in dist.entry_points:
+            if (
+                ep.group != group
+                or (name is not None and ep.name != name)
+                # already registered
+                or self.has_plugin(ep.name)
+                or self.is_blocked(ep.name)
+            ):
+                continue
+            plugin = ep.load()
+            self.register(plugin, name=ep.name)
+            self._plugin_distinfo.append((plugin, dist))
+            count += 1
+    return count&#x27; vs &#x27;def load_setuptools_entrypoints(self, group: str, name: str | None = None) -&gt; int:
+    &quot;&quot;&quot;Load modules from querying the specified setuptools ``group``.
+
+    :param group:
+        Entry point group to load plugins.
+    :param name:
+        If given, loads only plugins with the given ``name``.
+
+    :return:
+        The number of plugins loaded by this call.
+    &quot;&quot;&quot;
+    import importlib.metadata
+
+    count = 0
+    for dist in list(importlib.metadata.distributions()):
+        for ep in dist.entry_points:
+            if (
+                ep.group != group
+                or (name is not None and ep.name != name)
+                # already registered
+                or self.has_plugin(ep.name)
+                or self.is_blocked(ep.name)
+            ):
+                continue
+            plugin = ep.load()
+            plugin_name = self.register(plugin, name=ep.name)
+            if plugin_name is None:
+                continue
+            self._name2dist[plugin_name] = dist
+            count += 1
+    return count&#x27;: Method call &#x27;self.has_plugin()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self.has_plugin()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-49da69489a35</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0008 unsupported semantic construct &#x27;def list_plugin_distinfo(self) -&gt; list[tuple[_plugin, distfacade]]:
+    &quot;&quot;&quot;return a list of (plugin, distinfo) pairs for all
+    setuptools-registered plugins.
+
+    .. note::
+        the distinfo objects are wrapped with :class:`~pluggy._compat.distfacade`
+        for backward compatibility with the legacy pkg_resources api.
+        prefer :meth:`list_plugin_distributions` for raw
+        :class:`importlib.metadata.distribution` objects.
+    &quot;&quot;&quot;
+    from ._compat import distfacade
+
+    return [(plugin, distfacade(dist)) for plugin, dist in self._plugin_distinfo]&#x27; vs &#x27;def list_plugin_distinfo(self) -&gt; list[tuple[_plugin, distfacade]]:
+    &quot;&quot;&quot;return a list of (plugin, distinfo) pairs for all
+    setuptools-registered plugins.
+
+    .. note::
+        the distinfo objects are wrapped with :class:`~pluggy._compat.distfacade`
+        for backward compatibility with the legacy pkg_resources api.
+        prefer :meth:`list_plugin_distributions` for raw
+        :class:`importlib.metadata.distribution` objects.
+    &quot;&quot;&quot;
+    from ._compat import distfacade
+
+    return [
+        (plugin, distfacade(dist))
+        for plugin, dist in self.list_plugin_distributions()
+    ]&#x27;: statement &#x27;importfrom&#x27; is outside the cfg liftable subset. src/pluggy/_manager.py:540 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:540</span></div><div class="meta-pills"><span class="pill">ID: EV-B-af33ea28221b</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def list_plugin_distinfo(self) -&gt; list[tuple[_Plugin, DistFacade]]:
+    &quot;&quot;&quot;Return a list of (plugin, distinfo) pairs for all
+    setuptools-registered plugins.
+
+    .. note::
+        The distinfo objects are wrapped with :class:`~pluggy._compat.DistFacade`
+        for backward compatibility with the legacy pkg_resources API.
+        Prefer :meth:`list_plugin_distributions` for raw
+        :class:`importlib.metadata.Distribution` objects.
+    &quot;&quot;&quot;
+    from ._compat import DistFacade
+
+    return [(plugin, DistFacade(dist)) for plugin, dist in self._plugin_distinfo]&#x27; vs &#x27;def list_plugin_distinfo(self) -&gt; list[tuple[_Plugin, DistFacade]]:
+    &quot;&quot;&quot;Return a list of (plugin, distinfo) pairs for all
+    setuptools-registered plugins.
+
+    .. note::
+        The distinfo objects are wrapped with :class:`~pluggy._compat.DistFacade`
+        for backward compatibility with the legacy pkg_resources API.
+        Prefer :meth:`list_plugin_distributions` for raw
+        :class:`importlib.metadata.Distribution` objects.
+    &quot;&quot;&quot;
+    from ._compat import DistFacade
+
+    return [
+        (plugin, DistFacade(dist))
+        for plugin, dist in self.list_plugin_distributions()
+    ]&#x27;: Statement &#x27;ImportFrom&#x27; is outside the CFG liftable subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Statement &#x27;ImportFrom&#x27; is outside the CFG liftable subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-bc183dd91d7d</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0009 unsupported semantic construct &#x27;def list_plugin_distributions(
+    self,
+) -&gt; list[tuple[_plugin, importlib.metadata.distribution]]:
+    &quot;&quot;&quot;return a list of (plugin, distribution) pairs for all plugins
+    loaded via entry points.
+
+    .. versionadded:: 1.7
+    &quot;&quot;&quot;
+    return list(self._plugin_distinfo)&#x27; vs &#x27;def list_plugin_distributions(
+    self,
+) -&gt; list[tuple[_plugin, importlib.metadata.distribution]]:
+    &quot;&quot;&quot;return a list of (plugin, distribution) pairs for all plugins
+    loaded via entry points.
+
+    .. versionadded:: 1.7
+    &quot;&quot;&quot;
+    return [
+        (self._name2plugin[name], dist) for name, dist in self._name2dist.items()
+    ]&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. src/pluggy/_manager.py:557 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:557</span></div><div class="meta-pills"><span class="pill">ID: EV-B-6f1f44087fb6</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def list_plugin_distributions(
+    self,
+) -&gt; list[tuple[_Plugin, importlib.metadata.Distribution]]:
+    &quot;&quot;&quot;Return a list of (plugin, distribution) pairs for all plugins
+    loaded via entry points.
+
+    .. versionadded:: 1.7
+    &quot;&quot;&quot;
+    return list(self._plugin_distinfo)&#x27; vs &#x27;def list_plugin_distributions(
+    self,
+) -&gt; list[tuple[_Plugin, importlib.metadata.Distribution]]:
+    &quot;&quot;&quot;Return a list of (plugin, distribution) pairs for all plugins
+    loaded via entry points.
+
+    .. versionadded:: 1.7
+    &quot;&quot;&quot;
+    return [
+        (self._name2plugin[name], dist) for name, dist in self._name2dist.items()
+    ]&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-eeef1d9d2e67</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0010 unsupported semantic construct &#x27;def enable_tracing(self) -&gt; callable[[], none]:
+    &quot;&quot;&quot;enable tracing of hook calls.
+
+    returns an undo function which, when called, removes the added tracing.
+    &quot;&quot;&quot;
+    hooktrace = self.trace.root.get(&quot;hook&quot;)
+
+    def before(
+        hook_name: str, methods: sequence[hookimpl], kwargs: mapping[str, object]
+    ) -&gt; none:
+        hooktrace.root.indent += 1
+        hooktrace(hook_name, kwargs)
+
+    def after(
+        outcome: result[object],
+        hook_name: str,
+        methods: sequence[hookimpl],
+        kwargs: mapping[str, object],
+    ) -&gt; none:
+        if outcome.exception is none:
+            hooktrace(&quot;finish&quot;, hook_name, &quot;--&gt;&quot;, outcome.get_result())
+        hooktrace.root.indent -= 1
+
+    return self.add_hookcall_monitoring(before, after)&#x27; vs &#x27;def enable_tracing(self) -&gt; callable[[], none]:
+    &quot;&quot;&quot;enable tracing of hook calls.
+
+    returns an undo function which, when called, removes the added tracing.
+    &quot;&quot;&quot;
+    hooktrace = self.trace.root.get(&quot;hook&quot;)
+
+    def before(
+        hook_name: str, methods: sequence[hookimpl], kwargs: mapping[str, object]
+    ) -&gt; none:
+        hooktrace.root.indent += 1
+        hooktrace(hook_name, kwargs)
+
+    def after(
+        outcome: result[object],
+        hook_name: str,
+        methods: sequence[hookimpl],
+        kwargs: mapping[str, object],
+    ) -&gt; none:
+        if outcome.exception is none:
+            # the trailing {} ends the message: without it a dict result
+            # would be listed as if it were the call&#x27;s arguments.
+            hooktrace(&quot;finish&quot;, hook_name, &quot;--&gt;&quot;, outcome.get_result(), {})
+        hooktrace.root.indent -= 1
+
+    return self.add_hookcall_monitoring(before, after)&#x27;: method call &#x27;self.add_hookcall_monitoring()&#x27; is not supported. src/pluggy/_manager.py:625 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_manager.py:625</span></div><div class="meta-pills"><span class="pill">ID: EV-B-7729c4bb36ab</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def enable_tracing(self) -&gt; Callable[[], None]:
+    &quot;&quot;&quot;Enable tracing of hook calls.
+
+    Returns an undo function which, when called, removes the added tracing.
+    &quot;&quot;&quot;
+    hooktrace = self.trace.root.get(&quot;hook&quot;)
+
+    def before(
+        hook_name: str, methods: Sequence[HookImpl], kwargs: Mapping[str, object]
+    ) -&gt; None:
+        hooktrace.root.indent += 1
+        hooktrace(hook_name, kwargs)
+
+    def after(
+        outcome: Result[object],
+        hook_name: str,
+        methods: Sequence[HookImpl],
+        kwargs: Mapping[str, object],
+    ) -&gt; None:
+        if outcome.exception is None:
+            hooktrace(&quot;finish&quot;, hook_name, &quot;--&gt;&quot;, outcome.get_result())
+        hooktrace.root.indent -= 1
+
+    return self.add_hookcall_monitoring(before, after)&#x27; vs &#x27;def enable_tracing(self) -&gt; Callable[[], None]:
+    &quot;&quot;&quot;Enable tracing of hook calls.
+
+    Returns an undo function which, when called, removes the added tracing.
+    &quot;&quot;&quot;
+    hooktrace = self.trace.root.get(&quot;hook&quot;)
+
+    def before(
+        hook_name: str, methods: Sequence[HookImpl], kwargs: Mapping[str, object]
+    ) -&gt; None:
+        hooktrace.root.indent += 1
+        hooktrace(hook_name, kwargs)
+
+    def after(
+        outcome: Result[object],
+        hook_name: str,
+        methods: Sequence[HookImpl],
+        kwargs: Mapping[str, object],
+    ) -&gt; None:
+        if outcome.exception is None:
+            # The trailing {} ends the message: without it a dict result
+            # would be listed as if it were the call&#x27;s arguments.
+            hooktrace(&quot;finish&quot;, hook_name, &quot;--&gt;&quot;, outcome.get_result(), {})
+        hooktrace.root.indent -= 1
+
+    return self.add_hookcall_monitoring(before, after)&#x27;: Method call &#x27;self.add_hookcall_monitoring()&#x27; is not supported.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>Method call &#x27;self.add_hookcall_monitoring()&#x27; is not supported.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-b3f9673ea505</code> <code class="rel-id">EV-A-6cb2045c29bd</code> <code class="rel-id">EV-A-12889ddb0eb6</code> <code class="rel-id">EV-E-366f2936d6b5</code> <code class="rel-id">EV-E-4ddb1d719c47</code> <code class="rel-id">EV-E-86357da46fef</code> <code class="rel-id">EV-E-ddaeab86f6cf</code> <code class="rel-id">EV-E-564f628e492c</code> <code class="rel-id">EV-E-4cac1d28f50f</code> <code class="rel-id">EV-E-41cceaad9d18</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0011 unsupported semantic construct &#x27;def _safe_str(obj: object) -&gt; str:
+    &quot;&quot;&quot;``str(obj)`` for tracing, with a failing ``__str__`` rendered, not raised.
+
+    the result has lone surrogates escaped, so any text writer accepts it.
+    &quot;&quot;&quot;
+    try:
+        text = str(obj)
+    except exception as exc:
+        text = _describe_failure(exc, obj, &quot;str&quot;)
+    return _escape_surrogates(text)&#x27; vs &#x27;def _safe_str(obj: object) -&gt; str:
+    return _safe(str, obj, &quot;str&quot;)&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. src/pluggy/_tracing.py:52 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_tracing.py:52</span></div><div class="meta-pills"><span class="pill">ID: EV-B-625368d52af8</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def _safe_str(obj: object) -&gt; str:
+    &quot;&quot;&quot;``str(obj)`` for tracing, with a failing ``__str__`` rendered, not raised.
+
+    The result has lone surrogates escaped, so any text writer accepts it.
+    &quot;&quot;&quot;
+    try:
+        text = str(obj)
+    except Exception as exc:
+        text = _describe_failure(exc, obj, &quot;str&quot;)
+    return _escape_surrogates(text)&#x27; vs &#x27;def _safe_str(obj: object) -&gt; str:
+    return _safe(str, obj, &quot;str&quot;)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-51d688eddd4e</code> <code class="rel-id">EV-A-d69058242b6b</code> <code class="rel-id">EV-E-6c1a2c528e6e</code> <code class="rel-id">EV-E-ed092c75316b</code> <code class="rel-id">EV-E-d02ffb6724c1</code> <code class="rel-id">EV-E-69ddee57a063</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0012 unsupported semantic construct &#x27;def _safe_repr(obj: object) -&gt; str:
+    &quot;&quot;&quot;``repr(obj)`` for tracing, with a failing ``__repr__`` rendered, not raised.
+
+    the result has lone surrogates escaped, so any text writer accepts it.
+    &quot;&quot;&quot;
+    try:
+        text = repr(obj)
+    except exception as exc:
+        text = _describe_failure(exc, obj, &quot;repr&quot;)
+    return _escape_surrogates(text)&#x27; vs &#x27;def _safe_repr(obj: object) -&gt; str:
+    return _safe(repr, obj, &quot;repr&quot;)&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. src/pluggy/_tracing.py:56 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_tracing.py:56</span></div><div class="meta-pills"><span class="pill">ID: EV-B-984e208f7730</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def _safe_repr(obj: object) -&gt; str:
+    &quot;&quot;&quot;``repr(obj)`` for tracing, with a failing ``__repr__`` rendered, not raised.
+
+    The result has lone surrogates escaped, so any text writer accepts it.
+    &quot;&quot;&quot;
+    try:
+        text = repr(obj)
+    except Exception as exc:
+        text = _describe_failure(exc, obj, &quot;repr&quot;)
+    return _escape_surrogates(text)&#x27; vs &#x27;def _safe_repr(obj: object) -&gt; str:
+    return _safe(repr, obj, &quot;repr&quot;)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-51d688eddd4e</code> <code class="rel-id">EV-A-044be3767b03</code> <code class="rel-id">EV-E-6c1a2c528e6e</code> <code class="rel-id">EV-E-ed092c75316b</code> <code class="rel-id">EV-E-d02ffb6724c1</code> <code class="rel-id">EV-E-69ddee57a063</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0013 unsupported semantic construct &#x27;def _render_value(obj: object) -&gt; str:
+    &quot;&quot;&quot;render a traced value, adding detail only where ``str`` is ambiguous.&quot;&quot;&quot;
+    # before the str check: a strenum member is a str whose str() drops the name.
+    if isinstance(obj, (enum.enum, os.pathlike)):
+        return _safe_repr(obj)
+    if isinstance(obj, str):
+        if len(obj.splitlines()) &gt; 1:
+            return _safe_str(obj)
+        if _is_plain_token(obj):
+            return _safe_str(obj)
+        return _safe_repr(obj)
+    return _safe_str(obj)&#x27; vs &#x27;def _render_value(obj: object) -&gt; str:
+    &quot;&quot;&quot;render a traced value, adding detail only where ``str`` is ambiguous.&quot;&quot;&quot;
+    # type(), not isinstance(): a mock(spec=str) claims str through __class__.
+    cls = type(obj)
+    # before the str check: a strenum member is a str whose str() drops the name.
+    if issubclass(cls, (enum.enum, os.pathlike)):
+        return _safe_repr(obj)
+    if issubclass(cls, str):
+        text = cast(str, obj)
+        if len(text.splitlines()) &gt; 1 or _is_plain_token(text):
+            return _safe_str(text)
+        return _safe_repr(text)
+    return _safe_str(obj)&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. src/pluggy/_tracing.py:70 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_tracing.py:70</span></div><div class="meta-pills"><span class="pill">ID: EV-B-8b3170e8ff18</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def _render_value(obj: object) -&gt; str:
+    &quot;&quot;&quot;Render a traced value, adding detail only where ``str`` is ambiguous.&quot;&quot;&quot;
+    # Before the str check: a StrEnum member is a str whose str() drops the name.
+    if isinstance(obj, (enum.Enum, os.PathLike)):
+        return _safe_repr(obj)
+    if isinstance(obj, str):
+        if len(obj.splitlines()) &gt; 1:
+            return _safe_str(obj)
+        if _is_plain_token(obj):
+            return _safe_str(obj)
+        return _safe_repr(obj)
+    return _safe_str(obj)&#x27; vs &#x27;def _render_value(obj: object) -&gt; str:
+    &quot;&quot;&quot;Render a traced value, adding detail only where ``str`` is ambiguous.&quot;&quot;&quot;
+    # type(), not isinstance(): a Mock(spec=str) claims str through __class__.
+    cls = type(obj)
+    # Before the str check: a StrEnum member is a str whose str() drops the name.
+    if issubclass(cls, (enum.Enum, os.PathLike)):
+        return _safe_repr(obj)
+    if issubclass(cls, str):
+        text = cast(str, obj)
+        if len(text.splitlines()) &gt; 1 or _is_plain_token(text):
+            return _safe_str(text)
+        return _safe_repr(text)
+    return _safe_str(obj)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-51d688eddd4e</code> <code class="rel-id">EV-A-dd8f3f7efda4</code> <code class="rel-id">EV-E-6c1a2c528e6e</code> <code class="rel-id">EV-E-ed092c75316b</code> <code class="rel-id">EV-E-d02ffb6724c1</code> <code class="rel-id">EV-E-69ddee57a063</code></div></div><div class="finding" data-kind="SOLVER_RESULT" data-epistemic="unknown_unsupported" data-dept="B" data-search="sem-0014 unsupported semantic construct &#x27;def _format_message(self, tags: sequence[str], args: sequence[object]) -&gt; str:
+    if isinstance(args[-1], dict):
+        extra = args[-1]
+        args = args[:-1]
+    else:
+        extra = {}
+
+    content = &quot; &quot;.join(map(_safe_str, args))
+    indent = &quot;  &quot; * self.indent
+
+    lines = [f&quot;{indent}{content} [{&#x27;:&#x27;.join(tags)}]\n&quot;]
+
+    for name, value in extra.items():
+        rendered = _render_value(value)
+        # a bare \r is a line break too: inline, the terminal would
+        # return to column 0 and overwrite the key.
+        body = rendered.splitlines()
+        if body in ([], [rendered]):
+            lines.append(f&quot;{indent}    {name}: {rendered}\n&quot;)
+        else:
+            lines.append(f&quot;{indent}    {name}:\n&quot;)
+            lines.extend(_format_block(indent, body))
+
+    return &quot;&quot;.join(lines)&#x27; vs &#x27;def _format_message(self, tags: sequence[str], args: sequence[object]) -&gt; str:
+    if issubclass(type(args[-1]), dict):
+        extra = cast(dict[str, object], args[-1])
+        args = args[:-1]
+    else:
+        extra = {}
+
+    content = &quot; &quot;.join(map(_safe_str, args))
+    indent = &quot;  &quot; * self.indent
+
+    lines = [f&quot;{indent}{content} [{&#x27;:&#x27;.join(tags)}]\n&quot;]
+
+    for name, value in extra.items():
+        rendered = _safe(_render_value, value, &quot;format&quot;)
+        # a bare \r is a line break too: inline, the terminal would
+        # return to column 0 and overwrite the key.
+        body = rendered.splitlines()
+        if body in ([], [rendered]):
+            lines.append(f&quot;{indent}    {name}: {rendered}\n&quot;)
+        else:
+            lines.append(f&quot;{indent}    {name}:\n&quot;)
+            lines.extend(_format_block(indent, body))
+
+    return &quot;&quot;.join(lines)&#x27;: ast construct &#x27;call&#x27; is outside the supported subset. src/pluggy/_tracing.py:94 unknown_unsupported b"><div class="f-head"><span class="badge SOLVER_RESULT">SOLVER_RESULT</span><span class="f-title">Unsupported semantic construct</span><span class="f-loc">src/pluggy/_tracing.py:94</span></div><div class="meta-pills"><span class="pill">ID: EV-B-e35b9fb1e6e9</span><span class="pill epi-unknown_unsupported">unknown_unsupported</span><span class="pill">Dept B</span><span class="pill">Confidence: low</span></div><div class="f-sum">&#x27;def _format_message(self, tags: Sequence[str], args: Sequence[object]) -&gt; str:
+    if isinstance(args[-1], dict):
+        extra = args[-1]
+        args = args[:-1]
+    else:
+        extra = {}
+
+    content = &quot; &quot;.join(map(_safe_str, args))
+    indent = &quot;  &quot; * self.indent
+
+    lines = [f&quot;{indent}{content} [{&#x27;:&#x27;.join(tags)}]\n&quot;]
+
+    for name, value in extra.items():
+        rendered = _render_value(value)
+        # A bare \r is a line break too: inline, the terminal would
+        # return to column 0 and overwrite the key.
+        body = rendered.splitlines()
+        if body in ([], [rendered]):
+            lines.append(f&quot;{indent}    {name}: {rendered}\n&quot;)
+        else:
+            lines.append(f&quot;{indent}    {name}:\n&quot;)
+            lines.extend(_format_block(indent, body))
+
+    return &quot;&quot;.join(lines)&#x27; vs &#x27;def _format_message(self, tags: Sequence[str], args: Sequence[object]) -&gt; str:
+    if issubclass(type(args[-1]), dict):
+        extra = cast(dict[str, object], args[-1])
+        args = args[:-1]
+    else:
+        extra = {}
+
+    content = &quot; &quot;.join(map(_safe_str, args))
+    indent = &quot;  &quot; * self.indent
+
+    lines = [f&quot;{indent}{content} [{&#x27;:&#x27;.join(tags)}]\n&quot;]
+
+    for name, value in extra.items():
+        rendered = _safe(_render_value, value, &quot;format&quot;)
+        # A bare \r is a line break too: inline, the terminal would
+        # return to column 0 and overwrite the key.
+        body = rendered.splitlines()
+        if body in ([], [rendered]):
+            lines.append(f&quot;{indent}    {name}: {rendered}\n&quot;)
+        else:
+            lines.append(f&quot;{indent}    {name}:\n&quot;)
+            lines.extend(_format_block(indent, body))
+
+    return &quot;&quot;.join(lines)&#x27;: AST construct &#x27;Call&#x27; is outside the supported subset.</div><ul class="unc-list"><li>modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False</li><li>AST construct &#x27;Call&#x27; is outside the supported subset.</li></ul><div class="rel-row">Linked evidence: <code class="rel-id">EV-A-51d688eddd4e</code> <code class="rel-id">EV-A-32eddf9b1821</code> <code class="rel-id">EV-A-998ada491d35</code> <code class="rel-id">EV-E-6c1a2c528e6e</code> <code class="rel-id">EV-E-ed092c75316b</code> <code class="rel-id">EV-E-d02ffb6724c1</code> <code class="rel-id">EV-E-69ddee57a063</code></div></div></div>
+  
+  <h2>Explicit Limitations</h2>
+  <ul><li>Subprocess execution is not an OS security sandbox (isolation_only_not_security_sandbox).</li><li>Surviving mutants without EQUIVALENT proof are hypotheses, not proven test defects.</li><li>Static expression analysis covers only the declared pure Python subset and explicit domain bounds.</li><li>Observed runtime traces reflect executed inputs only and cannot prove general program equivalence.</li></ul>
+</div>
+<script id="tl-summary-data" type="application/json">{"report_sha256": "ffa06fb77e402693ab11cdfe2e46cbef3e32e87a0fe9f62af3b9510eccd1e77c", "node_count": 574, "edge_count": 891, "contradiction_count": 0, "timeline_count": 44, "finding_titles": ["Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct", "Unsupported semantic construct"]}</script>
+<script>
+const TL_STATE = { kind: 'ALL', epistemic: 'ALL', dept: 'ALL', query: '' };
+function applyFilters() {
+  document.querySelectorAll('.finding').forEach(el => {
+    const okKind = TL_STATE.kind === 'ALL' || el.dataset.kind === TL_STATE.kind;
+    const okEpi = TL_STATE.epistemic === 'ALL' || el.dataset.epistemic === TL_STATE.epistemic;
+    const okDept = TL_STATE.dept === 'ALL' || el.dataset.dept === TL_STATE.dept;
+    const okQuery = !TL_STATE.query || (el.dataset.search || '').includes(TL_STATE.query);
+    el.style.display = (okKind && okEpi && okDept && okQuery) ? 'block' : 'none';
+  });
+}
+function setFilter(group, val, btn) {
+  TL_STATE[group] = val;
+  const bar = btn.closest('.filters');
+  if (bar) {
+    bar.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  }
+  btn.classList.add('active');
+  applyFilters();
+}
+function setSearch(val) {
+  TL_STATE.query = (val || '').trim().toLowerCase();
+  applyFilters();
+}
+function filterKind(kind, btn) {
+  setFilter('kind', kind, btn);
+}
+</script>
+</body>
+</html>

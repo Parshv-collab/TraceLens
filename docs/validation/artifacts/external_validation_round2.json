@@ -1,0 +1,2293 @@
+{
+  "click": {
+    "head": "433aba8",
+    "base": "398f915",
+    "verify_refactor_counts": {
+      "UNSUPPORTED": 20
+    },
+    "verify_refactor_items": [
+      {
+        "file": "src/click/__init__.py",
+        "function": "__getattr__",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def __getattr__(name: str) -> object:\n    import warnings\n\n    if name == \"BaseCommand\":\n        from .core import _BaseCommand\n\n        warnings.warn(\n            \"'BaseCommand' is deprecated and will be removed in Click 9.0. Use\"\n            \" 'Command' instead.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _BaseCommand\n\n    if name == \"MultiCommand\":\n        from .core import _MultiCommand\n\n        warnings.warn(\n            \"'MultiCommand' is deprecated and will be removed in Click 9.0. Use\"\n            \" 'Group' instead.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _MultiCommand\n\n    if name == \"OptionParser\":\n        from .parser import _OptionParser\n\n        warnings.warn(\n            \"'OptionParser' is deprecated and will be removed in Click 9.0. The\"\n            \" old parser is available in 'optparse'.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _OptionParser\n\n    if name == \"__version__\":\n        import importlib.metadata\n\n        warnings.warn(\n            \"The '__version__' attribute is deprecated and will be removed in\"\n            \" Click 9.1. Use feature detection or\"\n            \" 'importlib.metadata.version(\\\"click\\\")' instead.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return importlib.metadata.version(\"click\")\n\n    if name == \"get_binary_stream\":\n        from .utils import _get_binary_stream\n\n        warnings.warn(\n            \"'get_binary_stream' is deprecated and will be removed in Click 9.0.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _get_binary_stream\n\n    if name == \"get_text_stream\":\n        from .utils import _get_text_stream\n\n        warnings.warn(\n            \"'get_text_stream' is deprecated and will be removed in Click 9.0.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _get_text_stream\n\n    raise AttributeError(name)",
+          "expr_new": "def __getattr__(name: str) -> object:\n    import warnings\n\n    if name == \"__version__\":\n        import importlib.metadata\n\n        warnings.warn(\n            \"The '__version__' attribute is deprecated and will be removed in\"\n            \" Click 9.1. Use feature detection or\"\n            \" 'importlib.metadata.version(\\\"click\\\")' instead.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return importlib.metadata.version(\"click\")\n\n    raise AttributeError(name)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Import' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/_compat.py",
+        "function": "should_strip_ansi",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "(not isatty(sys.stdin) and (not _is_jupyter_kernel_output(sys.stdin)) if stream is None else False if hasattr(stream, 'color') else None) if color is None else not color",
+          "expr_new": "(not isatty(sys.stdin) and (not _is_jupyter_kernel_output(sys.stdin)) if stream is None else False if hasattr(stream, 'color') else None) if color is None else not color",
+          "status": "UNSUPPORTED",
+          "reason": "AST construct 'Call' is outside the supported subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/_termui_impl.py",
+        "function": "_nullpager",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _nullpager(\n    stream: t.TextIO, color: bool | None = None\n) -> t.Iterator[tuple[t.TextIO, str, bool]]:\n    \"\"\"Simply print unformatted text. This is the ultimate fallback. Don't close the\n    output stream in this case, since it's coming from elsewhere rather than our\n    internal helpers.\n\n    The stream is wrapped in :class:`~click.utils._KeepOpenFile` so that, as a\n    borrowed stream, it is not closed by a ``with`` block. The wrapper that\n    :func:`get_pager_file` builds around it is detached rather than closed.\n    \"\"\"\n    encoding = get_best_encoding(stream)\n\n    if color is None:\n        color = False\n\n    yield _KeepOpenFile(stream), encoding, color  # type: ignore[misc]",
+          "expr_new": "def _nullpager(\n    stream: t.TextIO, color: bool | None = None\n) -> t.Iterator[tuple[t.TextIO, bool | None]]:\n    \"\"\"Simply print unformatted text. This is the ultimate fallback.\n\n    The stream comes from elsewhere (typically ``sys.stdout``), so its lifecycle\n    is left untouched: :class:`_PagerWriter` never closes what it wraps, and it\n    is the only thing :func:`get_pager_file` hands to the caller.\n    \"\"\"\n    yield stream, color",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Expr' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/_termui_impl.py",
+        "function": "_pager_contextmanager",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _pager_contextmanager(\n    color: bool | None = None,\n) -> t.ContextManager[tuple[t.BinaryIO | t.TextIO, str, bool]]:\n    \"\"\"Decide what method to use for paging through text.\"\"\"\n    stdout = _default_text_stdout()\n\n    # There are no standard streams attached to write to. For example,\n    # pythonw on Windows.\n    if stdout is None:\n        stdout = StringIO()\n\n    if not isatty(sys.stdin) or not isatty(stdout):\n        return _nullpager(stdout, color)\n\n    # Split using POSIX mode (the default) so that quote characters are\n    # stripped from tokens and quoted Windows paths are preserved.\n    # Non-POSIX mode retains quotes in tokens, and wrapping tokens\n    # with shlex.quote re-introduces quoting issues on Windows.\n    pager_cmd_parts = shlex.split(os.environ.get(\"PAGER\", \"\"))\n    if pager_cmd_parts:\n        if WIN:\n            return _tempfilepager(pager_cmd_parts, color)\n        return _pipepager(pager_cmd_parts, color)\n\n    if os.environ.get(\"TERM\") in (\"dumb\", \"emacs\"):\n        return _nullpager(stdout, color)\n    if WIN or sys.platform.startswith(\"os2\"):\n        return _tempfilepager([\"more\"], color)\n    return _pipepager([\"less\"], color)",
+          "expr_new": "def _pager_contextmanager(\n    color: bool | None = None,\n) -> t.ContextManager[tuple[t.TextIO, bool | None]]:\n    \"\"\"Decide what method to use for paging through text.\"\"\"\n    stdout = _default_text_stdout()\n\n    # There are no standard streams attached to write to. For example,\n    # pythonw on Windows.\n    if stdout is None:\n        stdout = StringIO()\n\n    if not isatty(sys.stdin) or not isatty(stdout):\n        return _nullpager(stdout, color)\n\n    # Split using POSIX mode (the default) so that quote characters are\n    # stripped from tokens and quoted Windows paths are preserved.\n    # Non-POSIX mode retains quotes in tokens, and wrapping tokens\n    # with shlex.quote re-introduces quoting issues on Windows.\n    pager_cmd_parts = shlex.split(os.environ.get(\"PAGER\", \"\"))\n\n    if pager_cmd_parts:\n        # Piping to `more` on Windows adds spurious \\r\\n, so it gets the temp\n        # file strategy whatever the user asked for.\n        use_tempfile = WIN\n    else:\n        if os.environ.get(\"TERM\") in (\"dumb\", \"emacs\"):\n            return _nullpager(stdout, color)\n\n        use_tempfile = WIN or sys.platform.startswith(\"os2\")\n        pager_cmd_parts = [\"more\"] if use_tempfile else [\"less\"]\n\n    resolved = _resolve_pager_command(pager_cmd_parts)\n\n    if resolved is None:\n        # Page through stdout, which _nullpager leaves open for its owner.\n        return _nullpager(stdout, color)\n\n    cmd_path, cmd_params = resolved\n\n    if use_tempfile:\n        return _tempfilepager(cmd_path, cmd_params, color)\n\n    return _pipepager(cmd_path, cmd_params, color)",
+          "status": "UNSUPPORTED",
+          "reason": "Only single-variable assignments are supported.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/_termui_impl.py",
+        "function": "_pipepager",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _pipepager(\n    cmd_parts: list[str], color: bool | None = None\n) -> t.Iterator[tuple[t.BinaryIO | t.TextIO, str, bool]]:\n    \"\"\"Page through text by feeding it to another program.\n\n    Invokes the pager via :class:`subprocess.Popen` with an ``argv`` list\n    produced by :func:`shlex.split`. The command is resolved to an absolute\n    path with :func:`shutil.which` as recommended by the\n    :mod:`subprocess` docs for Windows compatibility.\n\n    Invoking a pager through this might support colors: if piping to\n    ``less`` and the user hasn't decided on colors, ``LESS=-R`` is set\n    automatically.\n    \"\"\"\n    # Split the command into the invoked CLI and its parameters.\n    if not cmd_parts:\n        # No usable pager: fall back to stdout through _nullpager so it gets the\n        # same borrowed-stream handling and the caller's stream is not closed.\n        stdout = _default_text_stdout() or StringIO()\n        with _nullpager(stdout, color) as rv:\n            yield rv\n        return\n\n    import shutil\n\n    cmd = cmd_parts[0]\n    cmd_params = cmd_parts[1:]\n\n    cmd_filepath = shutil.which(cmd)\n    if not cmd_filepath:\n        # No usable pager: fall back to stdout through _nullpager so it gets the\n        # same borrowed-stream handling and the caller's stream is not closed.\n        stdout = _default_text_stdout() or StringIO()\n        with _nullpager(stdout, color) as rv:\n            yield rv\n        return\n\n    # Produces a normalized absolute path string.\n    # multi-call binaries such as busybox derive their identity from the symlink\n    # less -> busybox. resolve() causes them to misbehave. (eg. less becomes busybox)\n    cmd_path = Path(cmd_filepath).absolute()\n    cmd_name = cmd_path.name\n\n    import subprocess\n\n    # Make a local copy of the environment to not affect the global one.\n    env = dict(os.environ)\n\n    # If we're piping to less and the user hasn't decided on colors, we enable\n    # them by default we find the -R flag in the command line arguments.\n    if color is None and cmd_name == \"less\":\n        less_flags = f\"{os.environ.get('LESS', '')}{' '.join(cmd_params)}\"\n        if not less_flags:\n            env[\"LESS\"] = \"-R\"\n            color = True\n        elif \"r\" in less_flags or \"R\" in less_flags:\n            color = True\n\n    if color is None:\n        color = False\n\n    c = subprocess.Popen(\n        [str(cmd_path)] + cmd_params,\n        shell=False,\n        stdin=subprocess.PIPE,\n        env=env,\n        errors=\"replace\",\n        text=True,\n    )\n    stdin = t.cast(t.BinaryIO, c.stdin)\n    encoding = get_best_encoding(stdin)\n    try:\n        yield stdin, encoding, color\n    except BrokenPipeError:\n        # In case the pager exited unexpectedly, ignore the broken pipe error.\n        pass\n    except Exception as e:\n        # In case there is an exception we want to close the pager immediately\n        # and let the caller handle it.\n        # Otherwise the pager will keep running, and the user may not notice\n        # the error message, or worse yet it may leave the terminal in a broken state.\n        c.terminate()\n        raise e\n    finally:\n        # We must close stdin and wait for the pager to exit before we continue\n        try:\n            stdin.close()\n        # Close implies flush, so it might throw a BrokenPipeError if the pager\n        # process exited already.\n        except BrokenPipeError:\n            pass\n\n        # Less doesn't respect ^C, but catches it for its own UI purposes (aborting\n        # search or other commands inside less).\n        #\n        # That means when the user hits ^C, the parent process (click) terminates,\n        # but less is still alive, paging the output and messing up the terminal.\n        #\n        # If the user wants to make the pager exit on ^C, they should set\n        # `LESS='-K'`. It's not our decision to make.\n        while True:\n            try:\n                c.wait()\n            except KeyboardInterrupt:\n                pass\n            else:\n                break",
+          "expr_new": "def _pipepager(\n    cmd_path: Path, cmd_params: list[str], color: bool | None = None\n) -> t.Iterator[tuple[t.TextIO, bool | None]]:\n    \"\"\"Page through text by feeding it to another program.\n\n    Invokes the pager via :class:`subprocess.Popen` with an ``argv`` list.\n\n    Invoking a pager through this might support colors: if piping to\n    ``less`` and the user hasn't decided on colors, ``LESS=-R`` is set\n    automatically.\n    \"\"\"\n    import subprocess\n\n    # Make a local copy of the environment to not affect the global one.\n    env = dict(os.environ)\n\n    # If we're piping to less and the user hasn't decided on colors, we enable\n    # them: either the invocation already requests raw control characters, or\n    # ``LESS=-R`` is injected. Match on the stem so a resolved ``less.exe`` is\n    # recognized like bare ``less``, case-insensitively on Windows since its\n    # filesystems are. POSIX keeps an exact match.\n    cmd_name = cmd_path.stem\n    if WIN:\n        # ``_pager_contextmanager`` currently routes every Windows invocation\n        # to ``_tempfilepager``, so this branch is not reachable on Windows\n        # today: it keeps the detection correct should that routing ever\n        # change.\n        cmd_name = cmd_name.casefold()\n\n    if color is None and cmd_name == \"less\":\n        less_env = os.environ.get(\"LESS\", \"\")\n        if _less_uses_raw_mode(less_env, cmd_params):\n            color = True\n        elif not less_env and not cmd_params:\n            env[\"LESS\"] = \"-R\"\n            color = True\n\n    c = subprocess.Popen(\n        [str(cmd_path)] + cmd_params,\n        shell=False,\n        stdin=subprocess.PIPE,\n        env=env,\n        errors=\"replace\",\n        text=True,\n    )\n    # With ``text=True``, ``c.stdin`` is already a text stream that encodes\n    # writes for the pager process (honoring ``errors=\"replace\"``).\n    stdin = t.cast(t.TextIO, c.stdin)\n    try:\n        yield stdin, color\n    except BrokenPipeError:\n        # In case the pager exited unexpectedly, ignore the broken pipe error.\n        pass\n    except Exception as e:\n        # In case there is an exception we want to close the pager immediately\n        # and let the caller handle it.\n        # Otherwise the pager will keep running, and the user may not notice\n        # the error message, or worse yet it may leave the terminal in a broken state.\n        c.terminate()\n        raise e\n    finally:\n        # We must close stdin and wait for the pager to exit before we continue\n        try:\n            stdin.close()\n        # Close implies flush, so it might throw a BrokenPipeError if the pager\n        # process exited already.\n        except BrokenPipeError:\n            pass\n\n        # Less doesn't respect ^C, but catches it for its own UI purposes (aborting\n        # search or other commands inside less).\n        #\n        # That means when the user hits ^C, the parent process (click) terminates,\n        # but less is still alive, paging the output and messing up the terminal.\n        #\n        # If the user wants to make the pager exit on ^C, they should set\n        # `LESS='-K'`. It's not our decision to make.\n        while True:\n            try:\n                c.wait()\n            except KeyboardInterrupt:\n                pass\n            else:\n                break",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'With' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/_termui_impl.py",
+        "function": "_tempfilepager",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _tempfilepager(\n    cmd_parts: list[str], color: bool | None = None\n) -> t.Iterator[tuple[t.BinaryIO | t.TextIO, str, bool]]:\n    \"\"\"Page through text by invoking a program on a temporary file.\n\n    Used as the primary pager strategy on Windows (where piping to\n    ``more`` adds spurious ``\\\\r\\\\n``), and as a fallback on other\n    platforms. The command is resolved to an absolute path with\n    :func:`shutil.which`.\n    \"\"\"\n    # Split the command into the invoked CLI and its parameters.\n    if not cmd_parts:\n        # No usable pager: fall back to stdout through _nullpager so it gets the\n        # same borrowed-stream handling and the caller's stream is not closed.\n        stdout = _default_text_stdout() or StringIO()\n        with _nullpager(stdout, color) as rv:\n            yield rv\n        return\n\n    import shutil\n    import subprocess\n\n    cmd = cmd_parts[0]\n\n    cmd_filepath = shutil.which(cmd)\n    if not cmd_filepath:\n        # No usable pager: fall back to stdout through _nullpager so it gets the\n        # same borrowed-stream handling and the caller's stream is not closed.\n        stdout = _default_text_stdout() or StringIO()\n        with _nullpager(stdout, color) as rv:\n            yield rv\n        return\n\n    # Produces a normalized absolute path string.\n    # multi-call binaries such as busybox derive their identity from the symlink\n    # less -> busybox. resolve() causes them to misbehave. (eg. less becomes busybox)\n    cmd_path = Path(cmd_filepath).absolute()\n\n    import tempfile\n\n    encoding = get_best_encoding(sys.stdout)\n    if color is None:\n        color = False\n    # On Windows, NamedTemporaryFile cannot be opened by another process\n    # while Python still has it open, so we use delete=False and clean up manually\n    # rather than using a contextmanager here.\n    f = tempfile.NamedTemporaryFile(mode=\"wb\", delete=False)\n    try:\n        yield t.cast(t.BinaryIO, f), encoding, color\n        f.flush()\n        f.close()\n        subprocess.call([str(cmd_path), f.name])\n    finally:\n        os.unlink(f.name)",
+          "expr_new": "def _tempfilepager(\n    cmd_path: Path, cmd_params: list[str], color: bool | None = None\n) -> t.Iterator[tuple[t.TextIO, bool | None]]:\n    \"\"\"Page through text by invoking a program on a temporary file.\n\n    Used as the primary pager strategy on Windows (where piping to\n    ``more`` adds spurious ``\\\\r\\\\n``), and as a fallback on other\n    platforms. The command is invoked with any parameters from ``PAGER``\n    followed by the temporary file name.\n    \"\"\"\n    import subprocess\n    import tempfile\n\n    encoding = get_best_encoding(sys.stdout)\n    # On Windows, NamedTemporaryFile cannot be opened by another process\n    # while Python still has it open, so we use delete=False and clean up manually\n    # rather than using a contextmanager here.\n    f = tempfile.NamedTemporaryFile(\n        mode=\"w\", encoding=encoding, errors=\"replace\", delete=False\n    )\n    try:\n        yield t.cast(t.TextIO, f), color\n        f.flush()\n        f.close()\n        subprocess.call([str(cmd_path), *cmd_params, f.name])\n    finally:\n        # An error raised while paging skips the close() above, and Windows\n        # refuses to unlink a file the process still holds open. Closing here\n        # keeps that PermissionError from replacing the original exception.\n        # close() is idempotent, so this is a no-op on the success path.\n        f.close()\n        os.unlink(f.name)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'With' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/_termui_impl.py",
+        "function": "get_pager_file",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def get_pager_file(color: bool | None = None) -> t.Generator[t.TextIO, None, None]:\n    \"\"\"Context manager.\n\n    Yields a writable file-like object which can be used as an output pager.\n\n    .. versionadded:: 8.4.0\n\n    :param color: controls if the pager supports ANSI colors or not.  The\n                  default is autodetection.\n    \"\"\"\n    with _pager_contextmanager(color=color) as (stream, encoding, color):\n        # Split streams by capabilities rather than the abstract TextIO /\n        # BinaryIO annotations: buffered text streams can be unwrapped to bytes,\n        # while other streams are yielded as-is.\n        wrapper: MaybeStripAnsi | None = None\n        if _has_binary_buffer(stream):\n            # Text stream backed by a binary buffer.\n            wrapper = MaybeStripAnsi(stream.buffer, color=color, encoding=encoding)\n            stream = wrapper\n        try:\n            # Narrow the BinaryIO | TextIO union that _pager_contextmanager\n            # yields; the caller writes text to the pager.\n            yield t.cast(t.TextIO, stream)\n        finally:\n            try:\n                stream.flush()\n            finally:\n                # Hand the binary buffer back to the pager that produced it\n                # rather than letting this TextIOWrapper close it on garbage\n                # collection. The pager owns the buffer's lifecycle: subprocess\n                # pipes and temp files are closed by their own helpers, while a\n                # borrowed stdout must stay open for the caller. detach() runs\n                # even if flush() raised, so the buffer is never closed here.\n                if wrapper is not None:\n                    wrapper.detach()",
+          "expr_new": "def get_pager_file(color: bool | None = None) -> t.Generator[t.TextIO, None, None]:\n    \"\"\"Context manager.\n\n    Yields a writable file-like object which can be used as an output pager.\n\n    .. versionadded:: 8.4.0\n\n    :param color: controls if the pager supports ANSI colors or not.  The\n                  default is autodetection.\n    \"\"\"\n    with _pager_contextmanager(color=color) as (stream, color):\n        # Every pager strategy yields a text stream, so the only thing left to\n        # do is strip ANSI styling when colors are disabled. A strategy yields\n        # None when it has no opinion on colors, which settles as off here. The\n        # wrapper does not close the stream: each strategy owns its stream's\n        # lifecycle.\n        writer = _PagerWriter(stream, color=bool(color))\n        try:\n            yield t.cast(t.TextIO, writer)\n        finally:\n            writer.flush()",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'With' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/decorators.py",
+        "function": "make_pass_decorator",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def make_pass_decorator(\n    object_type: type[T], ensure: bool = False\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:\n    \"\"\"Given an object type this creates a decorator that will work\n    similar to :func:`pass_obj` but instead of passing the object of the\n    current context, it will find the innermost context of type\n    :func:`object_type`.\n\n    This generates a decorator that works roughly like this::\n\n        from functools import update_wrapper\n\n        def decorator(f):\n            @pass_context\n            def new_func(ctx, *args, **kwargs):\n                obj = ctx.find_object(object_type)\n                return ctx.invoke(f, obj, *args, **kwargs)\n            return update_wrapper(new_func, f)\n        return decorator\n\n    :param object_type: the type of the object to pass.\n    :param ensure: if set to `True`, a new object will be created and\n                   remembered on the context if it's not there yet.\n    \"\"\"\n\n    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n            ctx = get_current_context()\n\n            obj: T | None\n            if ensure:\n                obj = ctx.ensure_object(object_type)\n            else:\n                obj = ctx.find_object(object_type)\n\n            if obj is None:\n                raise RuntimeError(\n                    \"Managed to invoke callback without a context\"\n                    f\" object of type {object_type.__name__!r}\"\n                    \" existing.\"\n                )\n\n            return ctx.invoke(f, obj, *args, **kwargs)\n\n        return update_wrapper(new_func, f)\n\n    return decorator",
+          "expr_new": "def make_pass_decorator(\n    object_type: type[T], ensure: bool = False\n) -> t.Callable[[t.Callable[t.Concatenate[T, P], R]], t.Callable[P, R]]:\n    \"\"\"Given an object type this creates a decorator that will work\n    similar to :func:`pass_obj` but instead of passing the object of the\n    current context, it will find the innermost context of type\n    :func:`object_type`.\n\n    This generates a decorator that works roughly like this::\n\n        from functools import update_wrapper\n\n        def decorator(f):\n            @pass_context\n            def new_func(ctx, *args, **kwargs):\n                obj = ctx.find_object(object_type)\n                return ctx.invoke(f, obj, *args, **kwargs)\n            return update_wrapper(new_func, f)\n        return decorator\n\n    :param object_type: the type of the object to pass.\n    :param ensure: if set to `True`, a new object will be created and\n                   remembered on the context if it's not there yet.\n    \"\"\"\n\n    def decorator(f: t.Callable[t.Concatenate[T, P], R]) -> t.Callable[P, R]:\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n            ctx = get_current_context()\n\n            obj: T | None\n            if ensure:\n                obj = ctx.ensure_object(object_type)\n            else:\n                obj = ctx.find_object(object_type)\n\n            if obj is None:\n                raise RuntimeError(\n                    \"Managed to invoke callback without a context\"\n                    f\" object of type {object_type.__name__!r}\"\n                    \" existing.\"\n                )\n\n            return ctx.invoke(f, obj, *args, **kwargs)\n\n        return update_wrapper(new_func, f)\n\n    return decorator",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'FunctionDef' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/decorators.py",
+        "function": "pass_context",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]:\n    \"\"\"Marks a callback as wanting to receive the current context\n    object as first argument.\n    \"\"\"\n\n    def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n        return f(get_current_context(), *args, **kwargs)\n\n    return update_wrapper(new_func, f)",
+          "expr_new": "def pass_context(f: t.Callable[t.Concatenate[Context, P], R]) -> t.Callable[P, R]:\n    \"\"\"Marks a callback as wanting to receive the current context\n    object as first argument.\n    \"\"\"\n\n    def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n        return f(get_current_context(), *args, **kwargs)\n\n    return update_wrapper(new_func, f)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'FunctionDef' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/decorators.py",
+        "function": "pass_meta_key",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def pass_meta_key(\n    key: str, *, doc_description: str | None = None\n) -> t.Callable[[t.Callable[te.Concatenate[T, P], R]], t.Callable[P, R]]:\n    \"\"\"Create a decorator that passes a key from\n    :attr:`click.Context.meta` as the first argument to the decorated\n    function.\n\n    :param key: Key in ``Context.meta`` to pass.\n    :param doc_description: Description of the object being passed,\n        inserted into the decorator's docstring. Defaults to \"the 'key'\n        key from Context.meta\".\n\n    .. versionadded:: 8.0\n    \"\"\"\n\n    def decorator(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n            ctx = get_current_context()\n            obj = ctx.meta[key]\n            return ctx.invoke(f, obj, *args, **kwargs)\n\n        return update_wrapper(new_func, f)\n\n    if doc_description is None:\n        doc_description = f\"the {key!r} key from :attr:`click.Context.meta`\"\n\n    decorator.__doc__ = (\n        f\"Decorator that passes {doc_description} as the first argument\"\n        \" to the decorated function.\"\n    )\n    return decorator",
+          "expr_new": "def pass_meta_key(\n    key: str, *, doc_description: str | None = None\n) -> t.Callable[[t.Callable[t.Concatenate[T, P], R]], t.Callable[P, R]]:\n    \"\"\"Create a decorator that passes a key from\n    :attr:`click.Context.meta` as the first argument to the decorated\n    function.\n\n    :param key: Key in ``Context.meta`` to pass.\n    :param doc_description: Description of the object being passed,\n        inserted into the decorator's docstring. Defaults to \"the 'key'\n        key from Context.meta\".\n\n    .. versionadded:: 8.0\n    \"\"\"\n\n    def decorator(f: t.Callable[t.Concatenate[T, P], R]) -> t.Callable[P, R]:\n        def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n            ctx = get_current_context()\n            obj = ctx.meta[key]\n            return ctx.invoke(f, obj, *args, **kwargs)\n\n        return update_wrapper(new_func, f)\n\n    if doc_description is None:\n        doc_description = f\"the {key!r} key from :attr:`click.Context.meta`\"\n\n    decorator.__doc__ = (\n        f\"Decorator that passes {doc_description} as the first argument\"\n        \" to the decorated function.\"\n    )\n    return decorator",
+          "status": "UNSUPPORTED",
+          "reason": "Variadic or keyword-only parameters are not supported.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/decorators.py",
+        "function": "pass_obj",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def pass_obj(f: t.Callable[te.Concatenate[T, P], R]) -> t.Callable[P, R]:\n    \"\"\"Similar to :func:`pass_context`, but only pass the object on the\n    context onwards (:attr:`Context.obj`).  This is useful if that object\n    represents the state of a nested system.\n    \"\"\"\n\n    def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n        return f(get_current_context().obj, *args, **kwargs)\n\n    return update_wrapper(new_func, f)",
+          "expr_new": "def pass_obj(f: t.Callable[t.Concatenate[T, P], R]) -> t.Callable[P, R]:\n    \"\"\"Similar to :func:`pass_context`, but only pass the object on the\n    context onwards (:attr:`Context.obj`).  This is useful if that object\n    represents the state of a nested system.\n    \"\"\"\n\n    def new_func(*args: P.args, **kwargs: P.kwargs) -> R:\n        return f(get_current_context().obj, *args, **kwargs)\n\n    return update_wrapper(new_func, f)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'FunctionDef' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/decorators.py",
+        "function": "version_option",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def version_option(\n    version: str | None = None,\n    *param_decls: str,\n    package_name: str | None = None,\n    prog_name: str | None = None,\n    message: str | None = None,\n    **kwargs: t.Any,\n) -> t.Callable[[FC], FC]:\n    \"\"\"Add a ``--version`` option which immediately prints the version\n    number and exits the program.\n\n    If ``version`` is not provided, Click will try to detect it using\n    :func:`importlib.metadata.version` to get the version for the\n    ``package_name``.\n\n    If ``package_name`` is not provided, Click will try to detect it by\n    inspecting the stack frames. If the detected (or given) name does\n    not match an installed distribution, Click resolves it as an import\n    (top-level module) name via\n    :func:`importlib.metadata.packages_distributions`, so e.g. ``PIL``\n    resolves to the ``Pillow`` distribution.\n\n    .. note::\n        The parameters and message variables accepted by this option are\n        frozen: no new slots will be added, to keep the common case simple\n        and predictable. If you need values it does not expose, such as a\n        file path, the Python version, or git metadata, use\n        :func:`custom_version_option` to render the output yourself.\n\n        Rationale: `discussion #3527\n        <https://github.com/pallets/click/discussions/3527>`_.\n\n    :param version: The version number to show. If not provided, Click\n        will try to detect it.\n    :param param_decls: One or more option names. Defaults to the single\n        value ``\"--version\"``.\n    :param package_name: The package name to detect the version from. If\n        not provided, Click will try to detect it.\n    :param prog_name: The name of the CLI to show in the message. If not\n        provided, it will be detected from the command.\n    :param message: The message to show. The values ``%(prog)s``,\n        ``%(package)s``, and ``%(version)s`` are available. Defaults to\n        ``\"%(prog)s, version %(version)s\"``.\n    :param kwargs: Extra arguments are passed to :func:`option`.\n    :raise RuntimeError: ``version`` could not be detected.\n\n    .. versionchanged:: 8.0\n        Add the ``package_name`` parameter, and the ``%(package)s``\n        value for messages.\n\n    .. versionchanged:: 8.0\n        Use :mod:`importlib.metadata` instead of ``pkg_resources``. The\n        version is detected based on the package name, not the entry\n        point name. The Python package name must match the installed\n        package name, or be passed with ``package_name=``.\n\n    .. versionchanged:: 8.4.2\n        When ``package_name`` does not match an installed distribution,\n        Click now resolves it as an import (top-level module).\n    \"\"\"\n    if message is None:\n        message = _(\"%(prog)s, version %(version)s\")\n\n    if version is None and package_name is None:\n        frame = inspect.currentframe()\n        f_back = frame.f_back if frame is not None else None\n        f_globals = f_back.f_globals if f_back is not None else None\n        # break reference cycle\n        # https://docs.python.org/3/library/inspect.html#the-interpreter-stack\n        del frame\n\n        if f_globals is not None:\n            package_name = f_globals.get(\"__name__\")\n\n            if package_name == \"__main__\":\n                package_name = f_globals.get(\"__package__\")\n\n            if package_name:\n                package_name = package_name.partition(\".\")[0]\n\n    def callback(ctx: Context, param: Parameter, value: bool) -> None:\n        if not value or ctx.resilient_parsing:\n            return\n\n        nonlocal prog_name\n        nonlocal version\n        nonlocal package_name\n\n        if prog_name is None:\n            prog_name = ctx.find_root().info_name\n\n        if version is None and package_name is not None:\n            import importlib.metadata\n\n            try:\n                version = importlib.metadata.version(package_name)\n            except importlib.metadata.PackageNotFoundError:\n                # The given name didn't match an installed distribution.\n                # Try resolving it as an import (top-level module) name,\n                # e.g. ``PIL`` is provided by the ``Pillow`` distribution.\n                distributions = importlib.metadata.packages_distributions().get(\n                    package_name, []\n                )\n                if len(distributions) == 1:\n                    package_name = distributions[0]\n                    version = importlib.metadata.version(package_name)\n                elif len(distributions) > 1:\n                    raise RuntimeError(\n                        f\"{package_name!r} maps to multiple installed\"\n                        f\" distributions ({', '.join(distributions)}).\"\n                        \" Pass 'package_name' to disambiguate.\"\n                    ) from None\n                else:\n                    raise RuntimeError(\n                        f\"{package_name!r} is not installed. Try passing\"\n                        \" 'package_name' instead.\"\n                    ) from None\n\n        if version is None:\n            raise RuntimeError(\n                f\"Could not determine the version for {package_name!r} automatically.\"\n            )\n\n        echo(\n            message % {\"prog\": prog_name, \"package\": package_name, \"version\": version},\n            color=ctx.color,\n        )\n        ctx.exit()\n\n    if not param_decls:\n        param_decls = (\"--version\",)\n\n    kwargs.setdefault(\"is_flag\", True)\n    kwargs.setdefault(\"expose_value\", False)\n    kwargs.setdefault(\"is_eager\", True)\n    kwargs.setdefault(\"help\", _(\"Show the version and exit.\"))\n    kwargs[\"callback\"] = callback\n    return option(*param_decls, **kwargs)",
+          "expr_new": "def version_option(\n    version: str | None = None,\n    *param_decls: str,\n    package_name: str | None = None,\n    prog_name: str | None = None,\n    message: str | None = None,\n    **kwargs: t.Any,\n) -> t.Callable[[FC], FC]:\n    \"\"\"Add a ``--version`` option which immediately prints the version\n    number and exits the program.\n\n    If ``version`` is not provided, Click will try to detect it using\n    :func:`importlib.metadata.version` to get the version for the\n    ``package_name``.\n\n    If ``package_name`` is not provided, Click will try to detect it by\n    inspecting the stack frames. If the detected (or given) name does\n    not match an installed distribution, Click resolves it as an import\n    (top-level module) name via\n    :func:`importlib.metadata.packages_distributions`, so e.g. ``PIL``\n    resolves to the ``Pillow`` distribution.\n\n    .. note::\n        The parameters and message variables accepted by this option are frozen: no new\n        slots will be added, to keep the common case simple and predictable. Extra\n        values have no single right format: a path can point to the entry point or to\n        the module, and a Python version can be the full string or only ``X.Y``. If you\n        need values it does not expose, such as a file path, the Python version, or git\n        metadata, use :func:`custom_version_option` to render the output yourself.\n\n    :param version: The version number to show. If not provided, Click\n        will try to detect it.\n    :param param_decls: One or more option names. Defaults to the single\n        value ``\"--version\"``.\n    :param package_name: The package name to detect the version from. If\n        not provided, Click will try to detect it.\n    :param prog_name: The name of the CLI to show in the message. If not\n        provided, it will be detected from the command.\n    :param message: The message to show. The values ``%(prog)s``,\n        ``%(package)s``, and ``%(version)s`` are available. Defaults to\n        ``\"%(prog)s, version %(version)s\"``.\n    :param kwargs: Extra arguments are passed to :func:`option`.\n    :raise RuntimeError: ``version`` could not be detected.\n\n    .. versionchanged:: 8.0\n        Add the ``package_name`` parameter, and the ``%(package)s``\n        value for messages.\n\n    .. versionchanged:: 8.0\n        Use :mod:`importlib.metadata` instead of ``pkg_resources``. The\n        version is detected based on the package name, not the entry\n        point name. The Python package name must match the installed\n        package name, or be passed with ``package_name=``.\n\n    .. versionchanged:: 8.4.2\n        When ``package_name`` does not match an installed distribution,\n        Click now resolves it as an import (top-level module).\n    \"\"\"\n    if message is None:\n        message = _(\"%(prog)s, version %(version)s\")\n\n    if version is None and package_name is None:\n        frame = inspect.currentframe()\n        f_back = frame.f_back if frame is not None else None\n        f_globals = f_back.f_globals if f_back is not None else None\n        # break reference cycle\n        # https://docs.python.org/3/library/inspect.html#the-interpreter-stack\n        del frame\n\n        if f_globals is not None:\n            package_name = f_globals.get(\"__name__\")\n\n            if package_name == \"__main__\":\n                package_name = f_globals.get(\"__package__\")\n\n            if package_name:\n                package_name = package_name.partition(\".\")[0]\n\n    def callback(ctx: Context, param: Parameter, value: bool) -> None:\n        if not value or ctx.resilient_parsing:\n            return\n\n        nonlocal prog_name\n        nonlocal version\n        nonlocal package_name\n\n        if prog_name is None:\n            prog_name = ctx.find_root().info_name\n\n        if version is None and package_name is not None:\n            import importlib.metadata\n\n            try:\n                version = importlib.metadata.version(package_name)\n            except importlib.metadata.PackageNotFoundError:\n                # The given name didn't match an installed distribution.\n                # Try resolving it as an import (top-level module) name,\n                # e.g. ``PIL`` is provided by the ``Pillow`` distribution.\n                distributions = importlib.metadata.packages_distributions().get(\n                    package_name, []\n                )\n                if len(distributions) == 1:\n                    package_name = distributions[0]\n                    version = importlib.metadata.version(package_name)\n                elif len(distributions) > 1:\n                    raise RuntimeError(\n                        f\"{package_name!r} maps to multiple installed\"\n                        f\" distributions ({', '.join(distributions)}).\"\n                        \" Pass 'package_name' to disambiguate.\"\n                    ) from None\n                else:\n                    raise RuntimeError(\n                        f\"{package_name!r} is not installed. Try passing\"\n                        \" 'package_name' instead.\"\n                    ) from None\n\n        if version is None:\n            raise RuntimeError(\n                f\"Could not determine the version for {package_name!r} automatically.\"\n            )\n\n        echo(\n            message % {\"prog\": prog_name, \"package\": package_name, \"version\": version},\n            color=ctx.color,\n        )\n        ctx.exit()\n\n    if not param_decls:\n        param_decls = (\"--version\",)\n\n    kwargs.setdefault(\"is_flag\", True)\n    kwargs.setdefault(\"expose_value\", False)\n    kwargs.setdefault(\"is_eager\", True)\n    kwargs.setdefault(\"help\", _(\"Show the version and exit.\"))\n    kwargs[\"callback\"] = callback\n    return option(*param_decls, **kwargs)",
+          "status": "UNSUPPORTED",
+          "reason": "Variadic or keyword-only parameters are not supported.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/formatting.py",
+        "function": "wrap_text",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def wrap_text(\n    text: str,\n    width: int = 78,\n    initial_indent: str = \"\",\n    subsequent_indent: str = \"\",\n    preserve_paragraphs: bool = False,\n) -> str:\n    \"\"\"A helper function that intelligently wraps text.  By default, it\n    assumes that it operates on a single paragraph of text but if the\n    `preserve_paragraphs` parameter is provided it will intelligently\n    handle paragraphs (defined by two empty lines).\n\n    If paragraphs are handled, a paragraph can be prefixed with an empty\n    line containing the ``\\\\b`` character (``\\\\x08``) to indicate that\n    no rewrapping should happen in that block.\n\n    :param text: the text that should be rewrapped.\n    :param width: the maximum width for the text.\n    :param initial_indent: the initial indent that should be placed on the\n                           first line as a string.\n    :param subsequent_indent: the indent string that should be placed on\n                              each consecutive line.\n    :param preserve_paragraphs: if this flag is set then the wrapping will\n                                intelligently handle paragraphs.\n\n    .. versionchanged:: 8.4.0\n        Width is measured in visible characters. ANSI escape sequences in\n        ``text``, ``initial_indent``, or ``subsequent_indent`` no longer\n        count toward the width budget, so styled input wraps based on what\n        the user sees instead of raw byte length.\n    \"\"\"\n    from ._textwrap import TextWrapper\n\n    text = text.expandtabs()\n    wrapper = TextWrapper(\n        width,\n        initial_indent=initial_indent,\n        subsequent_indent=subsequent_indent,\n        replace_whitespace=False,\n    )\n    if not preserve_paragraphs:\n        return wrapper.fill(text)\n\n    p: list[tuple[int, bool, str]] = []\n    buf: list[str] = []\n    indent = None\n\n    def _flush_par() -> None:\n        if not buf:\n            return\n        if buf[0].strip() == \"\\b\":\n            p.append((indent or 0, True, \"\\n\".join(buf[1:])))\n        else:\n            p.append((indent or 0, False, \" \".join(buf)))\n        del buf[:]\n\n    for line in text.splitlines():\n        if not line:\n            _flush_par()\n            indent = None\n        else:\n            if indent is None:\n                orig_len = term_len(line)\n                line = line.lstrip()\n                indent = orig_len - term_len(line)\n            buf.append(line)\n    _flush_par()\n\n    rv = []\n    for indent, raw, text in p:\n        with wrapper.extra_indent(\" \" * indent):\n            if raw:\n                rv.append(wrapper.indent_only(text))\n            else:\n                rv.append(wrapper.fill(text))\n\n    return \"\\n\\n\".join(rv)",
+          "expr_new": "def wrap_text(\n    text: str,\n    width: int = 78,\n    initial_indent: str = \"\",\n    subsequent_indent: str = \"\",\n    preserve_paragraphs: bool = False,\n) -> str:\n    \"\"\"A helper function that intelligently wraps text.  By default, it\n    assumes that it operates on a single paragraph of text but if the\n    `preserve_paragraphs` parameter is provided it will intelligently\n    handle paragraphs (defined by two empty lines).\n\n    If paragraphs are handled, a paragraph can be prefixed with an empty\n    line containing the ``\\\\b`` character (``\\\\x08``) to indicate that\n    no rewrapping should happen in that block.\n\n    :param text: the text that should be rewrapped.\n    :param width: the maximum width for the text. A word wider than that is not cut, and\n                  goes on a line of its own.\n    :param initial_indent: the initial indent that should be placed on the\n                           first line as a string.\n    :param subsequent_indent: the indent string that should be placed on\n                              each consecutive line.\n    :param preserve_paragraphs: if this flag is set then the wrapping will\n                                intelligently handle paragraphs.\n\n    .. versionchanged:: 8.6.0\n        Lines no longer break within a hyphenated word or a long word. A word\n        wider than ``width`` goes on a line of its own.\n\n    .. versionchanged:: 8.4.0\n        Width is measured in visible characters. ANSI escape sequences in\n        ``text``, ``initial_indent``, or ``subsequent_indent`` no longer\n        count toward the width budget, so styled input wraps based on what\n        the user sees instead of raw byte length.\n    \"\"\"\n    from ._textwrap import TextWrapper\n\n    text = text.expandtabs()\n    # Lines break between words only. A break after a hyphen or inside a long\n    # word would show one term, like an option name, as two.\n    wrapper = TextWrapper(\n        width,\n        initial_indent=initial_indent,\n        subsequent_indent=subsequent_indent,\n        replace_whitespace=False,\n        break_on_hyphens=False,\n        break_long_words=False,\n    )\n    if not preserve_paragraphs:\n        return wrapper.fill(text)\n\n    p: list[tuple[int, bool, str]] = []\n    buf: list[str] = []\n    indent = None\n\n    def _flush_par() -> None:\n        if not buf:\n            return\n        if buf[0].strip() == \"\\b\":\n            p.append((indent or 0, True, \"\\n\".join(buf[1:])))\n        else:\n            p.append((indent or 0, False, \" \".join(buf)))\n        del buf[:]\n\n    for line in text.splitlines():\n        if not line:\n            _flush_par()\n            indent = None\n        else:\n            if indent is None:\n                orig_len = term_len(line)\n                line = line.lstrip()\n                indent = orig_len - term_len(line)\n            buf.append(line)\n    _flush_par()\n\n    rv = []\n    for indent, raw, text in p:\n        with wrapper.extra_indent(\" \" * indent):\n            if raw:\n                rv.append(wrapper.indent_only(text))\n            else:\n                rv.append(wrapper.fill(text))\n\n    return \"\\n\\n\".join(rv)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'ImportFrom' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/shell_completion.py",
+        "function": "_resolve_context",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _resolve_context(\n    cli: Command,\n    ctx_args: cabc.MutableMapping[str, t.Any],\n    prog_name: str,\n    args: list[str],\n) -> Context:\n    \"\"\"Produce the context hierarchy starting with the command and\n    traversing the complete arguments. This only follows the commands,\n    it doesn't trigger input prompts or callbacks.\n\n    :param cli: Command being called.\n    :param prog_name: Name of the executable in the shell.\n    :param args: List of complete args before the incomplete value.\n    \"\"\"\n    ctx_args[\"resilient_parsing\"] = True\n    with cli.make_context(prog_name, args.copy(), **ctx_args) as ctx:\n        args = ctx._protected_args + ctx.args\n\n        while args:\n            command = ctx.command\n\n            if isinstance(command, Group):\n                if not command.chain:\n                    name, cmd, args = command.resolve_command(ctx, args)\n\n                    if cmd is None:\n                        return ctx\n\n                    with cmd.make_context(\n                        name, args, parent=ctx, resilient_parsing=True\n                    ) as sub_ctx:\n                        ctx = sub_ctx\n                        args = ctx._protected_args + ctx.args\n                else:\n                    sub_ctx = ctx\n\n                    while args:\n                        name, cmd, args = command.resolve_command(ctx, args)\n\n                        if cmd is None:\n                            return ctx\n\n                        with cmd.make_context(\n                            name,\n                            args,\n                            parent=ctx,\n                            allow_extra_args=True,\n                            allow_interspersed_args=False,\n                            resilient_parsing=True,\n                        ) as sub_sub_ctx:\n                            sub_ctx = sub_sub_ctx\n                            args = sub_ctx.args\n\n                    ctx = sub_ctx\n                    args = [*sub_ctx._protected_args, *sub_ctx.args]\n            else:\n                break\n\n    return ctx",
+          "expr_new": "def _resolve_context(\n    cli: Command,\n    ctx_args: cabc.MutableMapping[str, t.Any],\n    prog_name: str,\n    args: list[str],\n) -> Context:\n    \"\"\"Produce the context hierarchy starting with the command and\n    traversing the complete arguments. This only follows the commands,\n    it doesn't trigger input prompts or callbacks.\n\n    :param cli: Command being called.\n    :param prog_name: Name of the executable in the shell.\n    :param args: List of complete args before the incomplete value.\n    \"\"\"\n    ctx_args[\"resilient_parsing\"] = True\n    with cli.make_context(prog_name, args.copy(), **ctx_args) as ctx:\n        args = ctx.args\n\n        while args:\n            command = ctx.command\n\n            if isinstance(command, Group):\n                if not command.chain:\n                    name, cmd, args = command.resolve_command(ctx, args)\n\n                    if cmd is None:\n                        return ctx\n\n                    with cmd.make_context(\n                        name, args, parent=ctx, resilient_parsing=True\n                    ) as sub_ctx:\n                        ctx = sub_ctx\n                        args = ctx.args\n                else:\n                    sub_ctx = ctx\n\n                    while args:\n                        name, cmd, args = command.resolve_command(ctx, args)\n\n                        if cmd is None:\n                            return ctx\n\n                        with cmd.make_context(\n                            name,\n                            args,\n                            parent=ctx,\n                            allow_extra_args=True,\n                            allow_interspersed_args=False,\n                            resilient_parsing=True,\n                        ) as sub_sub_ctx:\n                            sub_ctx = sub_sub_ctx\n                            args = sub_ctx.args\n\n                        # A group resolves its own subcommand from the remaining args.\n                        if isinstance(cmd, Group):\n                            break\n\n                    ctx = sub_ctx\n                    args = sub_ctx.args\n            else:\n                break\n\n    return ctx",
+          "status": "UNSUPPORTED",
+          "reason": "Only single-variable assignments are supported.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/shell_completion.py",
+        "function": "split_arg_string",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def split_arg_string(string: str) -> list[str]:\n    \"\"\"Split an argument string as with :func:`shlex.split`, but don't\n    fail if the string is incomplete. Ignores a missing closing quote or\n    incomplete escape sequence and uses the partial token as-is.\n\n    .. code-block:: python\n\n        split_arg_string(\"example 'my file\")\n        [\"example\", \"my file\"]\n\n        split_arg_string(\"example my\\\\\")\n        [\"example\", \"my\"]\n\n    :param string: String to split.\n\n    .. versionchanged:: 8.2\n        Moved to ``shell_completion`` from ``parser``.\n    \"\"\"\n    import shlex\n\n    lex = shlex.shlex(string, posix=True)\n    lex.whitespace_split = True\n    lex.commenters = \"\"\n    out = []  # type: list[str]\n\n    try:\n        out.extend(lex)\n    except ValueError:\n        # Raised when end-of-string is reached in an invalid state. Use\n        # the partial token as-is. The quote or escape character is in\n        # lex.state, not lex.token.\n        out.append(lex.token)\n\n    return out",
+          "expr_new": "def split_arg_string(string: str) -> list[str]:\n    \"\"\"Split an argument string as with :func:`shlex.split`, but don't\n    fail if the string is incomplete. Ignores a missing closing quote or\n    incomplete escape sequence and uses the partial token as-is.\n\n    .. code-block:: python\n\n        split_arg_string(\"example 'my file\")\n        [\"example\", \"my file\"]\n\n        split_arg_string(\"example my\\\\\")\n        [\"example\", \"my\"]\n\n    :param string: String to split.\n\n    .. versionchanged:: 9.0\n        Available as ``click.split_arg_string``.\n\n    .. versionchanged:: 8.2\n        Moved to ``shell_completion`` from ``parser``.\n    \"\"\"\n    import shlex\n\n    lex = shlex.shlex(string, posix=True)\n    lex.whitespace_split = True\n    lex.commenters = \"\"\n    out: list[str] = []\n\n    try:\n        out.extend(lex)\n    except ValueError:\n        # Raised when end-of-string is reached in an invalid state. Use\n        # the partial token as-is. The quote or escape character is in\n        # lex.state, not lex.token.\n        out.append(lex.token)\n\n    return out",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Import' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/termui.py",
+        "function": "edit",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def edit(\n    text: str | bytes | bytearray | None = None,\n    editor: str | None = None,\n    env: cabc.Mapping[str, str] | None = None,\n    require_save: bool = True,\n    extension: str = \".txt\",\n    filename: str | cabc.Iterable[str] | None = None,\n) -> str | bytes | bytearray | None:\n    r\"\"\"Edits the given text in the defined editor.  If an editor is given\n    (should be the full path to the executable but the regular operating\n    system search path is used for finding the executable) it overrides\n    the detected editor.  Optionally, some environment variables can be\n    used.  If the editor is closed without changes, `None` is returned.  In\n    case a file is edited directly the return value is always `None` and\n    `require_save` and `extension` are ignored.\n\n    If the editor cannot be opened a :exc:`UsageError` is raised.\n\n    Note for Windows: to simplify cross-platform usage, the newlines are\n    automatically converted from POSIX to Windows and vice versa.  As such,\n    the message here will have ``\\n`` as newline markers.\n\n    :param text: the text to edit.\n    :param editor: optionally the editor to use.  Defaults to automatic\n                   detection.\n    :param env: environment variables to forward to the editor.\n    :param require_save: if this is true, then not saving in the editor\n                         will make the return value become `None`.\n    :param extension: the extension to tell the editor about.  This defaults\n                      to `.txt` but changing this might change syntax\n                      highlighting.\n    :param filename: if provided it will edit this file instead of the\n                     provided text contents.  It will not use a temporary\n                     file as an indirection in that case. If the editor supports\n                     editing multiple files at once, a sequence of files may be\n                     passed as well. Invoke `click.file` once per file instead\n                     if multiple files cannot be managed at once or editing the\n                     files serially is desired.\n\n    .. versionchanged:: 8.2.0\n        ``filename`` now accepts any ``Iterable[str]`` in addition to a ``str``\n        if the ``editor`` supports editing multiple files at once.\n\n    \"\"\"\n    from ._termui_impl import Editor\n\n    ed = Editor(editor=editor, env=env, require_save=require_save, extension=extension)\n\n    if filename is None:\n        return ed.edit(text)\n\n    if isinstance(filename, str):\n        filename = (filename,)\n\n    ed.edit_files(filenames=filename)\n    return None",
+          "expr_new": "def edit(\n    text: str | bytes | bytearray | None = None,\n    editor: str | None = None,\n    env: cabc.Mapping[str, str] | None = None,\n    require_save: bool = True,\n    extension: str = \".txt\",\n    filename: str\n    | os.PathLike[str]\n    | cabc.Iterable[str | os.PathLike[str]]\n    | None = None,\n) -> str | bytes | bytearray | None:\n    r\"\"\"Edits the given text in the defined editor.  If an editor is given\n    (should be the full path to the executable but the regular operating\n    system search path is used for finding the executable) it overrides\n    the detected editor.  Optionally, some environment variables can be\n    used.  If the editor is closed without changes, `None` is returned.  In\n    case a file is edited directly the return value is always `None` and\n    `require_save` and `extension` are ignored.\n\n    If the editor cannot be opened a :exc:`UsageError` is raised.\n\n    Note for Windows: to simplify cross-platform usage, the newlines are\n    automatically converted from POSIX to Windows and vice versa.  As such,\n    the message here will have ``\\n`` as newline markers.\n\n    .. warning::\n\n        The contract of this utility is that the editor command blocks until\n        the editing session is over: Click waits for it to exit before\n        reading the file back and cleaning it up. Editors whose command\n        launches the real editor in the background and exits immediately\n        break that contract. Click then returns before editing begins and\n        removes the temporary file while the editor still has it open. See\n        :ref:`edit-wait` to make such editors wait.\n\n    :param text: the text to edit.\n    :param editor: optionally the editor to use.  Defaults to automatic\n                   detection.\n    :param env: environment variables to forward to the editor.\n    :param require_save: if this is true, then not saving in the editor\n                         will make the return value become `None`.\n    :param extension: the extension to tell the editor about.  This defaults\n                      to `.txt` but changing this might change syntax\n                      highlighting.\n    :param filename: if provided it will edit this file instead of the\n                     provided text contents.  It will not use a temporary\n                     file as an indirection in that case. It accepts a path\n                     or any iterable of paths. If the editor supports\n                     editing multiple files at once, a sequence of files may\n                     be passed as well. Invoke `click.file` once per file\n                     instead if multiple files cannot be managed at once or\n                     editing the files serially is desired.\n\n    .. versionchanged:: 8.2.0\n        ``filename`` now accepts any ``Iterable[str]`` in addition to a ``str``\n        if the ``editor`` supports editing multiple files at once.\n\n    .. versionchanged:: 8.5.0\n        ``filename`` accepts ``os.PathLike`` values in addition to strings.\n\n    \"\"\"\n    from ._termui_impl import Editor\n\n    ed = Editor(editor=editor, env=env, require_save=require_save, extension=extension)\n\n    if filename is None:\n        return ed.edit(text)\n\n    if isinstance(filename, (str, os.PathLike)):\n        filename = (filename,)\n\n    ed.edit_files(filenames=filename)\n    return None",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'ImportFrom' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/termui.py",
+        "function": "style",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def style(\n    text: t.Any,\n    fg: int | tuple[int, int, int] | str | None = None,\n    bg: int | tuple[int, int, int] | str | None = None,\n    bold: bool | None = None,\n    dim: bool | None = None,\n    underline: bool | None = None,\n    overline: bool | None = None,\n    italic: bool | None = None,\n    blink: bool | None = None,\n    reverse: bool | None = None,\n    strikethrough: bool | None = None,\n    reset: bool = True,\n) -> str:\n    \"\"\"Styles a text with ANSI styles and returns the new string.  By\n    default the styling is self contained which means that at the end\n    of the string a reset code is issued.  This can be prevented by\n    passing ``reset=False``.\n\n    Examples::\n\n        click.echo(click.style('Hello World!', fg='green'))\n        click.echo(click.style('ATTENTION!', blink=True))\n        click.echo(click.style('Some things', reverse=True, fg='cyan'))\n        click.echo(click.style('More colors', fg=(255, 12, 128), bg=117))\n\n    Supported color names:\n\n    * ``black`` (might be a gray)\n    * ``red``\n    * ``green``\n    * ``yellow`` (might be an orange)\n    * ``blue``\n    * ``magenta``\n    * ``cyan``\n    * ``white`` (might be light gray)\n    * ``bright_black``\n    * ``bright_red``\n    * ``bright_green``\n    * ``bright_yellow``\n    * ``bright_blue``\n    * ``bright_magenta``\n    * ``bright_cyan``\n    * ``bright_white``\n    * ``reset`` (reset the color code only)\n\n    If the terminal supports it, color may also be specified as:\n\n    -   An integer in the interval [0, 255]. The terminal must support\n        8-bit/256-color mode.\n    -   An RGB tuple of three integers in [0, 255]. The terminal must\n        support 24-bit/true-color mode.\n\n    See https://en.wikipedia.org/wiki/ANSI_color and\n    https://gist.github.com/XVilka/8346728 for more information.\n\n    :param text: the string to style with ansi codes.\n    :param fg: if provided this will become the foreground color.\n    :param bg: if provided this will become the background color.\n    :param bold: if provided this will enable or disable bold mode.\n    :param dim: if provided this will enable or disable dim mode.  This is\n                badly supported.\n    :param underline: if provided this will enable or disable underline.\n    :param overline: if provided this will enable or disable overline.\n    :param italic: if provided this will enable or disable italic.\n    :param blink: if provided this will enable or disable blinking.\n    :param reverse: if provided this will enable or disable inverse\n                    rendering (foreground becomes background and the\n                    other way round).\n    :param strikethrough: if provided this will enable or disable\n        striking through text.\n    :param reset: by default a reset-all code is added at the end of the\n                  string which means that styles do not carry over.  This\n                  can be disabled to compose styles.\n\n    .. versionchanged:: 8.5\n        All invalid color values raise :exc:`ValueError`. 256-color index\n        ``0`` is not ignored\n\n    .. versionchanged:: 8.0\n        A non-string ``message`` is converted to a string.\n\n    .. versionchanged:: 8.0\n       Added support for 256 and RGB color codes.\n\n    .. versionchanged:: 8.0\n        Added the ``strikethrough``, ``italic``, and ``overline``\n        parameters.\n\n    .. versionchanged:: 7.0\n        Added support for bright colors.\n\n    .. versionadded:: 2.0\n    \"\"\"\n    if not isinstance(text, str):\n        text = str(text)\n\n    bits = []\n\n    if fg is not None:\n        bits.append(f\"\\033[{_interpret_color(fg)}m\")\n\n    if bg is not None:\n        bits.append(f\"\\033[{_interpret_color(bg, 10)}m\")\n\n    if bold is not None:\n        bits.append(f\"\\033[{1 if bold else 22}m\")\n    if dim is not None:\n        bits.append(f\"\\033[{2 if dim else 22}m\")\n    if underline is not None:\n        bits.append(f\"\\033[{4 if underline else 24}m\")\n    if overline is not None:\n        bits.append(f\"\\033[{53 if overline else 55}m\")\n    if italic is not None:\n        bits.append(f\"\\033[{3 if italic else 23}m\")\n    if blink is not None:\n        bits.append(f\"\\033[{5 if blink else 25}m\")\n    if reverse is not None:\n        bits.append(f\"\\033[{7 if reverse else 27}m\")\n    if strikethrough is not None:\n        bits.append(f\"\\033[{9 if strikethrough else 29}m\")\n    bits.append(text)\n    if reset:\n        bits.append(_ansi_reset_all)\n    return \"\".join(bits)",
+          "expr_new": "def style(\n    text: t.Any,\n    fg: int | tuple[int, int, int] | str | None = None,\n    bg: int | tuple[int, int, int] | str | None = None,\n    bold: bool | None = None,\n    dim: bool | None = None,\n    underline: bool | None = None,\n    overline: bool | None = None,\n    italic: bool | None = None,\n    blink: bool | None = None,\n    reverse: bool | None = None,\n    strikethrough: bool | None = None,\n    reset: bool = True,\n) -> str:\n    \"\"\"Styles a text with ANSI styles and returns the new string.  By\n    default the styling is self contained which means that at the end\n    of the string a reset code is issued.  This can be prevented by\n    passing ``reset=False``.\n\n    Examples::\n\n        click.echo(click.style('Hello World!', fg='green'))\n        click.echo(click.style('ATTENTION!', blink=True))\n        click.echo(click.style('Some things', reverse=True, fg='cyan'))\n        click.echo(click.style('More colors', fg=(255, 12, 128), bg=117))\n\n    Supported color names:\n\n    * ``black`` (might be a gray)\n    * ``red``\n    * ``green``\n    * ``yellow`` (might be an orange)\n    * ``blue``\n    * ``magenta``\n    * ``cyan``\n    * ``white`` (might be light gray)\n    * ``bright_black``\n    * ``bright_red``\n    * ``bright_green``\n    * ``bright_yellow``\n    * ``bright_blue``\n    * ``bright_magenta``\n    * ``bright_cyan``\n    * ``bright_white``\n    * ``reset`` (reset the color code only)\n\n    If the terminal supports it, color may also be specified as:\n\n    -   An integer in the interval [0, 255]. The terminal must support\n        8-bit/256-color mode.\n    -   An RGB tuple of three integers in [0, 255]. The terminal must\n        support 24-bit/true-color mode.\n\n    See https://en.wikipedia.org/wiki/ANSI_color and\n    https://gist.github.com/XVilka/8346728 for more information.\n\n    :param text: the string to style with ansi codes.\n    :param fg: if provided this will become the foreground color.\n    :param bg: if provided this will become the background color.\n    :param bold: if provided this will enable or disable bold mode.\n    :param dim: if provided this will enable or disable dim mode.  This is\n                badly supported.\n    :param underline: if provided this will enable or disable underline.\n    :param overline: if provided this will enable or disable overline.\n    :param italic: if provided this will enable or disable italic.\n    :param blink: if provided this will enable or disable blinking.\n    :param reverse: if provided this will enable or disable inverse\n                    rendering (foreground becomes background and the\n                    other way round).\n    :param strikethrough: if provided this will enable or disable\n        striking through text.\n    :param reset: by default a reset-all code is added at the end of the\n                  string which means that styles do not carry over.  This\n                  can be disabled to compose styles.\n\n    .. versionchanged:: 8.5.0\n        All invalid color values raise :exc:`ValueError`. 256-color index\n        ``0`` is no longer ignored.\n\n    .. versionchanged:: 8.0\n        A non-string ``message`` is converted to a string.\n\n    .. versionchanged:: 8.0\n       Added support for 256 and RGB color codes.\n\n    .. versionchanged:: 8.0\n        Added the ``strikethrough``, ``italic``, and ``overline``\n        parameters.\n\n    .. versionchanged:: 7.0\n        Added support for bright colors.\n\n    .. versionadded:: 2.0\n    \"\"\"\n    if not isinstance(text, str):\n        text = str(text)\n\n    bits = []\n\n    if fg is not None:\n        bits.append(f\"\\033[{_interpret_color(fg)}m\")\n\n    if bg is not None:\n        bits.append(f\"\\033[{_interpret_color(bg, 10)}m\")\n\n    if bold is not None:\n        bits.append(f\"\\033[{1 if bold else 22}m\")\n    if dim is not None:\n        bits.append(f\"\\033[{2 if dim else 22}m\")\n    if underline is not None:\n        bits.append(f\"\\033[{4 if underline else 24}m\")\n    if overline is not None:\n        bits.append(f\"\\033[{53 if overline else 55}m\")\n    if italic is not None:\n        bits.append(f\"\\033[{3 if italic else 23}m\")\n    if blink is not None:\n        bits.append(f\"\\033[{5 if blink else 25}m\")\n    if reverse is not None:\n        bits.append(f\"\\033[{7 if reverse else 27}m\")\n    if strikethrough is not None:\n        bits.append(f\"\\033[{9 if strikethrough else 29}m\")\n    bits.append(text)\n    if reset:\n        bits.append(_ansi_reset_all)\n    return \"\".join(bits)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Expr' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/utils.py",
+        "function": "_get_binary_stream",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _get_binary_stream(name: t.Literal[\"stdin\", \"stdout\", \"stderr\"]) -> t.BinaryIO:\n    \"\"\"Returns a system stream for byte processing.\n\n    .. deprecated:: 8.5.0\n        Will be removed in Click 9.0.\n\n    :param name: the name of the stream to open.  Valid names are ``'stdin'``,\n                 ``'stdout'`` and ``'stderr'``\n\n    :meta private:\n    \"\"\"\n    opener = binary_streams.get(name)\n    if opener is None:\n        raise TypeError(_(\"Unknown standard stream '{name}'\").format(name=name))\n    return opener()",
+          "expr_new": "def _get_binary_stream(name: t.Literal[\"stdin\", \"stdout\", \"stderr\"]) -> t.BinaryIO:\n    \"\"\"Returns a system stream for byte processing.\n\n    :param name: the name of the stream to open.  Valid names are ``'stdin'``,\n                 ``'stdout'`` and ``'stderr'``\n\n    :meta private:\n    \"\"\"\n    opener = binary_streams.get(name)\n    if opener is None:\n        raise TypeError(_(\"Unknown standard stream '{name}'\").format(name=name))\n    return opener()",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Raise' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/utils.py",
+        "function": "_make_default_short_help",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _make_default_short_help(help: str, max_length: int = 45) -> str:\n    \"\"\"Returns a condensed version of help string.\n\n    :meta private:\n    \"\"\"\n    # Consider only the first paragraph.\n    paragraph_end = help.find(\"\\n\\n\")\n\n    if paragraph_end != -1:\n        help = help[:paragraph_end]\n\n    # Collapse newlines, tabs, and spaces.\n    words = help.split()\n\n    if not words:\n        return \"\"\n\n    # The first paragraph started with a \"no rewrap\" marker, ignore it.\n    if words[0] == \"\\b\":\n        words = words[1:]\n\n    total_length = 0\n    last_index = len(words) - 1\n\n    for i, word in enumerate(words):\n        total_length += len(word) + (i > 0)\n\n        if total_length > max_length:  # too long, truncate\n            break\n\n        if word[-1] == \".\":  # sentence end, truncate without \"...\"\n            return \" \".join(words[: i + 1])\n\n        if total_length == max_length and i != last_index:\n            break  # not at sentence end, truncate with \"...\"\n    else:\n        return \" \".join(words)  # no truncation needed\n\n    # Account for the length of the suffix.\n    total_length += len(\"...\")\n\n    # remove words until the length is short enough\n    while i > 0:\n        total_length -= len(words[i]) + (i > 0)\n\n        if total_length <= max_length:\n            break\n\n        i -= 1\n\n    return \" \".join(words[:i]) + \"...\"",
+          "expr_new": "def _make_default_short_help(help: str, max_length: int = 45) -> str:\n    \"\"\"Returns a condensed version of help string.\n\n    :meta private:\n    \"\"\"\n    # Consider only the first paragraph and collapse newlines, tabs and spaces.\n    words = help.partition(\"\\n\\n\")[0].split()\n\n    # The first paragraph started with a \"no rewrap\" marker, ignore it.\n    if words and words[0] == \"\\b\":\n        words = words[1:]\n\n    if not words:\n        return \"\"\n\n    last_index = len(words) - 1\n\n    # A period ends a sentence when it closes the text, or when the next word\n    # does not start in lowercase. A lowercase word continues the sentence, so\n    # the period belongs to an abbreviation such as \"vs.\".\n    for i, word in enumerate(words):\n        if word.endswith(\".\") and (i == last_index or not words[i + 1][0].islower()):\n            words = words[: i + 1]\n            break\n\n    text = \" \".join(words)\n\n    if len(text) <= max_length:\n        return text\n\n    # The suffix alone does not fit, and shorten() rejects such a width.\n    if max_length < len(\"...\"):\n        return \"...\"\n\n    # Imported late to keep the import footprint small.\n    import textwrap\n\n    # Do not split hyphenated words.\n    return textwrap.shorten(text, max_length, placeholder=\"...\", break_on_hyphens=False)",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'For' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/click/utils.py",
+        "function": "echo",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def echo(\n    message: object = None,\n    file: t.IO[t.Any] | None = None,\n    nl: bool = True,\n    err: bool = False,\n    color: bool | None = None,\n) -> None:\n    \"\"\"Print a message and newline to stdout or a file. This should be\n    used instead of :func:`print` because it provides better support\n    for different data, files, and environments.\n\n    Compared to :func:`print`, this does the following:\n\n    -   Ensures that the output encoding is not misconfigured on Linux.\n    -   Supports Unicode in the Windows console.\n    -   Supports writing to binary outputs, and supports writing bytes\n        to text outputs.\n    -   Removes ANSI color and style codes if the output does not look\n        like an interactive terminal.\n    -   Always flushes the output.\n\n    :param message: The string or bytes to output. Other objects are\n        converted to strings.\n    :param file: The file to write to. Defaults to ``stdout``.\n    :param err: Write to ``stderr`` instead of ``stdout``.\n    :param nl: Print a newline after the message. Enabled by default.\n    :param color: Force showing or hiding colors and other styles. By\n        default Click will remove color if the output does not look like\n        an interactive terminal.\n\n    .. versionchanged:: 8.5\n        Colorama is no longer used for color on Windows.\n\n    .. versionchanged:: 6.0\n        Support Unicode output on the Windows console. Click does not\n        modify ``sys.stdout``, so ``sys.stdout.write()`` and ``print()``\n        will still not support Unicode.\n\n    .. versionchanged:: 4.0\n        Added the ``color`` parameter.\n\n    .. versionadded:: 3.0\n        Added the ``err`` parameter.\n\n    .. versionchanged:: 2.0\n        Support colors on Windows if colorama is installed.\n    \"\"\"\n    if file is None:\n        if err:\n            file = _default_text_stderr()\n        else:\n            file = _default_text_stdout()\n\n        # There are no standard streams attached to write to. For example,\n        # pythonw on Windows.\n        if file is None:\n            return\n\n    match message:\n        case str() | bytes() | bytearray():\n            out = message\n        case None:\n            out = \"\"\n        case _:\n            out = str(message)\n\n    if nl:\n        if isinstance(out, str):\n            out += \"\\n\"\n        else:\n            out += b\"\\n\"\n\n    if not out:\n        file.flush()\n        return\n\n    # If there is a message and the value looks like bytes, we manually\n    # need to find the binary stream and write the message in there.\n    # This is done separately so that most stream types will work as you\n    # would expect. Eg: you can write to StringIO for other cases.\n    if isinstance(out, (bytes, bytearray)):\n        binary_file = _find_binary_writer(file)\n        if binary_file is not None:\n            file.flush()\n            binary_file.write(out)\n            binary_file.flush()\n            return\n\n    # ANSI style code support. For no message or bytes, nothing happens.\n    # When outputting to a file instead of a terminal, strip codes.\n    elif should_strip_ansi(file, resolve_color_default(color)):\n        out = strip_ansi(out)\n\n    file.write(out)  # type: ignore\n    file.flush()",
+          "expr_new": "def echo(\n    message: object = None,\n    file: t.IO[t.Any] | None = None,\n    nl: bool = True,\n    err: bool = False,\n    color: bool | None = None,\n) -> None:\n    \"\"\"Print a message and newline to stdout or a file. This should be\n    used instead of :func:`print` because it provides better support\n    for different data, files, and environments.\n\n    Compared to :func:`print`, this does the following:\n\n    -   Ensures that the output encoding is not misconfigured on Linux.\n    -   Supports Unicode in the Windows console.\n    -   Supports writing to binary outputs, and supports writing bytes\n        to text outputs.\n    -   Removes ANSI color and style codes if the output does not look\n        like an interactive terminal.\n    -   Always flushes the output.\n\n    :param message: The string or bytes to output. Other objects are\n        converted to strings.\n    :param file: The file to write to. Defaults to ``stdout``.\n    :param err: Write to ``stderr`` instead of ``stdout``.\n    :param nl: Print a newline after the message. Enabled by default.\n    :param color: Force showing or hiding colors and other styles. By\n        default Click will remove color if the output does not look like\n        an interactive terminal.\n\n    .. versionchanged:: 8.5.0\n        Colorama is no longer used for color on Windows.\n\n    .. versionchanged:: 6.0\n        Support Unicode output on the Windows console. Click does not\n        modify ``sys.stdout``, so ``sys.stdout.write()`` and ``print()``\n        will still not support Unicode.\n\n    .. versionchanged:: 4.0\n        Added the ``color`` parameter.\n\n    .. versionadded:: 3.0\n        Added the ``err`` parameter.\n\n    .. versionchanged:: 2.0\n        Support colors on Windows if colorama is installed.\n    \"\"\"\n    if file is None:\n        if err:\n            file = _default_text_stderr()\n        else:\n            file = _default_text_stdout()\n\n        # There are no standard streams attached to write to. For example,\n        # pythonw on Windows.\n        if file is None:\n            return\n\n    match message:\n        case str() | bytes() | bytearray():\n            out = message\n        case None:\n            out = \"\"\n        case _:\n            out = str(message)\n\n    if nl:\n        if isinstance(out, str):\n            out += \"\\n\"\n        else:\n            out += b\"\\n\"\n\n    if not out:\n        file.flush()\n        return\n\n    # If there is a message and the value looks like bytes, we manually\n    # need to find the binary stream and write the message in there.\n    # This is done separately so that most stream types will work as you\n    # would expect. Eg: you can write to StringIO for other cases.\n    if isinstance(out, (bytes, bytearray)):\n        binary_file = _find_binary_writer(file)\n        if binary_file is not None:\n            file.flush()\n            binary_file.write(out)\n            binary_file.flush()\n            return\n\n    # ANSI style code support. For no message or bytes, nothing happens.\n    # When outputting to a file instead of a terminal, strip codes.\n    elif should_strip_ansi(file, resolve_color_default(color)):\n        out = strip_ansi(out)\n\n    file.write(out)  # type: ignore\n    file.flush()",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Match' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      }
+    ],
+    "history_diff": {
+      "base_rev": "HEAD~30",
+      "head_rev": "HEAD",
+      "changed_files": [
+        "src/click/__init__.py",
+        "src/click/_base_utils.py",
+        "src/click/_compat.py",
+        "src/click/_termui_impl.py",
+        "src/click/_textwrap.py",
+        "src/click/_utils.py",
+        "src/click/_winconsole.py",
+        "src/click/core.py",
+        "src/click/decorators.py",
+        "src/click/formatting.py",
+        "src/click/shell_completion.py",
+        "src/click/termui.py",
+        "src/click/types.py",
+        "src/click/utils.py"
+      ],
+      "expression_diffs": [
+        {
+          "file": "src/click/__init__.py",
+          "context": "__getattr__.if[0].test",
+          "lineno_old": 79,
+          "lineno_new": 80,
+          "verdict": {
+            "expr_old": "name == 'BaseCommand'",
+            "expr_new": "name == '__version__'",
+            "status": "UNSUPPORTED",
+            "reason": "Constant type 'str' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/__init__.py",
+          "context": "__getattr__.if[0].then.return[0]",
+          "lineno_old": 88,
+          "lineno_new": 90,
+          "verdict": {
+            "expr_old": "_BaseCommand",
+            "expr_new": "importlib.metadata.version('click')",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "ProgressBar.render_finish.if[0].test",
+          "lineno_old": 157,
+          "lineno_new": 146,
+          "verdict": {
+            "expr_old": "self.hidden or not self._is_atty",
+            "expr_new": "self._completed_intervals",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pager_contextmanager.if[3].test",
+          "lineno_old": 424,
+          "lineno_new": 482,
+          "verdict": {
+            "expr_old": "os.environ.get('TERM') in ('dumb', 'emacs')",
+            "expr_new": "resolved is None",
+            "status": "UNSUPPORTED",
+            "reason": "Comparison operator 'In' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pager_contextmanager.if[4].test",
+          "lineno_old": 426,
+          "lineno_new": 488,
+          "verdict": {
+            "expr_old": "WIN or sys.platform.startswith('os2')",
+            "expr_new": "use_tempfile",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pager_contextmanager.if[4].then.return[0]",
+          "lineno_old": 427,
+          "lineno_new": 489,
+          "verdict": {
+            "expr_old": "_tempfilepager(['more'], color)",
+            "expr_new": "_tempfilepager(cmd_path, cmd_params, color)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pager_contextmanager.return[0]",
+          "lineno_old": 428,
+          "lineno_new": 491,
+          "verdict": {
+            "expr_old": "_pipepager(['less'], color)",
+            "expr_new": "_pipepager(cmd_path, cmd_params, color)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pipepager.assign:cmd_name",
+          "lineno_old": 511,
+          "lineno_new": 568,
+          "verdict": {
+            "expr_old": "cmd_path.name",
+            "expr_new": "cmd_path.stem",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pipepager.assign:stdin",
+          "lineno_old": 539,
+          "lineno_new": 594,
+          "verdict": {
+            "expr_old": "t.cast(t.BinaryIO, c.stdin)",
+            "expr_new": "t.cast(t.TextIO, c.stdin)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pipepager.if[0].test",
+          "lineno_old": 485,
+          "lineno_new": 569,
+          "verdict": {
+            "expr_old": "not cmd_parts",
+            "expr_new": "WIN",
+            "status": "DIFFERENT",
+            "reason": "Distinguishing input verified by isolated Python replay.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "builtin-boundary",
+            "solver_candidate": {
+              "WIN": -100,
+              "cmd_parts": -100
+            },
+            "verified_witness": {
+              "WIN": -100,
+              "cmd_parts": -100
+            },
+            "replay_outcome": {
+              "inputs": {
+                "WIN": -100,
+                "cmd_parts": -100
+              },
+              "old_value_repr": "False",
+              "new_value_repr": "-100",
+              "old_exception": null,
+              "new_exception": null,
+              "diverged": true,
+              "error": null
+            },
+            "normalized_old": "not cmd_parts",
+            "normalized_new": "WIN",
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pipepager.if[1].test",
+          "lineno_old": 499,
+          "lineno_new": 576,
+          "verdict": {
+            "expr_old": "not cmd_filepath",
+            "expr_new": "color is None and cmd_name == 'less'",
+            "status": "UNSUPPORTED",
+            "reason": "Constant type 'str' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_tempfilepager.assign:f",
+          "lineno_old": 626,
+          "lineno_new": 651,
+          "verdict": {
+            "expr_old": "tempfile.NamedTemporaryFile(mode='wb', delete=False)",
+            "expr_new": "tempfile.NamedTemporaryFile(mode='w', encoding=encoding, errors='replace', delete=False)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Argument.get_error_hint.if[0].then.return[0]",
+          "lineno_old": 3764,
+          "lineno_new": 4360,
+          "verdict": {
+            "expr_old": "f\"'{self.make_metavar(ctx)}'\"",
+            "expr_new": "f\"'{self.get_help_spec(ctx)}'\"",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'JoinedStr' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Argument.get_error_hint.return[0]",
+          "lineno_old": 3765,
+          "lineno_new": 4361,
+          "verdict": {
+            "expr_old": "f\"'{self.human_readable_name}'\"",
+            "expr_new": "f\"'{self.spec}'\"",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'JoinedStr' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Argument.get_help_record.return[0]",
+          "lineno_old": 3760,
+          "lineno_new": 4356,
+          "verdict": {
+            "expr_old": "(self.make_metavar(ctx), self.help)",
+            "expr_new": "(self.get_help_spec(ctx), self.help or '')",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Tuple' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Command.format_arguments.assign:args",
+          "lineno_old": 1302,
+          "lineno_new": 1330,
+          "verdict": {
+            "expr_old": "[]",
+            "expr_new": "[param for param in self.get_params(ctx) if isinstance(param, Argument)]",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'List' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Command.format_arguments.if[0].test",
+          "lineno_old": 1308,
+          "lineno_new": 1332,
+          "verdict": {
+            "expr_old": "args",
+            "expr_new": "any((arg.help is not None for arg in args))",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Command.format_help_text.if[1].then.assign:text",
+          "lineno_old": 1280,
+          "lineno_new": 1303,
+          "verdict": {
+            "expr_old": "f'{_(text)} {label}' if text else label",
+            "expr_new": "f'{text} {label}' if text else label",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'JoinedStr' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Command.get_help_option_names.assign:all_names",
+          "lineno_old": 1179,
+          "lineno_new": 1209,
+          "verdict": {
+            "expr_old": "set(ctx.help_option_names)",
+            "expr_new": "dict.fromkeys(ctx.help_option_names)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Command.get_short_help_str.if[1].then.assign:text",
+          "lineno_old": 1247,
+          "lineno_new": 1270,
+          "verdict": {
+            "expr_old": "f'{_(text)} {_format_deprecated_label(self.deprecated)}'",
+            "expr_new": "f'{text} {_format_deprecated_label(self.deprecated)}'",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'JoinedStr' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Command.parse_args.return[0]",
+          "lineno_old": 1392,
+          "lineno_new": 1383,
+          "verdict": {
+            "expr_old": "args",
+            "expr_new": "self._parse_args(ctx, args)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.invoke.assign:args",
+          "lineno_old": 2008,
+          "lineno_new": 2445,
+          "verdict": {
+            "expr_old": "[*ctx._protected_args, *ctx.args]",
+            "expr_new": "ctx.args",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'List' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.invoke.if[0].test",
+          "lineno_old": 1997,
+          "lineno_new": 2435,
+          "verdict": {
+            "expr_old": "not ctx._protected_args",
+            "expr_new": "not ctx.args",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.resolve_command.assign:cmd",
+          "lineno_old": 2065,
+          "lineno_new": 2499,
+          "verdict": {
+            "expr_old": "self.get_command(ctx, cmd_name)",
+            "expr_new": "self.get_command(ctx, name)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.resolve_command.if[0].then.assign:cmd",
+          "lineno_old": 2071,
+          "lineno_new": 2504,
+          "verdict": {
+            "expr_old": "self.get_command(ctx, cmd_name)",
+            "expr_new": "self.get_command(ctx, name)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.resolve_command.if[1].test",
+          "lineno_old": 2079,
+          "lineno_new": 2506,
+          "verdict": {
+            "expr_old": "cmd is None and (not ctx.resilient_parsing)",
+            "expr_new": "cmd is None",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.resolve_command.if[1].then.if[0].test",
+          "lineno_old": 2080,
+          "lineno_new": 2507,
+          "verdict": {
+            "expr_old": "_split_opt(cmd_name)[0]",
+            "expr_new": "ctx.resilient_parsing",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Subscript' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Group.resolve_command.return[0]",
+          "lineno_old": 2083,
+          "lineno_new": 2522,
+          "verdict": {
+            "expr_old": "(cmd_name if cmd else None, cmd, args[1:])",
+            "expr_new": "(name, cmd, args[1:])",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Tuple' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.__init__.if[0].test",
+          "lineno_old": 2965,
+          "lineno_new": 3577,
+          "verdict": {
+            "expr_old": "help",
+            "expr_new": "prompt is True",
+            "status": "DIFFERENT",
+            "reason": "Distinguishing input verified by isolated Python replay.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "builtin-boundary",
+            "solver_candidate": {
+              "help": -100,
+              "prompt": -100
+            },
+            "verified_witness": {
+              "help": -100,
+              "prompt": -100
+            },
+            "replay_outcome": {
+              "inputs": {
+                "help": -100,
+                "prompt": -100
+              },
+              "old_value_repr": "-100",
+              "new_value_repr": "False",
+              "old_exception": null,
+              "new_exception": null,
+              "diverged": true,
+              "error": null
+            },
+            "normalized_old": "help",
+            "normalized_new": "prompt is True",
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.__init__.if[1].test",
+          "lineno_old": 2974,
+          "lineno_new": 3611,
+          "verdict": {
+            "expr_old": "prompt is True",
+            "expr_new": "count and self.default is UNSET",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option._parse_decls.if[1].test",
+          "lineno_old": 3269,
+          "lineno_new": 3886,
+          "verdict": {
+            "expr_old": "name is None",
+            "expr_new": "name is None or not name.isidentifier()",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_error_hint.if[0].test",
+          "lineno_old": 3224,
+          "lineno_new": 3818,
+          "verdict": {
+            "expr_old": "self.show_envvar and self.envvar is not None",
+            "expr_new": "self.show_envvar and self.envvar",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_extra.if[0].then.if[0].test",
+          "lineno_old": 3382,
+          "lineno_new": 3975,
+          "verdict": {
+            "expr_old": "envvar is None",
+            "expr_new": "not envvar and (self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_extra.if[0].then.if[1].test",
+          "lineno_old": 3390,
+          "lineno_new": 3982,
+          "verdict": {
+            "expr_old": "envvar is not None",
+            "expr_new": "envvar",
+            "status": "DIFFERENT",
+            "reason": "Distinguishing input verified by isolated Python replay.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "builtin-boundary",
+            "solver_candidate": {
+              "envvar": null
+            },
+            "verified_witness": {
+              "envvar": null
+            },
+            "replay_outcome": {
+              "inputs": {
+                "envvar": null
+              },
+              "old_value_repr": "False",
+              "new_value_repr": "None",
+              "old_exception": null,
+              "new_exception": null,
+              "diverged": true,
+              "error": null
+            },
+            "normalized_old": "envvar is not None",
+            "normalized_new": "envvar",
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_record.if[1].test",
+          "lineno_old": 3352,
+          "lineno_new": 3952,
+          "verdict": {
+            "expr_old": "self.secondary_opts",
+            "expr_new": "'envvars' in extra",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_record.if[2].test",
+          "lineno_old": 3359,
+          "lineno_new": 3956,
+          "verdict": {
+            "expr_old": "'envvars' in extra",
+            "expr_new": "'default' in extra",
+            "status": "UNSUPPORTED",
+            "reason": "Comparison operator 'In' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_record.if[3].test",
+          "lineno_old": 3363,
+          "lineno_new": 3958,
+          "verdict": {
+            "expr_old": "'default' in extra",
+            "expr_new": "'range' in extra",
+            "status": "UNSUPPORTED",
+            "reason": "Comparison operator 'In' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_record.if[4].test",
+          "lineno_old": 3365,
+          "lineno_new": 3960,
+          "verdict": {
+            "expr_old": "'range' in extra",
+            "expr_new": "'required' in extra",
+            "status": "UNSUPPORTED",
+            "reason": "Comparison operator 'In' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_record.if[5].test",
+          "lineno_old": 3367,
+          "lineno_new": 3963,
+          "verdict": {
+            "expr_old": "'required' in extra",
+            "expr_new": "extra_items",
+            "status": "UNSUPPORTED",
+            "reason": "Comparison operator 'In' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_record.return[0]",
+          "lineno_old": 3374,
+          "lineno_new": 3967,
+          "verdict": {
+            "expr_old": "(('; ' if any_prefix_is_slash else ' / ').join(rv), help)",
+            "expr_new": "(self.get_help_spec(ctx), help)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Tuple' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Parameter.__init__.if[1].test",
+          "lineno_old": 2352,
+          "lineno_new": 2834,
+          "verdict": {
+            "expr_old": "__debug__",
+            "expr_new": "help",
+            "status": "UNSUPPORTED",
+            "reason": "Dunder identifier '__debug__' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Parameter.consume_value.return[0]",
+          "lineno_old": 2520,
+          "lineno_new": 3042,
+          "verdict": {
+            "expr_old": "(value, source)",
+            "expr_new": "self._consume_value(ctx, opts)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Tuple' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Parameter.get_error_hint.assign:hint_list",
+          "lineno_old": 2824,
+          "lineno_new": 3426,
+          "verdict": {
+            "expr_old": "self.opts or [self.human_readable_name]",
+            "expr_new": "self.opts or [self.spec]",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Parameter.handle_parse_result.return[0]",
+          "lineno_old": 2809,
+          "lineno_new": 3320,
+          "verdict": {
+            "expr_old": "(value, args)",
+            "expr_new": "self._handle_parse_result(ctx, opts, args)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Tuple' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Parameter.to_info_dict.return[0]",
+          "lineno_old": 2386,
+          "lineno_new": 2877,
+          "verdict": {
+            "expr_old": "{'name': self.name, 'param_type_name': self.param_type_name, 'opts': self.opts, 'secondary_opts': self.secondary_opts, 'type': self.type.to_info_dict(), 'required': self.required, 'nargs': self.nargs, 'multiple': self.multiple, 'default': self._hide_unset(self.default), 'envvar': self.envvar}",
+            "expr_new": "{'name': self.name, 'param_type_name': self.param_type_name, 'opts': self.opts, 'secondary_opts': self.secondary_opts, 'type': self.type.to_info_dict(), 'required': self.required, 'nargs': self.nargs, 'multiple': self.multiple, 'default': self._hide_unset(self.default), 'envvar': self.envvar, 'help': self.help}",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Dict' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/formatting.py",
+          "context": "wrap_text.assign:wrapper",
+          "lineno_old": 65,
+          "lineno_new": 72,
+          "verdict": {
+            "expr_old": "TextWrapper(width, initial_indent=initial_indent, subsequent_indent=subsequent_indent, replace_whitespace=False)",
+            "expr_new": "TextWrapper(width, initial_indent=initial_indent, subsequent_indent=subsequent_indent, replace_whitespace=False, break_on_hyphens=False, break_long_words=False)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/termui.py",
+          "context": "edit.if[1].test",
+          "lineno_old": 895,
+          "lineno_new": 916,
+          "verdict": {
+            "expr_old": "isinstance(filename, str)",
+            "expr_new": "isinstance(filename, (str, os.PathLike))",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/types.py",
+          "context": "Path.coerce_path_result.if[0].test",
+          "lineno_old": 1136,
+          "lineno_new": 1122,
+          "verdict": {
+            "expr_old": "self.type is not None and (not isinstance(value, self.type))",
+            "expr_new": "path_type is not None and (not isinstance(value, path_type))",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/types.py",
+          "context": "Path.coerce_path_result.if[0].then.if[0].else.if[0].test",
+          "lineno_old": 1139,
+          "lineno_new": 1125,
+          "verdict": {
+            "expr_old": "self.type is bytes",
+            "expr_new": "path_type is bytes",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/types.py",
+          "context": "Path.coerce_path_result.if[0].then.if[0].test",
+          "lineno_old": 1137,
+          "lineno_new": 1123,
+          "verdict": {
+            "expr_old": "self.type is str",
+            "expr_new": "path_type is str",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Attribute' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/types.py",
+          "context": "Path.coerce_path_result.return[0]",
+          "lineno_old": 1144,
+          "lineno_new": 1130,
+          "verdict": {
+            "expr_old": "value",
+            "expr_new": "t.cast('_PathT_co', rv)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/utils.py",
+          "context": "_make_default_short_help.assign:words",
+          "lineno_old": 74,
+          "lineno_new": 63,
+          "verdict": {
+            "expr_old": "help.split()",
+            "expr_new": "help.partition('\\n\\n')[0].split()",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/utils.py",
+          "context": "_make_default_short_help.if[0].test",
+          "lineno_old": 70,
+          "lineno_new": 66,
+          "verdict": {
+            "expr_old": "paragraph_end != -1",
+            "expr_new": "words and words[0] == '\\x08'",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Subscript' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/utils.py",
+          "context": "_make_default_short_help.if[2].test",
+          "lineno_old": 80,
+          "lineno_new": 84,
+          "verdict": {
+            "expr_old": "words[0] == '\\x08'",
+            "expr_new": "len(text) <= max_length",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Subscript' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/click/utils.py",
+          "context": "_make_default_short_help.return[0]",
+          "lineno_old": 112,
+          "lineno_new": 95,
+          "verdict": {
+            "expr_old": "' '.join(words[:i]) + '...'",
+            "expr_new": "textwrap.shorten(text, max_length, placeholder='...', break_on_hyphens=False)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        }
+      ],
+      "regression_candidates": [
+        {
+          "file": "src/click/_termui_impl.py",
+          "context": "_pipepager.if[0].test",
+          "lineno_new": 569,
+          "expr_old": "not cmd_parts",
+          "expr_new": "WIN",
+          "verified_witness": {
+            "WIN": -100,
+            "cmd_parts": -100
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.__init__.if[0].test",
+          "lineno_new": 3577,
+          "expr_old": "help",
+          "expr_new": "prompt is True",
+          "verified_witness": {
+            "help": -100,
+            "prompt": -100
+          }
+        },
+        {
+          "file": "src/click/core.py",
+          "context": "Option.get_help_extra.if[0].then.if[1].test",
+          "lineno_new": 3982,
+          "expr_old": "envvar is not None",
+          "expr_new": "envvar",
+          "verified_witness": {
+            "envvar": null
+          }
+        }
+      ]
+    }
+  },
+  "pluggy": {
+    "head": "0484f3b",
+    "base": "2edab5e",
+    "verify_refactor_counts": {
+      "UNSUPPORTED": 4
+    },
+    "verify_refactor_items": [
+      {
+        "file": "src/pluggy/_decorators.py",
+        "function": "varnames",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def varnames(\n    func: object, *, legacy_noself: bool = False\n) -> tuple[tuple[str, ...], tuple[str, ...]]:\n    \"\"\"Return tuple of positional and keyword parameter names for a callable.\n\n    In case of a class, its ``__init__`` method is considered.\n    For bound methods, the already-bound first parameter is not included.\n    For unbound methods with a dotted ``__qualname__``, the first parameter is\n    stripped only if its name is a known implicit name (``self``, ``cls``).\n    Keyword-only parameters are not included.\n\n    :param legacy_noself:\n        If ``True``, support hookspec classes whose methods omit ``self``.\n        When the function looks like a class method but has no implicit first\n        parameter, a :class:`DeprecationWarning` is emitted.\n    \"\"\"\n    is_bound = False\n    if inspect.isclass(func):\n        try:\n            func = func.__init__\n        except AttributeError:  # pragma: no cover - pypy special case\n            return (), ()\n        is_bound = True\n    elif not inspect.isroutine(func):  # callable object?\n        try:\n            # Not a `callable()` check: the `__call__` attribute itself is\n            # wanted, so that its signature can be inspected below.\n            func = getattr(func, \"__call__\", func)  # noqa: B004\n        except Exception:  # pragma: no cover - pypy special case\n            return (), ()\n\n    # Track bound methods before unwrapping, since __func__ loses that info.\n    if inspect.ismethod(func):\n        is_bound = True\n    func = inspect.unwrap(func)  # type: ignore[arg-type]\n    if inspect.ismethod(func):\n        is_bound = True\n        func = func.__func__\n\n    try:\n        code: types.CodeType = func.__code__  # type: ignore[attr-defined]\n        defaults: tuple[object, ...] | None = func.__defaults__  # type: ignore[attr-defined]\n        qualname: str = func.__qualname__  # type: ignore[attr-defined]\n    except AttributeError:  # pragma: no cover\n        return (), ()\n\n    # Get positional argument names (positional-only + positional-or-keyword)\n    args: tuple[str, ...] = code.co_varnames[: code.co_argcount]\n\n    # Determine which args have defaults\n    kwargs: tuple[str, ...]\n    if defaults:\n        index = -len(defaults)\n        args, kwargs = args[:index], args[index:]\n    else:\n        kwargs = ()\n\n    # Strip implicit instance/class arg.\n    # Check if this looks like a method defined in a class by examining the\n    # qualname after the last \"<locals>.\" segment (if any). A remaining dot\n    # means it's a class method (e.g. \"MyClass.method\" or\n    # \"func.<locals>.MyClass.method\"), not just a nested function.\n    _tail = qualname.rsplit(\"<locals>.\", maxsplit=1)[-1]\n    _is_class_method = \".\" in _tail\n    if args:\n        if is_bound or (_is_class_method and args[0] in _IMPLICIT_NAMES):\n            args = args[1:]\n        elif _is_class_method and legacy_noself and _tail not in _NOSELF_WARN_SUPPRESS:\n            warnings.warn(\n                f\"{qualname} is a method but its first parameter\"\n                f\" {args[0]!r} is not 'self'.\"\n                f\" Add 'self' as the first parameter or use @staticmethod.\"\n                f\" This will become an error in a future version of pluggy.\",\n                DeprecationWarning,\n                stacklevel=2,\n            )\n\n    return args, kwargs",
+          "expr_new": "def varnames(\n    func: object, *, legacy_noself: bool = False, is_staticmethod: bool = False\n) -> tuple[tuple[str, ...], tuple[str, ...]]:\n    \"\"\"Return tuple of positional and keyword parameter names for a callable.\n\n    In case of a class, its ``__init__`` method is considered.\n    For bound methods, the already-bound first parameter is not included.\n    For unbound methods with a dotted ``__qualname__``, the first parameter is\n    stripped only if its name is a known implicit name (``self``, ``cls``).\n    Keyword-only parameters are not included.\n\n    :param legacy_noself:\n        If ``True``, support hookspec classes whose methods omit ``self``.\n        When the function looks like a class method but has no implicit first\n        parameter, a :class:`DeprecationWarning` is emitted.\n    :param is_staticmethod:\n        If ``True``, ``func`` was obtained from a :class:`staticmethod`, so its\n        first parameter is never implicit, whatever its name.\n    \"\"\"\n    is_bound = False\n    if inspect.isclass(func):\n        try:\n            func = func.__init__\n        except AttributeError:  # pragma: no cover - pypy special case\n            return (), ()\n        is_bound = True\n    elif not inspect.isroutine(func):  # callable object?\n        try:\n            # Not a `callable()` check: the `__call__` attribute itself is\n            # wanted, so that its signature can be inspected below.\n            func = getattr(func, \"__call__\", func)  # noqa: B004\n        except Exception:  # pragma: no cover - pypy special case\n            return (), ()\n\n    # Track bound methods before unwrapping, since __func__ loses that info.\n    if inspect.ismethod(func):\n        is_bound = True\n    func = inspect.unwrap(func)  # type: ignore[arg-type]\n    if inspect.ismethod(func):\n        is_bound = True\n        func = func.__func__\n\n    try:\n        code: types.CodeType = func.__code__\n        defaults: tuple[object, ...] | None = func.__defaults__\n        qualname: str = func.__qualname__\n    except AttributeError:  # pragma: no cover\n        return (), ()\n\n    # Get positional argument names (positional-only + positional-or-keyword)\n    args: tuple[str, ...] = code.co_varnames[: code.co_argcount]\n\n    # Determine which args have defaults\n    kwargs: tuple[str, ...]\n    if defaults:\n        index = -len(defaults)\n        args, kwargs = args[:index], args[index:]\n    else:\n        kwargs = ()\n\n    # Strip implicit instance/class arg.\n    # Check if this looks like a method defined in a class by examining the\n    # qualname after the last \"<locals>.\" segment (if any). A remaining dot\n    # means it's a class method (e.g. \"MyClass.method\" or\n    # \"func.<locals>.MyClass.method\"), not just a nested function.\n    _tail = qualname.rsplit(\"<locals>.\", maxsplit=1)[-1]\n    _is_class_method = \".\" in _tail and not is_staticmethod\n    if args:\n        if is_bound or (_is_class_method and args[0] in _IMPLICIT_NAMES):\n            args = args[1:]\n        elif _is_class_method and legacy_noself and _tail not in _NOSELF_WARN_SUPPRESS:\n            warnings.warn(\n                f\"{qualname} is a method but its first parameter\"\n                f\" {args[0]!r} is not 'self'.\"\n                f\" Add 'self' as the first parameter or use @staticmethod.\"\n                f\" This will become an error in a future version of pluggy.\",\n                DeprecationWarning,\n                stacklevel=2,\n            )\n\n    return args, kwargs",
+          "status": "UNSUPPORTED",
+          "reason": "Variadic or keyword-only parameters are not supported.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/pluggy/_tracing.py",
+        "function": "_render_value",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "_safe_repr(obj) if isinstance(obj, (enum.Enum, os.PathLike)) else (_safe_str(obj) if len(obj.splitlines()) > 1 else _safe_str(obj) if _is_plain_token(obj) else _safe_repr(obj)) if isinstance(obj, str) else _safe_str(obj)",
+          "expr_new": "_safe_repr(obj) if issubclass(type(obj), (enum.Enum, os.PathLike)) else (_safe_str(cast(str, obj)) if len(cast(str, obj).splitlines()) > 1 or _is_plain_token(cast(str, obj)) else _safe_repr(cast(str, obj))) if issubclass(type(obj), str) else _safe_str(obj)",
+          "status": "UNSUPPORTED",
+          "reason": "AST construct 'Call' is outside the supported subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/pluggy/_tracing.py",
+        "function": "_safe_repr",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _safe_repr(obj: object) -> str:\n    \"\"\"``repr(obj)`` for tracing, with a failing ``__repr__`` rendered, not raised.\n\n    The result has lone surrogates escaped, so any text writer accepts it.\n    \"\"\"\n    try:\n        text = repr(obj)\n    except Exception as exc:\n        text = _describe_failure(exc, obj, \"repr\")\n    return _escape_surrogates(text)",
+          "expr_new": "def _safe_repr(obj: object) -> str:\n    return _safe(repr, obj, \"repr\")",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Try' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      },
+      {
+        "file": "src/pluggy/_tracing.py",
+        "function": "_safe_str",
+        "classification": "UNSUPPORTED",
+        "verdict": {
+          "expr_old": "def _safe_str(obj: object) -> str:\n    \"\"\"``str(obj)`` for tracing, with a failing ``__str__`` rendered, not raised.\n\n    The result has lone surrogates escaped, so any text writer accepts it.\n    \"\"\"\n    try:\n        text = str(obj)\n    except Exception as exc:\n        text = _describe_failure(exc, obj, \"str\")\n    return _escape_surrogates(text)",
+          "expr_new": "def _safe_str(obj: object) -> str:\n    return _safe(str, obj, \"str\")",
+          "status": "UNSUPPORTED",
+          "reason": "Statement 'Try' is outside the pure liftable function subset.",
+          "assumptions": {
+            "var_types": {},
+            "int_bounds": null
+          },
+          "solver_backend": "none",
+          "solver_candidate": null,
+          "verified_witness": null,
+          "replay_outcome": null,
+          "normalized_old": null,
+          "normalized_new": null,
+          "schema_version": "1.0.0"
+        }
+      }
+    ],
+    "history_diff": {
+      "base_rev": "HEAD~30",
+      "head_rev": "HEAD",
+      "changed_files": [
+        "src/pluggy/_decorators.py",
+        "src/pluggy/_impl.py",
+        "src/pluggy/_manager.py",
+        "src/pluggy/_tracing.py"
+      ],
+      "expression_diffs": [
+        {
+          "file": "src/pluggy/_decorators.py",
+          "context": "varnames.assign:_is_class_method",
+          "lineno_old": 311,
+          "lineno_new": 314,
+          "verdict": {
+            "expr_old": "'.' in _tail",
+            "expr_new": "'.' in _tail and (not is_staticmethod)",
+            "status": "UNSUPPORTED",
+            "reason": "Comparison operator 'In' is not supported.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_manager.py",
+          "context": "PluginManager.list_plugin_distinfo.return[0]",
+          "lineno_old": 539,
+          "lineno_new": 552,
+          "verdict": {
+            "expr_old": "[(plugin, DistFacade(dist)) for plugin, dist in self._plugin_distinfo]",
+            "expr_new": "[(plugin, DistFacade(dist)) for plugin, dist in self.list_plugin_distributions()]",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'ListComp' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_manager.py",
+          "context": "PluginManager.list_plugin_distributions.return[0]",
+          "lineno_old": 549,
+          "lineno_new": 565,
+          "verdict": {
+            "expr_old": "list(self._plugin_distinfo)",
+            "expr_new": "[(self._name2plugin[name], dist) for name, dist in self._name2dist.items()]",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_manager.py",
+          "context": "PluginManager.unregister.if[3].test",
+          "lineno_old": 320,
+          "lineno_new": 330,
+          "verdict": {
+            "expr_old": "self._name2plugin.get(name) is not None",
+            "expr_new": "not self.is_blocked(name)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "TagTracer._format_message.if[0].test",
+          "lineno_old": 97,
+          "lineno_new": 95,
+          "verdict": {
+            "expr_old": "isinstance(args[-1], dict)",
+            "expr_new": "issubclass(type(args[-1]), dict)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "TagTracer._format_message.if[0].then.assign:extra",
+          "lineno_old": 98,
+          "lineno_new": 96,
+          "verdict": {
+            "expr_old": "args[-1]",
+            "expr_new": "cast(dict[str, object], args[-1])",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Subscript' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_render_value.if[0].test",
+          "lineno_old": 64,
+          "lineno_new": 75,
+          "verdict": {
+            "expr_old": "isinstance(obj, (enum.Enum, os.PathLike))",
+            "expr_new": "issubclass(cls, (enum.Enum, os.PathLike))",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_render_value.if[1].test",
+          "lineno_old": 66,
+          "lineno_new": 77,
+          "verdict": {
+            "expr_old": "isinstance(obj, str)",
+            "expr_new": "issubclass(cls, str)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_render_value.if[1].then.if[0].test",
+          "lineno_old": 67,
+          "lineno_new": 79,
+          "verdict": {
+            "expr_old": "len(obj.splitlines()) > 1",
+            "expr_new": "len(text.splitlines()) > 1 or _is_plain_token(text)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_render_value.if[1].then.if[0].then.return[0]",
+          "lineno_old": 68,
+          "lineno_new": 80,
+          "verdict": {
+            "expr_old": "_safe_str(obj)",
+            "expr_new": "_safe_str(text)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_render_value.if[1].then.return[0]",
+          "lineno_old": 71,
+          "lineno_new": 81,
+          "verdict": {
+            "expr_old": "_safe_repr(obj)",
+            "expr_new": "_safe_repr(text)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_safe_repr.return[0]",
+          "lineno_old": 84,
+          "lineno_new": 57,
+          "verdict": {
+            "expr_old": "_escape_surrogates(text)",
+            "expr_new": "_safe(repr, obj, 'repr')",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/pluggy/_tracing.py",
+          "context": "_safe_str.return[0]",
+          "lineno_old": 48,
+          "lineno_new": 53,
+          "verdict": {
+            "expr_old": "_escape_surrogates(text)",
+            "expr_new": "_safe(str, obj, 'str')",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        }
+      ],
+      "regression_candidates": []
+    }
+  },
+  "itsdangerous": {
+    "head": "672971d",
+    "base": "060bb1c",
+    "verify_refactor_counts": {},
+    "verify_refactor_items": [],
+    "history_diff": {
+      "base_rev": "HEAD~30",
+      "head_rev": "HEAD",
+      "changed_files": [
+        "src/itsdangerous/__init__.py",
+        "src/itsdangerous/serializer.py",
+        "src/itsdangerous/timed.py"
+      ],
+      "expression_diffs": [
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "context": "if[0].else.assign:_TSerialized",
+          "lineno_old": 23,
+          "lineno_new": 21,
+          "verdict": {
+            "expr_old": "t.TypeVar('_TSerialized', bound=t.Union[str, bytes])",
+            "expr_new": "t.TypeVar('_TSerialized', bound=str | bytes)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        },
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "context": "if[0].then.assign:_TSerialized",
+          "lineno_old": 18,
+          "lineno_new": 18,
+          "verdict": {
+            "expr_old": "te.TypeVar('_TSerialized', bound=t.Union[str, bytes], default=t.Union[str, bytes])",
+            "expr_new": "te.TypeVar('_TSerialized', bound=str | bytes, default=str | bytes)",
+            "status": "UNSUPPORTED",
+            "reason": "AST construct 'Call' is outside the supported subset.",
+            "assumptions": {
+              "var_types": {},
+              "int_bounds": null
+            },
+            "solver_backend": "none",
+            "solver_candidate": null,
+            "verified_witness": null,
+            "replay_outcome": null,
+            "normalized_old": null,
+            "normalized_new": null,
+            "schema_version": "1.0.0"
+          }
+        }
+      ],
+      "regression_candidates": []
+    }
+  }
+}
