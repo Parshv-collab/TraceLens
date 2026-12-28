@@ -972,34 +972,30 @@ def analyze_flakiness(
                 env_overrides["PYTHONHASHSEED"] = hash_seed
             env = redactor.sanitize_env(overrides=env_overrides)
 
+            from tracelens._frozen import python_module_cmd, python_script_cmd
             if chosen_runner == "pytest":
                 xml_path = os.path.join(tmp_dir, f"junit_{run_idx}.xml")
-                cmd = [
-                    sys.executable,
-                    "-B",
-                    "-m",
+                cmd = python_module_cmd(
                     "pytest",
                     f"--junitxml={xml_path}",
                     "-o",
                     f"cache_dir={pytest_cache_dir}",
                     "--no-header",
                     "-q",
-                ]
+                )
                 if test_filter is not None:
                     cmd.extend(["-k", test_filter])
                 cmd.extend(["--", tests_abs])
             else:
                 out_json_path = os.path.join(tmp_dir, f"unittest_{run_idx}.json")
-                cmd = [
-                    sys.executable,
-                    "-B",
-                    "-c",
+                cmd = python_script_cmd(
                     _UNITTEST_RUNNER_CODE,
                     root_real,
                     tests_abs,
                     out_json_path,
                     test_filter or "",
-                ]
+                    isolated=False,
+                )
 
             try:
                 proc = subprocess.run(

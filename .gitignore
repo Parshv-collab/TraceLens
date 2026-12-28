@@ -51,3 +51,9 @@ dist-ssr/
 *.p12
 *credentials*.json
 *secrets*.json
+
+# Compiled desktop sidecars and PyInstaller intermediate directories
+desktop/src-tauri/binaries/tracelens-engine*
+packaging/pyinstaller/build/
+packaging/pyinstaller/dist/
+*.spec.bak

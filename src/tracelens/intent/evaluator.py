@@ -99,9 +99,10 @@ def _check_postcondition(
         return False, f"Invalid postcondition inputs: {exc}"
 
     lim = ResourceLimits(timeout_s=3.0, max_memory_mb=128)
+    from tracelens._frozen import python_script_cmd
     try:
         proc = subprocess.run(
-            [sys.executable, "-B", "-I", "-c", script, payload],
+            python_script_cmd(script, payload, isolated=True),
             capture_output=True,
             text=True,
             timeout=lim.timeout_s,

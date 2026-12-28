@@ -213,17 +213,15 @@ def build_coverage_details(
         out_path = os.path.join(tmp, "cov.json")
         pp = os.pathsep.join(p for p in (src_root, os.environ.get("PYTHONPATH", "")) if p)
         env = policy.sanitize_env(overrides={"PYTHONPATH": pp, "PYTHONPYCACHEPREFIX": tmp})
-        cmd = [
-            sys.executable,
-            "-B",
-            "-m",
+        from tracelens._frozen import python_module_cmd
+        cmd = python_module_cmd(
             "tracelens.mutation.coverage",
             root_real,
             tests_dir,
             src,
             out_path,
             chosen,
-        ]
+        )
         proc = subprocess.run(
             cmd,
             cwd=root_real,

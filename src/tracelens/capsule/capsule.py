@@ -291,9 +291,10 @@ def replay_capsule(
             env = RedactionPolicy().sanitize_env(
                 overrides={"PYTHONPATH": f"{effective_repo_root}:{effective_repo_root}/src"}
             )
+            from tracelens._frozen import python_module_cmd
             try:
                 proc = subprocess.run(
-                    [sys.executable, "-B", "-m", "pytest", "-q", "--no-header", str(tf)],
+                    python_module_cmd("pytest", "-q", "--no-header", str(tf)),
                     cwd=effective_repo_root,
                     env=env,
                     capture_output=True,

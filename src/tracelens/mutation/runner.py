@@ -190,15 +190,18 @@ def _run_one(
             if cache_root
             else []
         )
+        from tracelens._frozen import python_module_cmd
         if tests == "ALL" or len(tests) > 300:
-            cmd = [sys.executable, "-B", "-m", "pytest", "-x", "-q", "--no-header", *cache_opts, tests_dir]
+            cmd = python_module_cmd("pytest", "-x", "-q", "--no-header", *cache_opts, tests_dir)
         else:
-            cmd = [sys.executable, "-B", "-m", "pytest", "-x", "-q", "--no-header", *cache_opts, *tests]
+            cmd = python_module_cmd("pytest", "-x", "-q", "--no-header", *cache_opts, *tests)
     else:
+        from tracelens._frozen import python_module_cmd
         top = "." if os.path.isfile(os.path.join(work_dir, tests_dir, "__init__.py")) else tests_dir
         disc = ["discover", "-f", "-s", tests_dir, "-t", top]
-        cmd = [sys.executable, "-B", "-m", "unittest"] + (
-            disc if tests == "ALL" or len(tests) > 300 else ["-f", *tests]
+        cmd = python_module_cmd(
+            "unittest",
+            *(disc if tests == "ALL" or len(tests) > 300 else ["-f", *tests]),
         )
     lim = ResourceLimits(timeout_s=timeout, max_memory_mb=512)
 

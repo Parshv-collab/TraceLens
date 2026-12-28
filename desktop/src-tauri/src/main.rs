@@ -4,7 +4,7 @@ fn main() {
     #[cfg(feature = "tauri-native")]
     {
         tracelens_desktop_lib::native::run_tauri_app(
-            tracelens_desktop_lib::BackendConfig::default(),
+            tracelens_desktop_lib::BackendConfig::for_runtime(),
         );
     }
 

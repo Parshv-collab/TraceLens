@@ -6,6 +6,7 @@ use std::process::{Child, Command, Stdio};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackendConfig {
     pub python_bin: String,
+    pub sidecar_bin: Option<String>,
     pub host: String,
     pub port: u16,
     pub db_path: Option<String>,
@@ -16,10 +17,53 @@ impl Default for BackendConfig {
     fn default() -> Self {
         Self {
             python_bin: "python3".to_string(),
+            sidecar_bin: None,
             host: "127.0.0.1".to_string(),
             port: 0,
             db_path: None,
             api_token_env_override: None,
+        }
+    }
+}
+
+/// Locate the bundled `tracelens-engine` sidecar binary next to the current executable, if present.
+pub fn resolve_bundled_sidecar() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let candidates = if cfg!(windows) {
+        vec![
+            "tracelens-engine.exe",
+            "tracelens-engine-x86_64-pc-windows-msvc.exe",
+            "tracelens-engine-aarch64-pc-windows-msvc.exe",
+        ]
+    } else if cfg!(target_os = "macos") {
+        vec![
+            "tracelens-engine",
+            "tracelens-engine-aarch64-apple-darwin",
+            "tracelens-engine-x86_64-apple-darwin",
+        ]
+    } else {
+        vec![
+            "tracelens-engine",
+            "tracelens-engine-x86_64-unknown-linux-gnu",
+            "tracelens-engine-aarch64-unknown-linux-gnu",
+        ]
+    };
+    for name in candidates {
+        let p = dir.join(name);
+        if p.is_file() {
+            return Some(p.to_string_lossy().into_owned());
+        }
+    }
+    None
+}
+
+impl BackendConfig {
+    /// Build configuration preferring a bundled sidecar binary, falling back to `python3 -m tracelens`.
+    pub fn for_runtime() -> Self {
+        Self {
+            sidecar_bin: resolve_bundled_sidecar(),
+            ..Self::default()
         }
     }
 }
@@ -45,10 +89,14 @@ pub fn is_loopback_host(host: &str) -> bool {
 /// strictly through the child environment variable `TRACELENS_API_TOKEN` and is NEVER
 /// placed in CLI `argv`.
 pub fn spawn_backend_command(cfg: &BackendConfig) -> Command {
-    let mut cmd = Command::new(&cfg.python_bin);
-    cmd.arg("-m")
-        .arg("tracelens")
-        .arg("serve")
+    let mut cmd = if let Some(ref sidecar) = cfg.sidecar_bin {
+        Command::new(sidecar)
+    } else {
+        let mut c = Command::new(&cfg.python_bin);
+        c.arg("-m").arg("tracelens");
+        c
+    };
+    cmd.arg("serve")
         .arg("--host")
         .arg(&cfg.host)
         .arg("--port")
@@ -114,8 +162,10 @@ impl BackendProcess {
     /// Spawns the backend process, waits for the flushed JSON handshake line on stdout,
     /// and returns a managed `BackendProcess`. Kills the child cleanly if startup fails.
     pub fn spawn(cfg: &BackendConfig) -> Result<Self, String> {
-        if cfg.python_bin.trim().is_empty() {
-            return Err("python_bin must not be empty".to_string());
+        if cfg.sidecar_bin.as_deref().map(str::trim).unwrap_or("").is_empty()
+            && cfg.python_bin.trim().is_empty()
+        {
+            return Err("python_bin or sidecar_bin must not be empty".to_string());
         }
         if !is_loopback_host(&cfg.host) {
             return Err(format!(
@@ -312,6 +362,7 @@ mod tests {
         let secret_token = "super-secret-bearer-token-value-12345";
         let cfg = BackendConfig {
             python_bin: "/opt/tracelens/.venv/bin/python".to_string(),
+            sidecar_bin: None,
             host: "127.0.0.1".to_string(),
             port: 8765,
             db_path: Some("/tmp/tracelens-test.db".to_string()),
@@ -491,6 +542,7 @@ sleep 30
 
         let cfg = BackendConfig {
             python_bin: script_path.to_string_lossy().into_owned(),
+            sidecar_bin: None,
             host: "127.0.0.1".to_string(),
             port: 0,
             db_path: None,
@@ -508,5 +560,19 @@ sleep 30
         assert!(!proc_handle.is_running().unwrap());
 
         let _ = fs::remove_file(&script_path);
+    }
+
+    #[test]
+    fn spawn_backend_command_uses_sidecar_when_configured() {
+        let cfg = BackendConfig {
+            sidecar_bin: Some("/usr/bin/tracelens-engine".to_string()),
+            host: "127.0.0.1".to_string(),
+            port: 9000,
+            ..BackendConfig::default()
+        };
+        let cmd = spawn_backend_command(&cfg);
+        assert_eq!(cmd.get_program(), OsStr::new("/usr/bin/tracelens-engine"));
+        let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args, vec!["serve", "--host", "127.0.0.1", "--port", "9000", "--print-handshake"]);
     }
 }

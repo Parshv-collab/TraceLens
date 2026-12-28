@@ -268,9 +268,10 @@ def replay_in_subprocess(
         separators=(",", ":"),
     )
     preexec = make_posix_rlimit_preexec(lim)
+    from tracelens._frozen import python_script_cmd
     try:
         proc = subprocess.run(
-            [sys.executable, "-B", "-I", "-c", _REPLAY_SCRIPT, payload],
+            python_script_cmd(_REPLAY_SCRIPT, payload, isolated=True),
             capture_output=True,
             text=True,
             errors="replace",
@@ -334,9 +335,10 @@ def replay_function_in_subprocess(
         separators=(",", ":"),
     )
     preexec = make_posix_rlimit_preexec(lim)
+    from tracelens._frozen import python_script_cmd
     try:
         proc = subprocess.run(
-            [sys.executable, "-B", "-I", "-c", _FUNC_REPLAY_SCRIPT, payload],
+            python_script_cmd(_FUNC_REPLAY_SCRIPT, payload, isolated=True),
             capture_output=True,
             text=True,
             errors="replace",

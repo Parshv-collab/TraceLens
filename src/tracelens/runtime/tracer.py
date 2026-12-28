@@ -669,18 +669,30 @@ def run_traced(
         )
 
         try:
-            cmd = [
-                sys.executable,
-                "-B",
-                "-m",
-                "tracelens.runtime.tracer",
-                root,
-                entry_path,
-                trace_output_path,
-                str(lim.max_events),
-                "1" if trace_threads else "0",
-                *(args or []),
-            ]
+            if getattr(sys, "frozen", False):
+                cmd = [
+                    sys.executable,
+                    "--internal-trace-child",
+                    root,
+                    entry_path,
+                    trace_output_path,
+                    str(lim.max_events),
+                    "1" if trace_threads else "0",
+                    *(args or []),
+                ]
+            else:
+                cmd = [
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "tracelens.runtime.tracer",
+                    root,
+                    entry_path,
+                    trace_output_path,
+                    str(lim.max_events),
+                    "1" if trace_threads else "0",
+                    *(args or []),
+                ]
             if interactive:
                 process = subprocess.run(cmd, cwd=root, env=environment)
                 exit_status = process.returncode
@@ -793,7 +805,8 @@ def run_traced(
     )
 
 
-if __name__ == "__main__":
+def _cli_trace_child_main(argv: list[str]) -> int:
+    """Entrypoint for isolated child tracing (supports both python -m and frozen sidecar)."""
     cfg_path = os.environ.get("TRACELENS_TRACE_CONFIG")
     trace_lines_flag = False
     max_trans_fn = 50
@@ -828,13 +841,18 @@ if __name__ == "__main__":
             pass
 
     _trace_child(
-        sys.argv[1],
-        sys.argv[2],
-        sys.argv[3],
-        int(sys.argv[4]),
-        sys.argv[5] == "1",
-        sys.argv[6:],
+        argv[0],
+        argv[1],
+        argv[2],
+        int(argv[3]),
+        argv[4] == "1",
+        argv[5:],
         trace_lines=trace_lines_flag,
         max_transitions_per_fn=max_trans_fn,
         policy=pol,
     )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli_trace_child_main(sys.argv[1:]))

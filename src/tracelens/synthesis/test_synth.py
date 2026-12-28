@@ -237,8 +237,9 @@ def _eval_callable_in_subprocess(
         "init_kw": init_kw,
         "kw": method_kw,
     }
+    from tracelens._frozen import python_script_cmd
     proc = subprocess.run(
-        [sys.executable, "-B", "-c", script, json.dumps(payload)],
+        python_script_cmd(script, json.dumps(payload), isolated=False),
         cwd=work_dir,
         env=env,
         capture_output=True,
@@ -261,20 +262,18 @@ def _run_test_file(work_dir: str, test_file: str, framework: str, src_dir: str) 
         overrides={"PYTHONPATH": pp, "PYTHONPYCACHEPREFIX": cache_dir}
     )
     lim = ResourceLimits(timeout_s=10.0, max_memory_mb=512)
+    from tracelens._frozen import python_module_cmd
     if framework == "pytest":
-        cmd = [
-            sys.executable,
-            "-B",
-            "-m",
+        cmd = python_module_cmd(
             "pytest",
             "-q",
             "--no-header",
             "-o",
             f"cache_dir={cache_dir}/pytest",
             test_file,
-        ]
+        )
     else:
-        cmd = [sys.executable, "-B", "-m", "unittest", test_file]
+        cmd = python_module_cmd("unittest", test_file)
     proc = subprocess.run(
         cmd,
         cwd=work_dir,

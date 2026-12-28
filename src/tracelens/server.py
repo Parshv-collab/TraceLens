@@ -1113,9 +1113,10 @@ class TraceLensRequestHandler(BaseHTTPRequestHandler):
             )
             preexec = make_posix_rlimit_preexec(limits)
 
+            from tracelens._frozen import tracelens_cli_cmd
             try:
                 proc = subprocess.run(
-                    [sys.executable, "-m", "tracelens", *args],
+                    tracelens_cli_cmd(*args),
                     cwd=validated_cwd,
                     env=env,
                     stdin=subprocess.DEVNULL,
