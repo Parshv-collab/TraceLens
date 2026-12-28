@@ -97,11 +97,16 @@ def test_string_semantics_z3_and_replay_counterexamples():
     v_unk = compare_expressions("s.strip().upper()", "s.upper().strip()", assumptions=dom)
     assert v_unk.status == VerdictStatus.UNKNOWN
 
-    # With explicit bounded_exhaustive=True, finite domain equivalence is recorded in domain_summary
-    dom_ex = DomainAssumption(var_types={"s": "str"}, allow_str_container=True, bounded_exhaustive=True)
+    # Even with bounded_exhaustive=True, sampling strings up to str_max_len=32 is NOT exhaustive -> UNKNOWN
+    dom_ex = DomainAssumption(var_types={"s": "str"}, allow_str_container=True, str_max_len=32, bounded_exhaustive=True)
     v_ex = compare_expressions("s.strip().upper()", "s.upper().strip()", assumptions=dom_ex)
-    assert v_ex.status == VerdictStatus.EQUIVALENT
+    assert v_ex.status == VerdictStatus.UNKNOWN
     assert "bounded_exhaustive=True" in v_ex.domain_summary
+
+    # When str_max_len=0, the entire domain is {""}, which is genuinely exhaustively verified -> EQUIVALENT
+    dom_empty = DomainAssumption(var_types={"s": "str"}, allow_str_container=True, str_max_len=0)
+    v_empty = compare_expressions("s.strip().upper()", "s.upper().strip()", assumptions=dom_empty)
+    assert v_empty.status == VerdictStatus.EQUIVALENT
 
 
 def test_container_semantics_and_typed_replay():

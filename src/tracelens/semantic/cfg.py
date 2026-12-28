@@ -104,6 +104,8 @@ class _ExtractedFunc:
     params: tuple[str, ...]
     is_method: bool
     self_attrs: tuple[str, ...]
+    dec_names: tuple[str, ...] = ()
+    defaults: tuple[str | None, ...] = ()
 
 
 def _and_expr(a: ast.expr | None, b: ast.expr | None) -> ast.expr | None:
@@ -163,10 +165,26 @@ def _extract_function_node(func_src: str) -> _ExtractedFunc:
         else:
             raise UnsupportedConstructError(f"Unsupported decorator: {ast.unparse(dec)}")
 
+    for st in fn.body:
+        stack: list[ast.AST] = [st]
+        while stack:
+            cur = stack.pop()
+            if cur is not st and isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(cur, (ast.Yield, ast.YieldFrom, ast.Await)):
+                raise UnsupportedConstructError(
+                    "Generator/coroutine functions (yield/await) are outside the CFG subset."
+                )
+            stack.extend(ast.iter_child_nodes(cur))
+
     if fn.args.vararg or fn.args.kwarg or fn.args.kwonlyargs:
         raise UnsupportedConstructError("Variadic or keyword-only parameters are not supported.")
 
     raw_params = [a.arg for a in fn.args.posonlyargs + fn.args.args]
+    n_defs = len(fn.args.defaults)
+    raw_defaults: tuple[str | None, ...] = (None,) * (len(raw_params) - n_defs) + tuple(
+        ast.unparse(d) for d in fn.args.defaults
+    )
     is_staticmethod = "staticmethod" in dec_names
     is_method = False
     self_param: str | None = None
@@ -174,8 +192,10 @@ def _extract_function_node(func_src: str) -> _ExtractedFunc:
         is_method = True
         self_param = raw_params[0]
         params = tuple(raw_params[1:])
+        defaults = raw_defaults[1:]
     else:
         params = tuple(raw_params)
+        defaults = raw_defaults
 
     self_attrs: set[str] = set()
     if self_param is not None:
@@ -214,6 +234,8 @@ def _extract_function_node(func_src: str) -> _ExtractedFunc:
         params=params,
         is_method=is_method,
         self_attrs=tuple(sorted(self_attrs)),
+        dec_names=tuple(dec_names),
+        defaults=defaults,
     )
 
 
@@ -438,6 +460,12 @@ class _CfgLifter:
 
             if isinstance(st, ast.Assign):
                 self._check_expr(st.value)
+                if any(
+                    isinstance(n, (ast.Call, ast.Subscript, ast.Attribute))
+                    or (isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)))
+                    for n in ast.walk(st.value)
+                ):
+                    self.has_implicit_try_catch = True
                 next_branches = []
                 if len(st.targets) != 1:
                     raise UnsupportedConstructError("Chained assignments (a = b = ...) are not supported.")
@@ -1566,6 +1594,44 @@ def compare_functions_cfg(
             evidence_id=make_semantic_evidence_id(func_old_src, func_new_src, st),
         )
 
+    # 0. Guard decorators and default parameter values before structural path comparison.
+    if d_old.extracted.dec_names != d_new.extracted.dec_names:
+        st = VerdictStatus.UNSUPPORTED
+        return SemanticVerdict(
+            expr_old=func_old_src.strip(),
+            expr_new=func_new_src.strip(),
+            status=st,
+            reason=f"Function decorators differ: {d_old.extracted.dec_names} vs {d_new.extracted.dec_names}",
+            assumptions=dom,
+            domain_summary=dom_summary,
+            path_count=path_count,
+            exceptions_modelled=exc_modelled,
+            evidence_id=make_semantic_evidence_id(func_old_src, func_new_src, st),
+        )
+
+    if d_old.extracted.defaults != d_new.extracted.defaults:
+        # Probe calling with required (non-defaulted) parameters so Python uses each function's defaults.
+        req_params = [
+            p for p, d1, d2 in zip(d_old.extracted.params, d_old.extracted.defaults, d_new.extracted.defaults)
+            if d1 is None or d2 is None
+        ]
+        probe_env = {p: 0 for p in req_params}
+        verdict = _verify_candidate(probe_env, "cfg-default-replay")
+        if verdict.status == VerdictStatus.DIFFERENT:
+            return verdict
+        st = VerdictStatus.UNSUPPORTED
+        return SemanticVerdict(
+            expr_old=func_old_src.strip(),
+            expr_new=func_new_src.strip(),
+            status=st,
+            reason=f"Default parameter values differ: {d_old.extracted.defaults} vs {d_new.extracted.defaults}",
+            assumptions=dom,
+            domain_summary=dom_summary,
+            path_count=path_count,
+            exceptions_modelled=exc_modelled,
+            evidence_id=make_semantic_evidence_id(func_old_src, func_new_src, st),
+        )
+
     # 1. Exact CFG path AST equality when loop bounds are proven (never when capped without proof!)
     if not bounded_cap and not d_old.has_implicit_try_catch and not d_new.has_implicit_try_catch:
         if p_old.paths == p_new.paths and len(p_old.paths) > 0:
@@ -1688,10 +1754,8 @@ def compare_functions_cfg(
         all_exhaustive
         and checked == total_space
         and not any_runtime_cap
-        and (
-            (not bounded_cap and not any_truncated)
-            or dom.bounded_exhaustive
-        )
+        and not bounded_cap
+        and not any_truncated
     )
     if can_claim_finite_equiv:
         st = VerdictStatus.EQUIVALENT

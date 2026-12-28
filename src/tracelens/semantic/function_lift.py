@@ -15,13 +15,41 @@ class UnsupportedFunctionError(ValueError):
     """Raised when a function uses constructs outside the pure liftable subset."""
 
 
+_FALLTHROUGH_ID = "__tracelens_fallthrough__"
+
+
 @dataclass(frozen=True)
 class LiftedFunction:
     """Pure symbolic expression representation of a Python function."""
 
     name: str
     params: tuple[str, ...]
+    defaults: tuple[str | None, ...]
     expression_src: str
+
+
+def _contains_yield_or_await(stmts: list[ast.stmt]) -> bool:
+    """Return True if stmts contain yield/yield from/await outside nested defs/classes."""
+    for st in stmts:
+        stack: list[ast.AST] = [st]
+        while stack:
+            cur = stack.pop()
+            if cur is not st and isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                continue
+            if isinstance(cur, (ast.Yield, ast.YieldFrom, ast.Await)):
+                return True
+            stack.extend(ast.iter_child_nodes(cur))
+    return False
+
+
+def _expr_may_raise(node: ast.AST) -> bool:
+    """Conservative check for expressions that can raise at runtime (div/mod/call/subscript/attr)."""
+    for sub in ast.walk(node):
+        if isinstance(sub, (ast.Call, ast.Subscript, ast.Attribute)):
+            return True
+        if isinstance(sub, ast.BinOp) and isinstance(sub.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)):
+            return True
+    return False
 
 
 def _subst(node: ast.AST, env: dict[str, ast.expr]) -> ast.expr:
@@ -39,6 +67,24 @@ def _subst(node: ast.AST, env: dict[str, ast.expr]) -> ast.expr:
     return res  # type: ignore[return-value]
 
 
+def _subst_fallthrough(node: ast.expr, replacement: ast.expr) -> ast.expr:
+    """Replace _FALLTHROUGH_ID sentinel leaves inside node with replacement."""
+
+    class _ReplaceFT(ast.NodeTransformer):
+        def visit_Name(self, n: ast.Name) -> ast.AST:
+            if isinstance(n.ctx, ast.Load) and n.id == _FALLTHROUGH_ID:
+                return copy.deepcopy(replacement)
+            return n
+
+    res = _ReplaceFT().visit(copy.deepcopy(node))
+    ast.fix_missing_locations(res)
+    return res  # type: ignore[return-value]
+
+
+def _has_fallthrough(node: ast.AST) -> bool:
+    return any(isinstance(n, ast.Name) and n.id == _FALLTHROUGH_ID for n in ast.walk(node))
+
+
 def _lift_stmts(
     stmts: list[ast.stmt],
     env: dict[str, ast.expr],
@@ -48,8 +94,12 @@ def _lift_stmts(
     for idx, st in enumerate(stmts):
         if isinstance(st, ast.Pass):
             continue
-        if isinstance(st, ast.Expr) and isinstance(st.value, ast.Constant) and isinstance(st.value.value, str):
-            # Ignore docstrings.
+        if isinstance(st, ast.Expr):
+            if isinstance(st.value, ast.Constant) and isinstance(st.value.value, str):
+                # Ignore docstrings.
+                continue
+            if _expr_may_raise(st.value):
+                raise UnsupportedFunctionError("Expression statement with potential exception is not pure-liftable.")
             continue
         if isinstance(st, ast.Return):
             val = st.value if st.value is not None else ast.Constant(value=None)
@@ -57,38 +107,80 @@ def _lift_stmts(
         if isinstance(st, ast.Assign):
             if len(st.targets) != 1 or not isinstance(st.targets[0], ast.Name):
                 raise UnsupportedFunctionError("Only single-variable assignments are supported.")
-            cur_env[st.targets[0].id] = _subst(st.value, cur_env)
+            rhs = _subst(st.value, cur_env)
+            # If a potentially raising RHS overwrites or is unused, pure substitution could drop its exception.
+            if _expr_may_raise(rhs):
+                target_id = st.targets[0].id
+                rem_reads = any(
+                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id
+                    for rem_st in stmts[idx + 1 :]
+                    for n in ast.walk(rem_st)
+                )
+                if not rem_reads:
+                    raise UnsupportedFunctionError(
+                        f"Unused potentially-raising assignment to '{target_id}' cannot be dropped."
+                    )
+            cur_env[st.targets[0].id] = rhs
         elif isinstance(st, ast.AnnAssign):
             if not isinstance(st.target, ast.Name) or st.value is None:
                 raise UnsupportedFunctionError("Only simple annotated assignments with values are supported.")
-            cur_env[st.target.id] = _subst(st.value, cur_env)
+            rhs = _subst(st.value, cur_env)
+            if _expr_may_raise(rhs):
+                target_id = st.target.id
+                rem_reads = any(
+                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id
+                    for rem_st in stmts[idx + 1 :]
+                    for n in ast.walk(rem_st)
+                )
+                if not rem_reads:
+                    raise UnsupportedFunctionError(
+                        f"Unused potentially-raising annotated assignment to '{target_id}'."
+                    )
+            cur_env[st.target.id] = rhs
         elif isinstance(st, ast.AugAssign):
             if not isinstance(st.target, ast.Name):
                 raise UnsupportedFunctionError("Only variable augmented assignments are supported.")
             lhs = cur_env.get(st.target.id, ast.Name(id=st.target.id, ctx=ast.Load()))
             rhs = _subst(st.value, cur_env)
-            cur_env[st.target.id] = ast.BinOp(left=copy.deepcopy(lhs), op=st.op, right=rhs)
+            combined = ast.BinOp(left=copy.deepcopy(lhs), op=st.op, right=rhs)
+            if _expr_may_raise(combined):
+                target_id = st.target.id
+                rem_reads = any(
+                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id
+                    for rem_st in stmts[idx + 1 :]
+                    for n in ast.walk(rem_st)
+                )
+                if not rem_reads:
+                    raise UnsupportedFunctionError(
+                        f"Unused potentially-raising augmented assignment to '{target_id}'."
+                    )
+            cur_env[st.target.id] = combined
         elif isinstance(st, ast.If):
             test_expr = _subst(st.test, cur_env)
             then_ret, then_env = _lift_stmts(st.body, cur_env)
             else_ret, else_env = _lift_stmts(st.orelse, cur_env)
             rem = stmts[idx + 1 :]
-            if then_ret is not None and else_ret is not None:
+
+            # Preserve exact nested conditional fall-through semantics via _FALLTHROUGH_ID.
+            if then_ret is not None and else_ret is not None and not _has_fallthrough(then_ret) and not _has_fallthrough(else_ret):
                 return ast.IfExp(test=test_expr, body=then_ret, orelse=else_ret), cur_env
-            if then_ret is not None and else_ret is None:
+
+            if then_ret is not None or else_ret is not None:
                 if rem:
-                    fall_ret, fall_env = _lift_stmts(rem, else_env)
-                    if fall_ret is None:
-                        fall_ret = ast.Constant(value=None)
-                    return ast.IfExp(test=test_expr, body=then_ret, orelse=fall_ret), fall_env
-                return ast.IfExp(test=test_expr, body=then_ret, orelse=ast.Constant(value=None)), else_env
-            if then_ret is None and else_ret is not None:
-                if rem:
-                    fall_ret, fall_env = _lift_stmts(rem, then_env)
-                    if fall_ret is None:
-                        fall_ret = ast.Constant(value=None)
-                    return ast.IfExp(test=test_expr, body=fall_ret, orelse=else_ret), fall_env
-                return ast.IfExp(test=test_expr, body=ast.Constant(value=None), orelse=else_ret), then_env
+                    fall_ret, fall_env = _lift_stmts(rem, cur_env)
+                    fall_expr: ast.expr = fall_ret if fall_ret is not None else ast.Name(id=_FALLTHROUGH_ID, ctx=ast.Load())
+                    t_branch = _subst_fallthrough(then_ret, fall_expr) if then_ret is not None else (
+                        (_lift_stmts(rem, then_env)[0]) or ast.Name(id=_FALLTHROUGH_ID, ctx=ast.Load())
+                    )
+                    e_branch = _subst_fallthrough(else_ret, fall_expr) if else_ret is not None else (
+                        (_lift_stmts(rem, else_env)[0]) or ast.Name(id=_FALLTHROUGH_ID, ctx=ast.Load())
+                    )
+                    return ast.IfExp(test=test_expr, body=t_branch, orelse=e_branch), fall_env
+
+                t_branch = then_ret if then_ret is not None else ast.Name(id=_FALLTHROUGH_ID, ctx=ast.Load())
+                e_branch = else_ret if else_ret is not None else ast.Name(id=_FALLTHROUGH_ID, ctx=ast.Load())
+                return ast.IfExp(test=test_expr, body=t_branch, orelse=e_branch), cur_env
+
             # Neither branch returned; merge env symbolically via IfExp for changed vars.
             merged: dict[str, ast.expr] = {}
             for k in set(then_env) | set(else_env):
@@ -116,16 +208,26 @@ def lift_function(func_src: str) -> LiftedFunction:
     if len(mod.body) != 1 or not isinstance(mod.body[0], ast.FunctionDef):
         raise UnsupportedFunctionError("Expected a single top-level FunctionDef.")
     fn = mod.body[0]
+    if fn.decorator_list:
+        raise UnsupportedFunctionError("Decorated functions are outside the pure liftable subset.")
+    if _contains_yield_or_await(fn.body):
+        raise UnsupportedFunctionError("Generator/coroutine functions (yield/await) are outside the pure liftable subset.")
     if fn.args.vararg or fn.args.kwarg or fn.args.kwonlyargs:
         raise UnsupportedFunctionError("Variadic or keyword-only parameters are not supported.")
 
     params = tuple(a.arg for a in fn.args.posonlyargs + fn.args.args)
+    n_defs = len(fn.args.defaults)
+    defaults: tuple[str | None, ...] = (None,) * (len(params) - n_defs) + tuple(
+        ast.unparse(d) for d in fn.args.defaults
+    )
     init_env = {p: ast.Name(id=p, ctx=ast.Load()) for p in params}
     ret_expr, _ = _lift_stmts(fn.body, init_env)
     if ret_expr is None:
         ret_expr = ast.Constant(value=None)
+    else:
+        ret_expr = _subst_fallthrough(ret_expr, ast.Constant(value=None))
     ast.fix_missing_locations(ret_expr)
-    return LiftedFunction(name=fn.name, params=params, expression_src=ast.unparse(ret_expr))
+    return LiftedFunction(name=fn.name, params=params, defaults=defaults, expression_src=ast.unparse(ret_expr))
 
 
 def compare_functions(
@@ -142,7 +244,6 @@ def compare_functions(
         return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
 
     if l_old.params != l_new.params:
-        # Check if one or both are methods (e.g. self stripped in CFG mode) before failing.
         if (l_old.params and l_old.params[0] in ("self", "cls")) or (
             l_new.params and l_new.params[0] in ("self", "cls")
         ):
@@ -159,7 +260,10 @@ def compare_functions(
             evidence_id=make_semantic_evidence_id(l_old.expression_src, l_new.expression_src, st),
         )
 
-    # Route class/instance methods (leading `self` or `cls`) through CFG so `self` is handled cleanly.
+    if l_old.defaults != l_new.defaults:
+        # Delegate default-parameter divergence verification to CFG/replay or report UNSUPPORTED/DIFFERENT.
+        return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
+
     if l_old.params and l_old.params[0] in ("self", "cls"):
         return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
 

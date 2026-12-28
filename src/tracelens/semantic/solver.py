@@ -228,19 +228,23 @@ def candidate_values_for_var(
         filtered = _dedup_preserve([s for s in base_strs if len(s) <= max_len])
         if not filtered:
             filtered = [""]
-        return filtered, bool(assumptions.bounded_exhaustive), not assumptions.bounded_exhaustive
+        # Sample tables are NEVER exhaustive for str_max_len >= 1.
+        is_ex = max_len == 0
+        return filtered, is_ex, not is_ex
     if vtype in ("list_int", "list"):
         max_c = max(0, assumptions.container_max_len)
         extra = [[c] for c in constants if abs(c) <= 1000]
         raw_lists = [[], [0], [1], [-1], [2], [0, 1], [1, 0], [1, 2], [1, 2, 3], [0, 0], *extra]
         filtered_lists = _dedup_preserve([lst for lst in raw_lists if len(lst) <= max_c]) or [[]]
-        return filtered_lists, bool(assumptions.bounded_exhaustive), not assumptions.bounded_exhaustive
+        is_ex = max_c == 0
+        return filtered_lists, is_ex, not is_ex
     if vtype in ("tuple_int", "tuple"):
         max_c = max(0, assumptions.container_max_len)
         extra_t = [(c,) for c in constants if abs(c) <= 1000]
         raw_tuples = [(), (0,), (1,), (-1,), (2,), (0, 1), (1, 0), (1, 2), (1, 2, 3), (0, 0), *extra_t]
         filtered_tuples = _dedup_preserve([t for t in raw_tuples if len(t) <= max_c]) or [()]
-        return filtered_tuples, bool(assumptions.bounded_exhaustive), not assumptions.bounded_exhaustive
+        is_ex = max_c == 0
+        return filtered_tuples, is_ex, not is_ex
     if vtype in ("dict_str_int", "dict"):
         max_c = max(0, assumptions.container_max_len)
         max_s = max(0, assumptions.str_max_len)
@@ -250,13 +254,15 @@ def candidate_values_for_var(
                 raw_dicts.append({s: 0})
                 raw_dicts.append({s: 1})
         filtered_dicts = _dedup_preserve([d for d in raw_dicts if len(d) <= max_c]) or [{}]
-        return filtered_dicts, bool(assumptions.bounded_exhaustive), not assumptions.bounded_exhaustive
+        is_ex = max_c == 0
+        return filtered_dicts, is_ex, not is_ex
     if vtype in ("set_int", "set"):
         max_c = max(0, assumptions.container_max_len)
         extra_s = [{c} for c in constants if abs(c) <= 1000]
         raw_sets = [set(), {0}, {1}, {-1}, {0, 1}, {1, 2}, {1, 2, 3}, *extra_s]
         filtered_sets = _dedup_preserve([s for s in raw_sets if len(s) <= max_c]) or [set()]
-        return filtered_sets, bool(assumptions.bounded_exhaustive), not assumptions.bounded_exhaustive
+        is_ex = max_c == 0
+        return filtered_sets, is_ex, not is_ex
 
     if vtype is None and is_str_container_enabled(assumptions):
         # Untyped variable in str/container mode: probe ints, bools, strs, and containers
@@ -269,7 +275,7 @@ def candidate_values_for_var(
         combined = _dedup_preserve([*int_vals, *str_vals, *list_vals, *dict_vals, False, True])
         if has_none:
             combined = [None, *combined]
-        return combined, bool(assumptions.bounded_exhaustive), not assumptions.bounded_exhaustive
+        return combined, False, True
 
     # Default: int (include None if None appears in either expression and var_type wasn't pinned).
     if assumptions.int_bounds is not None:
@@ -623,7 +629,7 @@ def solve_equivalence(
                 candidate=env,
             )
 
-    if all_exhaustive and checked == total_space and (not any_truncated or assumptions.bounded_exhaustive):
+    if all_exhaustive and checked == total_space and not any_truncated:
         return SolveResult(
             kind="EQUIVALENT",
             backend="builtin-exhaustive",
