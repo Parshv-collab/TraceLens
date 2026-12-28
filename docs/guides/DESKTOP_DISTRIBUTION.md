@@ -16,7 +16,7 @@ End users do **not** need Python, pip, Rust, Node.js, or `-dev` packages install
 
 1. Build the standalone sidecar for the host platform:
    ```bash
-   .venv/bin/python scripts/build_sidecar.py
+   .venv/bin/python scripts/packaging/build_sidecar.py
    ```
 2. Build the Tauri installer (requires Linux GTK/WebKit2GTK `-dev` headers on Linux):
    ```bash

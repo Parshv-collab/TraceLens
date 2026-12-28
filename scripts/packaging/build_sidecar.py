@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 BINARIES_DIR = ROOT / "desktop" / "src-tauri" / "binaries"
 ENTRY_FILE = ROOT / "src" / "tracelens" / "__main__.py"
 

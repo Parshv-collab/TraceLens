@@ -7,7 +7,7 @@ import pathlib
 
 from PIL import Image, ImageDraw
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 ICONS_DIR = ROOT / "desktop" / "src-tauri" / "icons"
 
 

@@ -34,10 +34,13 @@ PYTHONPATH=src .venv/bin/pytest -q
 
 ## Documentation
 
-- [Architecture Assessment](docs/ARCHITECTURE_ASSESSMENT.md)
-- [Architecture & Interfaces](docs/ARCHITECTURE.md)
-- [Department Technical Plans](docs/DEPARTMENT_TECHNICAL_PLANS.md)
-- [Supported Capabilities (v2)](docs/CAPABILITIES_V2.md)
-- [Threat Model & Security Boundaries](docs/THREAT_MODEL.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Baseline Provenance](docs/BASELINE_PROVENANCE.md)
+- [Repository Map](REPOSITORY_MAP.md)
+- [Documentation Index](docs/README.md)
+- [Architecture Assessment](docs/architecture/ARCHITECTURE_ASSESSMENT.md)
+- [Architecture & Interfaces](docs/architecture/ARCHITECTURE.md)
+- [Department Technical Plans](docs/architecture/DEPARTMENT_TECHNICAL_PLANS.md)
+- [Supported Capabilities (v2)](docs/architecture/CAPABILITIES_V2.md)
+- [Threat Model & Security Boundaries](docs/security/THREAT_MODEL.md)
+- [Desktop Distribution Guide](docs/guides/DESKTOP_DISTRIBUTION.md)
+- [Roadmap](docs/architecture/ROADMAP.md)
+- [Baseline Provenance](docs/history/BASELINE_PROVENANCE.md)

@@ -67,7 +67,7 @@ jobs:
           python -m pip install -e ".[semantic,reporting]" pyinstaller pillow
 
       - name: Build standalone PyInstaller engine sidecar
-        run: python scripts/build_sidecar.py --target-triple ${{ matrix.triple }}
+        run: python scripts/packaging/build_sidecar.py --target-triple ${{ matrix.triple }}
 
       - name: Smoke-test standalone sidecar
         shell: bash

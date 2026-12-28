@@ -54,6 +54,15 @@ dist-ssr/
 
 # Compiled desktop sidecars and PyInstaller intermediate directories
 desktop/src-tauri/binaries/tracelens-engine*
+desktop/src-tauri/gen/
 packaging/pyinstaller/build/
 packaging/pyinstaller/dist/
+packaging/pyinstaller/spec/
 *.spec.bak
+
+# Coverage & profiling outputs
+.coverage
+.coverage.*
+htmlcov/
+*.prof
+*.lprof
