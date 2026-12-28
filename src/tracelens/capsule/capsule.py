@@ -24,22 +24,41 @@ def _validate_no_control_chars(path: str, label: str = "path") -> None:
         raise ValueError(f"Invalid {label}: contains NUL or control characters.")
 
 
-def _validate_output_path(path: str, *, create_parents: bool = False) -> pathlib.Path:
-    """Validate path against NUL/control bytes and escaping symlinks."""
-    _validate_no_control_chars(path, "output path")
-    abs_path = os.path.abspath(path)
-
-    # Walk each existing prefix component and reject symlinks whose target escapes its parent dir.
-    parts = pathlib.Path(abs_path).parts
-    cur = parts[0]
-    for part in parts[1:]:
+def _check_parts_no_escaping_symlinks(
+    parts: tuple[str, ...],
+    start_cur: str,
+    raw_path: str,
+    *,
+    is_abs: bool,
+) -> None:
+    cur = start_cur
+    rest = parts[1:] if is_abs else parts
+    for part in rest:
+        if part in (".", ".."):
+            cur = os.path.join(cur, part)
+            continue
         parent = cur
         cur = os.path.join(cur, part)
         if os.path.islink(cur):
             parent_real = os.path.realpath(parent)
             target_real = os.path.realpath(cur)
             if os.path.commonpath([parent_real, target_real]) != parent_real:
-                raise ValueError(f"Path contains symlink escaping parent directory: {path}")
+                raise ValueError(f"Path contains symlink escaping parent directory: {raw_path}")
+
+
+def _validate_output_path(path: str, *, create_parents: bool = False) -> pathlib.Path:
+    """Validate path against NUL/control bytes and escaping symlinks."""
+    _validate_no_control_chars(path, "output path")
+    raw_parts = pathlib.Path(path).parts
+    if os.path.isabs(path):
+        _check_parts_no_escaping_symlinks(raw_parts, raw_parts[0], path, is_abs=True)
+    else:
+        _check_parts_no_escaping_symlinks(raw_parts, os.path.realpath(os.getcwd()), path, is_abs=False)
+
+    abs_path = os.path.abspath(path)
+    # Walk collapsed prefix components as well in case a nonexistent/.. masked an escaping symlink.
+    abs_parts = pathlib.Path(abs_path).parts
+    _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], path, is_abs=True)
 
     out_p = pathlib.Path(abs_path)
     if create_parents:

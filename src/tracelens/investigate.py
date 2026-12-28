@@ -577,6 +577,28 @@ def _compute_classification_summary(
     }
 
 
+def _check_parts_no_escaping_symlinks(
+    parts: tuple[str, ...],
+    start_cur: str,
+    raw_path: str,
+    *,
+    is_abs: bool,
+) -> None:
+    cur = start_cur
+    rest = parts[1:] if is_abs else parts
+    for part in rest:
+        if part in (".", ".."):
+            cur = os.path.join(cur, part)
+            continue
+        parent = cur
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            parent_real = os.path.realpath(parent)
+            target_real = os.path.realpath(cur)
+            if os.path.commonpath([parent_real, target_real]) != parent_real:
+                raise ValueError(f"Output path symlink escapes directory: {raw_path}")
+
+
 def _resolve_output_path(out_path: str) -> str:
     """Resolve and validate an output path against NUL/control bytes, traversal, and escaping symlinks."""
     if not isinstance(out_path, str) or not out_path:
@@ -584,8 +606,23 @@ def _resolve_output_path(out_path: str) -> str:
     if "\x00" in out_path or any(ord(ch) < 32 or ord(ch) == 127 for ch in out_path):
         raise ValueError(f"Output path contains forbidden characters: {out_path!r}")
     if not os.path.isabs(out_path):
-        return safe_resolve_under(os.getcwd(), out_path)
-    parent_abs = os.path.dirname(os.path.abspath(out_path))
+        base = os.getcwd()
+        base_real = os.path.realpath(base)
+        raw_parts = pathlib.Path(out_path).parts
+        _check_parts_no_escaping_symlinks(raw_parts, base_real, out_path, is_abs=False)
+        abs_candidate = os.path.abspath(os.path.join(base_real, out_path))
+        abs_parts = pathlib.Path(abs_candidate).parts
+        _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], out_path, is_abs=True)
+        return safe_resolve_under(base, out_path)
+
+    raw_parts = pathlib.Path(out_path).parts
+    _check_parts_no_escaping_symlinks(raw_parts, raw_parts[0], out_path, is_abs=True)
+
+    abs_path = os.path.abspath(out_path)
+    abs_parts = pathlib.Path(abs_path).parts
+    _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], out_path, is_abs=True)
+
+    parent_abs = os.path.dirname(abs_path)
     parent_real = os.path.realpath(parent_abs)
     resolved = os.path.realpath(out_path)
     if os.path.islink(out_path) and os.path.commonpath([parent_real, resolved]) != parent_real:
@@ -1124,7 +1161,10 @@ def run_investigation(
                     if key not in seen_synth_keys:
                         seen_synth_keys.add(key)
                         synthesized_tests.append(st)
-            except Exception:
+            except Exception as exc:
+                extra_limitations.append(
+                    f"Regression test synthesis for '{vf}:{vsym or '?'}' failed ({redaction.redact_text(str(exc))})."
+                )
                 continue
 
     # =========================================================================

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import math
 import os
 import pathlib
 import threading
@@ -30,12 +31,21 @@ def _fingerprint_file(full_path: str) -> tuple[int, int, str] | None:
         return None
 
 
+def _normalize_interval(interval_s: Any) -> float:
+    if isinstance(interval_s, bool) or not isinstance(interval_s, (int, float)):
+        raise ValueError(f"interval_s must be a finite positive number, got {interval_s!r}")
+    val = float(interval_s)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"interval_s must be a finite positive number, got {interval_s!r}")
+    return max(1.0, val)
+
+
 class BackgroundMonitor:
     """AST-only, read-only background project monitor (stopped by default)."""
 
     def __init__(self, store: TraceLensStore, interval_s: float = 30.0) -> None:
         self._store = store
-        self._interval_s = max(1.0, float(interval_s))
+        self._interval_s = _normalize_interval(interval_s)
         self._policy = ExecutionPolicy(allow_execution=False)
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -54,8 +64,9 @@ class BackgroundMonitor:
             return self._interval_s
 
     def set_interval(self, interval_s: float) -> float:
+        normalized = _normalize_interval(interval_s)
         with self._lock:
-            self._interval_s = max(1.0, float(interval_s))
+            self._interval_s = normalized
             return self._interval_s
 
     def status(self) -> dict[str, Any]:

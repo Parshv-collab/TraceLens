@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import inspect
 import json
+import math
 import os
 import pathlib
 import re
@@ -19,7 +20,6 @@ from urllib.parse import parse_qs, urlparse
 
 from tracelens.contracts import PLATFORM_VERSION, investigation_result_from_dict
 from tracelens.correlation.graph import redact_preserving_schema
-from tracelens.investigate import _validate_output_path
 from tracelens.monitor import BackgroundMonitor
 from tracelens.reporting.html_report import render_html_report
 from tracelens.reporting.pdf_report import render_pdf_report
@@ -30,6 +30,7 @@ from tracelens.security import (
     make_posix_rlimit_preexec,
     sha256_bytes,
 )
+from tracelens.service import _validate_output_path
 from tracelens.storage import TraceLensStore
 
 MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024  # 10 MiB
@@ -171,7 +172,9 @@ def parse_terminal_command(command: str) -> list[str]:
         raise ValueError(f"Subcommand {subcmd!r} is not in the terminal allowlist")
 
     for tok in tokens[1:]:
-        if tok == "--interactive" or tok.startswith("--interactive="):
+        tok_lower = tok.lower()
+        flag_part = tok_lower.split("=", 1)[0]
+        if flag_part.startswith("--i") and "--interactive".startswith(flag_part):
             raise ValueError("--interactive is forbidden in Desktop terminal mode")
 
     return tokens
@@ -1048,12 +1051,17 @@ class TraceLensRequestHandler(BaseHTTPRequestHandler):
 
         if method == "PUT" and path == "/api/v1/settings":
             updates = body.get("settings") if isinstance(body.get("settings"), dict) else body
-            updated = store.update_settings(updates)
+            if not isinstance(updates, dict):
+                raise _ApiError(HTTPStatus.BAD_REQUEST, "Settings payload must be an object")
             if "monitor_interval_s" in updates:
-                try:
-                    monitor.set_interval(float(updates["monitor_interval_s"]))
-                except (TypeError, ValueError):
-                    raise _ApiError(HTTPStatus.BAD_REQUEST, "Invalid monitor_interval_s") from None
+                raw_iv = updates["monitor_interval_s"]
+                if isinstance(raw_iv, bool) or not isinstance(raw_iv, (int, float)):
+                    raise _ApiError(HTTPStatus.BAD_REQUEST, "Invalid monitor_interval_s")
+                iv_val = float(raw_iv)
+                if not math.isfinite(iv_val) or iv_val <= 0.0:
+                    raise _ApiError(HTTPStatus.BAD_REQUEST, "Invalid monitor_interval_s")
+                monitor.set_interval(iv_val)
+            updated = store.update_settings(updates)
             store.record_activity(
                 op_name="settings.update",
                 status="completed",
@@ -1068,7 +1076,7 @@ class TraceLensRequestHandler(BaseHTTPRequestHandler):
 
         if method == "POST" and path == "/api/v1/monitor/start":
             if "interval_s" in body and body["interval_s"] is not None:
-                monitor.set_interval(float(body["interval_s"]))
+                monitor.set_interval(body["interval_s"])
             st = monitor.start()
             store.record_activity(
                 op_name="monitor.start",
@@ -1110,6 +1118,7 @@ class TraceLensRequestHandler(BaseHTTPRequestHandler):
                     [sys.executable, "-m", "tracelens", *args],
                     cwd=validated_cwd,
                     env=env,
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
                     timeout=limits.timeout_s,

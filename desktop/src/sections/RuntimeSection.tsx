@@ -276,7 +276,7 @@ export function RuntimeSection({ activeProject }: SectionSharedProps) {
                     <tr key={id}>
                       <td className="tl-mono tl-xs">{id}</td>
                       <td className="tl-mono tl-xs">exit={String(rt.exit_status ?? "?")}</td>
-                      <td className="tl-xs">{String(r.created_at || "")}</td>
+                      <td className="tl-xs">{String(r.timestamp || rt?.timestamp_utc || r.created_at || "")}</td>
                     </tr>
                   );
                 })}

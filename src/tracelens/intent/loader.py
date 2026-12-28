@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 from typing import Any
@@ -10,11 +11,44 @@ from typing import Any
 from tracelens.contracts import ChangeIntentContract, IntentRequirement
 
 
+def _check_parts_no_escaping_symlinks(
+    parts: tuple[str, ...],
+    start_cur: str,
+    raw_path: str,
+    *,
+    is_abs: bool,
+) -> None:
+    cur = start_cur
+    rest = parts[1:] if is_abs else parts
+    for part in rest:
+        if part in (".", ".."):
+            cur = os.path.join(cur, part)
+            continue
+        parent = cur
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            parent_real = os.path.realpath(parent)
+            target_real = os.path.realpath(cur)
+            if os.path.commonpath([parent_real, target_real]) != parent_real:
+                raise ValueError(f"Intent contract path contains symlink escaping parent directory: {raw_path}")
+
+
 def _validate_contract_path(path: str) -> pathlib.Path:
     if not isinstance(path, str) or not path.strip():
         raise ValueError("Intent contract path must be a non-empty string.")
     if "\x00" in path or any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
         raise ValueError(f"Intent contract path contains invalid control characters: {path!r}")
+
+    raw_parts = pathlib.Path(path).parts
+    if os.path.isabs(path):
+        _check_parts_no_escaping_symlinks(raw_parts, raw_parts[0], path, is_abs=True)
+    else:
+        _check_parts_no_escaping_symlinks(raw_parts, os.path.realpath(os.getcwd()), path, is_abs=False)
+
+    abs_path = os.path.abspath(path)
+    abs_parts = pathlib.Path(abs_path).parts
+    _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], path, is_abs=True)
+
     return pathlib.Path(path)
 
 

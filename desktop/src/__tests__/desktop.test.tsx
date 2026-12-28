@@ -245,7 +245,15 @@ function makeFetchRouter(overrides?: Record<string, { status: number; data: unkn
       return ok({ id: "RUN-1", runtime: { exit_status: 0 } });
     }
     if (method === "POST" && path === "/api/v1/runtime/history") {
-      return ok({ runs: [{ id: "RUN-1", created_at: "2026-12-26T00:10:00Z", runtime: { exit_status: 0 } }] });
+      return ok({
+        runs: [
+          {
+            id: "RUN-1",
+            timestamp: "2026-12-26T00:10:00Z",
+            runtime: { exit_status: 0, timestamp_utc: "2026-12-26T00:10:00Z" },
+          },
+        ],
+      });
     }
     if (method === "POST" && path === "/api/v1/runtime/compare") {
       return ok({ labels: ["RUN-1", "RUN-2"], sections: { exceptions: [] } });
@@ -272,7 +280,7 @@ function makeFetchRouter(overrides?: Record<string, { status: number; data: unkn
       });
     }
     if (method === "POST" && path === "/api/v1/mutation/run") {
-      return ok({ summary: { total: 4, killed: 3, survived: 1, assertion_killed_score: 0.75 }, results: [{ id: "M1" }] });
+      return ok({ summary: { total: 4, killed: 3, survived: 1, assertion_killed_score: 75.0 }, results: [{ id: "M1" }] });
     }
     if (method === "POST" && path === "/api/v1/mutation/synth-tests") {
       return ok({ tests: [{ name: "test_m1" }], rendered: "def test_m1():\n    assert True\n", count: 1, verified_count: 1, out_path: null });
@@ -607,7 +615,10 @@ describe("TraceLens Desktop Frontend", () => {
     fireEvent.click(screen.getByRole("button", { name: /Record Runtime Trace/i }));
     await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/runtime/record")).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: /Load Runtime History/i }));
-    await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/runtime/history")).toBe(true));
+    await waitFor(() => {
+      expect(calls.some((c) => c.url === "/api/v1/runtime/history")).toBe(true);
+      expect(screen.getByText("2026-12-26T00:10:00Z")).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByRole("button", { name: /Compare Runs/i }));
     await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/runtime/compare")).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: /Capture Baseline/i }));
@@ -624,8 +635,13 @@ describe("TraceLens Desktop Frontend", () => {
     // 4. Mutation, Synth Tests & Flakiness
     fireEvent.click(screen.getByRole("button", { name: /^Mutation/i }));
     await waitFor(() => expect(screen.getByText(/Mutation Testing, Test Synthesis/i)).toBeInTheDocument());
+    fireEvent.change(screen.getByPlaceholderText("e.g. 80.0"), { target: { value: "80.0" } });
     fireEvent.click(screen.getByRole("button", { name: /Run Mutation Testing/i }));
-    await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/mutation/run")).toBe(true));
+    await waitFor(() => {
+      const mutCall = calls.find((c) => c.url === "/api/v1/mutation/run");
+      expect(mutCall?.body).toMatchObject({ min_score: 80 });
+      expect(screen.getByText(/Assertion Score: 75/i)).toBeInTheDocument();
+    });
     fireEvent.click(screen.getByRole("button", { name: /Synthesize Tests/i }));
     await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/mutation/synth-tests")).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: /Analyze Flakiness/i }));

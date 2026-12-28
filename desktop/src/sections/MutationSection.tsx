@@ -163,7 +163,7 @@ export function MutationSection({ activeProject }: SectionSharedProps) {
             </label>
             <label className="tl-field">
               <span>Min Score (optional)</span>
-              <input value={minScore} onChange={(e) => setMinScore(e.target.value)} placeholder="e.g. 0.8" />
+              <input value={minScore} onChange={(e) => setMinScore(e.target.value)} placeholder="e.g. 80.0" />
             </label>
           </div>
           <div className="tl-checkbox-row">

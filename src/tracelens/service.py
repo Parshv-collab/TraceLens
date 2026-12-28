@@ -63,6 +63,28 @@ def _validate_input_path(path: str, label: str = "path") -> str:
     return path
 
 
+def _check_parts_no_escaping_symlinks(
+    parts: tuple[str, ...],
+    start_cur: str,
+    raw_path: str,
+    *,
+    is_abs: bool,
+) -> None:
+    cur = start_cur
+    rest = parts[1:] if is_abs else parts
+    for part in rest:
+        if part in (".", ".."):
+            cur = os.path.join(cur, part)
+            continue
+        parent = cur
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            parent_real = os.path.realpath(parent)
+            target_real = os.path.realpath(cur)
+            if os.path.commonpath([parent_real, target_real]) != parent_real:
+                raise ValueError(f"Output path symlink escapes directory: {raw_path}")
+
+
 def _resolve_output_path(out_path: str, *, base_dir: str | None = None) -> str:
     """Resolve and validate an output path against NUL/control bytes, traversal, and escaping symlinks."""
     if not isinstance(out_path, str) or not out_path:
@@ -70,19 +92,21 @@ def _resolve_output_path(out_path: str, *, base_dir: str | None = None) -> str:
     if "\x00" in out_path or any(ord(ch) < 32 or ord(ch) == 127 for ch in out_path):
         raise ValueError(f"Output path contains forbidden characters: {out_path!r}")
     if not os.path.isabs(out_path):
-        return safe_resolve_under(base_dir or os.getcwd(), out_path)
+        base = base_dir or os.getcwd()
+        base_real = os.path.realpath(base)
+        raw_parts = pathlib.Path(out_path).parts
+        _check_parts_no_escaping_symlinks(raw_parts, base_real, out_path, is_abs=False)
+        abs_candidate = os.path.abspath(os.path.join(base_real, out_path))
+        abs_parts = pathlib.Path(abs_candidate).parts
+        _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], out_path, is_abs=True)
+        return safe_resolve_under(base, out_path)
+
+    raw_parts = pathlib.Path(out_path).parts
+    _check_parts_no_escaping_symlinks(raw_parts, raw_parts[0], out_path, is_abs=True)
 
     abs_path = os.path.abspath(out_path)
-    parts = pathlib.Path(abs_path).parts
-    cur = parts[0]
-    for part in parts[1:]:
-        parent = cur
-        cur = os.path.join(cur, part)
-        if os.path.islink(cur):
-            parent_real = os.path.realpath(parent)
-            target_real = os.path.realpath(cur)
-            if os.path.commonpath([parent_real, target_real]) != parent_real:
-                raise ValueError(f"Output path symlink escapes directory: {out_path}")
+    abs_parts = pathlib.Path(abs_path).parts
+    _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], out_path, is_abs=True)
 
     parent_abs = os.path.dirname(abs_path)
     parent_real = os.path.realpath(parent_abs)

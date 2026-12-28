@@ -13,6 +13,7 @@ from tracelens.contracts import (
     EvidenceNode,
     MutantStatus,
     MutationResult,
+    ReplayOutcome,
     SemanticVerdict,
     SourceChangeSet,
     VerdictStatus,
@@ -33,6 +34,18 @@ from tracelens.mutation.runner import compute_mutation_score
 from tracelens.security import RedactionPolicy, build_provenance, sha256_json
 
 
+def _redact_replay_outcome(ro: ReplayOutcome, policy: RedactionPolicy) -> ReplayOutcome:
+    return replace(
+        ro,
+        inputs=redact_preserving_schema(ro.inputs, policy),
+        old_value_repr=policy.redact_text(ro.old_value_repr) if ro.old_value_repr is not None else None,
+        new_value_repr=policy.redact_text(ro.new_value_repr) if ro.new_value_repr is not None else None,
+        old_exception=policy.redact_text(ro.old_exception) if ro.old_exception is not None else None,
+        new_exception=policy.redact_text(ro.new_exception) if ro.new_exception is not None else None,
+        error=policy.redact_text(ro.error) if ro.error is not None else None,
+    )
+
+
 def _redact_verdict(v: SemanticVerdict, policy: RedactionPolicy) -> SemanticVerdict:
     return replace(
         v,
@@ -41,13 +54,16 @@ def _redact_verdict(v: SemanticVerdict, policy: RedactionPolicy) -> SemanticVerd
         reason=policy.redact_text(v.reason),
         solver_candidate=redact_preserving_schema(v.solver_candidate, policy) if v.solver_candidate is not None else None,
         verified_witness=redact_preserving_schema(v.verified_witness, policy) if v.verified_witness is not None else None,
+        replay_outcome=_redact_replay_outcome(v.replay_outcome, policy) if v.replay_outcome is not None else None,
         domain_summary=policy.redact_text(v.domain_summary),
     )
 
 
 def _redact_mutation_result(mr: MutationResult, policy: RedactionPolicy) -> MutationResult:
+    clean_site = replace(mr.site, orig_src=policy.redact_text(mr.site.orig_src))
     return replace(
         mr,
+        site=clean_site,
         mut_src_segment=policy.redact_text(mr.mut_src_segment),
         detail=policy.redact_text(mr.detail),
         explanation=policy.redact_text(mr.explanation),
@@ -120,6 +136,11 @@ def build_correlated_report(
         if dependency_report is not None
         else None
     )
+    clean_muts = (
+        [_redact_mutation_result(mr, policy) for mr in mutation_results]
+        if mutation_results is not None
+        else None
+    )
 
     graph = build_evidence_graph(
         source_change=source_change,
@@ -129,7 +150,7 @@ def build_correlated_report(
         semantic_metadata=semantic_metadata,
         runtime_records=clean_runtime_recs,
         runtime_comparison=clean_runtime_cmp,
-        mutation_results=mutation_results,
+        mutation_results=clean_muts,
         historical_analysis=clean_historical,
         evolution_timelines=clean_evolutions,
         bisect_result=clean_bisect,
@@ -290,11 +311,9 @@ def build_correlated_report(
 
     # --- Department D findings ---
     mut_summary: dict[str, Any] = {}
-    if mutation_results is not None:
-        mut_list = list(mutation_results)
-        mut_summary = compute_mutation_score(mut_list)
-        for m_idx, mr in enumerate(mut_list):
-            clean_mr = _redact_mutation_result(mr, policy)
+    if clean_muts is not None:
+        mut_summary = compute_mutation_score(clean_muts)
+        for m_idx, clean_mr in enumerate(clean_muts):
             mf = _norm_file(clean_mr.site.file) or clean_mr.site.file
             mid = str(
                 clean_mr.evidence_id
