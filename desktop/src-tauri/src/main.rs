@@ -3,10 +3,20 @@
 fn main() {
     #[cfg(target_os = "linux")]
     {
-        // Work around WebKitGTK 4.1 DMA-BUF renderer crashes/blanking on Wayland & hybrid GPUs.
+        // Work around WebKitGTK 4.1 DMA-BUF / EGL compositing crashes & blanking on Wayland/NVIDIA.
         if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
             unsafe {
                 std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            }
+        }
+        if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+            unsafe {
+                std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+            }
+        }
+        if std::env::var_os("GDK_BACKEND").is_none() && std::env::var_os("DISPLAY").is_some() {
+            unsafe {
+                std::env::set_var("GDK_BACKEND", "x11");
             }
         }
     }
