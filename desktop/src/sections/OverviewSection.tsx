@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiClient, HealthResponse, OverviewResponse } from "../api/client";
+import {
+  apiClient,
+  getConnection,
+  HealthResponse,
+  initConnectionFromRuntime,
+  OverviewResponse,
+} from "../api/client";
 import { ErrorBanner, SectionSharedProps, StatusBadge, toneForStatus } from "./common";
 
 export function OverviewSection({
@@ -20,9 +26,14 @@ export function OverviewSection({
     setLoading(true);
     setError(null);
     try {
+      if (!getConnection().baseUrl) {
+        await initConnectionFromRuntime();
+      }
       const [ov, hl] = await Promise.all([apiClient.getOverview(), apiClient.health()]);
       setOverview(ov);
-      setHealth(hl);
+      if (hl && typeof hl.status === "string") {
+        setHealth(hl);
+      }
       if (ov.monitor?.interval_s) {
         setIntervalInput(String(ov.monitor.interval_s));
       }
@@ -67,9 +78,9 @@ export function OverviewSection({
           </p>
         </div>
         <div className="tl-actions">
-          {health && (
+          {health && typeof health.status === "string" && (
             <StatusBadge tone="ok">
-              API {health.status.toUpperCase()} · v{health.version}
+              API {String(health.status).toUpperCase()} · v{health.version ?? "0.1.0"}
             </StatusBadge>
           )}
           <button

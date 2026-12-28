@@ -82,7 +82,7 @@ export function ReportsSection({ activeProject }: SectionSharedProps) {
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
       {lastGenerated && (
         <div className="tl-alert tl-alert-ok">
-          Generated {lastGenerated.format.toUpperCase()} report at{" "}
+          Generated {String(lastGenerated.format || "").toUpperCase()} report at{" "}
           <span className="tl-mono">{lastGenerated.file_path}</span> (SHA-256:{" "}
           <span className="tl-mono">{lastGenerated.sha256.slice(0, 12)}...</span>)
         </div>
@@ -155,7 +155,7 @@ export function ReportsSection({ activeProject }: SectionSharedProps) {
                 <tr key={r.report_id}>
                   <td className="tl-mono tl-xs">{r.report_id}</td>
                   <td>
-                    <StatusBadge tone="info">{r.format.toUpperCase()}</StatusBadge>
+                    <StatusBadge tone="info">{String(r.format || "").toUpperCase()}</StatusBadge>
                   </td>
                   <td className="tl-mono tl-xs">{r.investigation_id || "-"}</td>
                   <td className="tl-mono tl-xs">{r.file_path}</td>
