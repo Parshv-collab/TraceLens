@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 BENCH_SCRIPT = REPO_ROOT / "benchmarks" / "run_benchmark.py"
 LAB_DIR = pathlib.Path("/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab")
 

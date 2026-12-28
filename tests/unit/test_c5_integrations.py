@@ -25,7 +25,7 @@ from tracelens.integrations import (
     render_pr_markdown,
 )
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _init_git_repo(path: pathlib.Path) -> None:

@@ -520,10 +520,10 @@ def test_cli_investigate_and_all_subcommands_end_to_end(tmp_path, capsys):
             "--read-only",
             "--json",
         ],
-        cwd=str(pathlib.Path(__file__).resolve().parents[1]),
+        cwd=str(pathlib.Path(__file__).resolve().parents[2]),
         capture_output=True,
         text=True,
-        env={**os.environ, "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[1] / "src")},
+        env={**os.environ, "PYTHONPATH": str(pathlib.Path(__file__).resolve().parents[2] / "src")},
         check=False,
     )
     assert proc.returncode == 0

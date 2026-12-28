@@ -14,7 +14,7 @@ import pytest
 from tracelens.cli import main as cli_main
 from tracelens import service as svc
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _init_git_repo(path: pathlib.Path) -> None:

@@ -18,7 +18,7 @@ from tracelens.contracts import PLATFORM_VERSION
 from tracelens.monitor import BackgroundMonitor
 from tracelens.storage import TraceLensStore
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _init_git_repo(path: pathlib.Path) -> None:
