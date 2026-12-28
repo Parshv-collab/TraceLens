@@ -55,7 +55,9 @@ DEFAULT_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"AKIA[0-9A-Z]{16}"),
     re.compile(r"eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{12,}"),
-    re.compile(r"(?i)(password|passwd|secret|token|api_key|apikey)\s*[:=]\s*['\"]?[^\s'\"]{4,}"),
+    re.compile(
+        r"(?i)['\"]?[A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey)[A-Za-z0-9_.-]*['\"]?\s*[:=]\s*(?:'[^']{4,}'|\"[^\"]{4,}\"|[^\s'\",}\]]{4,})"
+    ),
 )
 
 

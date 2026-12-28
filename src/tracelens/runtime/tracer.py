@@ -13,7 +13,9 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
@@ -26,6 +28,7 @@ from typing import Any
 from tracelens.contracts import ExecutionRecord
 from tracelens.security import (
     DEFAULT_SECRET_NAME_WORDS,
+    DEFAULT_SECRET_PATTERNS,
     RedactionPolicy,
     ResourceLimits,
     build_provenance,
@@ -162,6 +165,18 @@ def _classify_runtime_type(value: Any) -> str:
     return t.__name__
 
 
+def _safe_exception_message(exc: BaseException, pol: RedactionPolicy) -> str:
+    """Safely stringify and redact an exception without ever raising into the tracer."""
+    try:
+        raw = str(exc)
+    except BaseException as fmt_err:
+        raw = f"<{type(exc).__name__}: __str__ raised {type(fmt_err).__name__}>"
+    try:
+        return pol.redact_text(raw)
+    except BaseException:
+        return f"<{type(exc).__name__}: redaction failed>"
+
+
 def _format_snapshot_value(value: Any, policy: RedactionPolicy) -> str | None:
     """Build a bounded, redacted string representation for var_snapshots."""
     t = type(value)
@@ -222,9 +237,80 @@ def _trace_child(
     fn_transition_counts: dict[tuple[str, str], int] = {}
     seen_functions_set: set[tuple[str, str]] = set()
     seen_edges_set: set[tuple[tuple[str, str], tuple[str, str]]] = set()
-    lock = threading.Lock()
+    lock = threading.RLock()
     event_cap_hit = False
     saw_dynamic_code = False
+    terminated_reason: str | None = None
+    t0 = time.perf_counter()
+
+    def _snapshot_and_flush(
+        *,
+        partial: bool,
+        termination_reason: str | None = None,
+        from_signal: bool = False,
+    ) -> None:
+        acquired = lock.acquire(timeout=0.05) if from_signal else lock.acquire()
+        try:
+            all_snaps = [
+                {"file": f, "func": fn, "vars": v}
+                for (f, fn), snaps_list in list(seen_vars.items())
+                for v in snaps_list
+                if v
+            ]
+            cap_hit = event_cap_hit or (len(all_snaps) > max_events)
+            truncated = bool(
+                cap_hit
+                or any(
+                    len(trace_data[k]) >= max_events
+                    for k in ("call_edges", "var_snapshots", "exceptions", "state_transitions")
+                )
+            )
+            reasons: list[str] = []
+            if truncated:
+                reasons.append("event_cap_reached_truncated")
+            if not trace_lines:
+                reasons.append("line_tracing_disabled")
+            if not trace_threads:
+                reasons.append("thread_tracing_disabled")
+            reasons.append("c_extension_frames_untraced")
+            if saw_dynamic_code:
+                reasons.append("dynamic_code_frames_skipped")
+            if len(seen_thread_ids) > 1:
+                reasons.append("multi_thread_interleaving_possible")
+            if partial:
+                reasons.append("partial_trace_persisted")
+            if termination_reason and termination_reason not in reasons:
+                reasons.append(termination_reason)
+
+            peak_bytes = tracemalloc.get_traced_memory()[1] if tracemalloc.is_tracing() else 0
+            payload = dict(trace_data)
+            payload["functions_executed"] = list(trace_data["functions_executed"])
+            payload["call_edges"] = list(trace_data["call_edges"])
+            payload["exceptions"] = list(trace_data["exceptions"])
+            payload["state_transitions"] = list(trace_data["state_transitions"])
+            payload["var_snapshots"] = all_snaps[:max_events]
+            payload["type_observations"] = {
+                k: sorted(v) for k, v in sorted(seen_types.items())
+            }
+            payload["threads_observed"] = len(seen_thread_ids)
+            payload["duration_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+            payload["peak_memory_kb"] = int(peak_bytes // 1024)
+            payload["truncated"] = truncated
+            payload["partial_trace"] = bool(partial)
+            if partial:
+                payload["complete"] = False
+            if termination_reason:
+                payload["termination_reason"] = termination_reason
+            payload["missing_event_reasons"] = reasons
+
+            tmp_path = f"{trace_output_path}.tmp"
+            pathlib.Path(tmp_path).write_text(json.dumps(payload), "utf-8")
+            os.replace(tmp_path, trace_output_path)
+        except OSError:
+            pass
+        finally:
+            if acquired:
+                lock.release()
 
     def _get_thread_stack() -> list[tuple[str, str]]:
         stack = getattr(thread_local, "call_stack", None)
@@ -387,8 +473,8 @@ def _trace_child(
                         "func": func_name,
                         "line": frame.f_lineno,
                         "uncaught": False,
-                        "type": argument[0].__name__,
-                        "message": pol.redact_text(str(argument[1])),
+                        "type": getattr(argument[0], "__name__", "Exception"),
+                        "message": _safe_exception_message(argument[1], pol),
                         "frames": [],
                     }
                     seen_exceptions[exc_id] = (argument[1], entry)
@@ -398,8 +484,32 @@ def _trace_child(
 
         return trace_callback
 
-    t0 = time.perf_counter()
+    stop_flush_event = threading.Event()
+
+    def _periodic_flusher() -> None:
+        while not stop_flush_event.wait(0.2):
+            _snapshot_and_flush(partial=True)
+
+    flusher_thread = threading.Thread(target=_periodic_flusher, daemon=True)
+    prev_sigterm_handler = None
+    if threading.current_thread() is threading.main_thread():
+        def _handle_sigterm(signum: int, frame: Any) -> None:
+            nonlocal terminated_reason
+            terminated_reason = "terminated_by_sigterm"
+            _snapshot_and_flush(
+                partial=True,
+                termination_reason="terminated_by_sigterm",
+                from_signal=True,
+            )
+            os._exit(143)
+
+        try:
+            prev_sigterm_handler = signal.signal(signal.SIGTERM, _handle_sigterm)
+        except (ValueError, OSError):
+            prev_sigterm_handler = None
+
     tracemalloc.start()
+    flusher_thread.start()
     sys.settrace(trace_callback)
     if trace_threads:
         threading.settrace(trace_callback)
@@ -426,58 +536,26 @@ def _trace_child(
         trace_data.update(
             {
                 "interrupted": is_int,
-                "complete": is_exit or not is_int,
+                "complete": (is_exit or not is_int) and terminated_reason is None,
                 "exit_status": exit_code,
             }
         )
     finally:
+        stop_flush_event.set()
+        flusher_thread.join(timeout=0.5)
+        if prev_sigterm_handler is not None:
+            try:
+                signal.signal(signal.SIGTERM, prev_sigterm_handler)
+            except (ValueError, OSError):
+                pass
         if trace_threads:
             threading.settrace(None)
         sys.settrace(None)
-        duration_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-        _, peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
-
-        all_snaps = [
-            {"file": f, "func": fn, "vars": v}
-            for (f, fn), snaps_list in seen_vars.items()
-            for v in snaps_list
-            if v
-        ]
-        if len(all_snaps) > max_events:
-            event_cap_hit = True
-        trace_data["var_snapshots"] = all_snaps[:max_events]
-        trace_data["type_observations"] = {
-            k: sorted(v) for k, v in sorted(seen_types.items())
-        }
-        trace_data["threads_observed"] = len(seen_thread_ids)
-        trace_data["duration_ms"] = duration_ms
-        trace_data["peak_memory_kb"] = int(peak_bytes // 1024)
-
-        truncated = bool(
-            event_cap_hit
-            or any(
-                len(trace_data[k]) >= max_events
-                for k in ("call_edges", "var_snapshots", "exceptions", "state_transitions")
-            )
+        _snapshot_and_flush(
+            partial=not bool(trace_data.get("complete", False)),
+            termination_reason=terminated_reason,
         )
-        trace_data["truncated"] = truncated
-
-        reasons: list[str] = []
-        if truncated:
-            reasons.append("event_cap_reached_truncated")
-        if not trace_lines:
-            reasons.append("line_tracing_disabled")
-        if not trace_threads:
-            reasons.append("thread_tracing_disabled")
-        reasons.append("c_extension_frames_untraced")
-        if saw_dynamic_code:
-            reasons.append("dynamic_code_frames_skipped")
-        if trace_data["threads_observed"] > 1:
-            reasons.append("multi_thread_interleaving_possible")
-        trace_data["missing_event_reasons"] = reasons
-
-        pathlib.Path(trace_output_path).write_text(json.dumps(trace_data), "utf-8")
+        tracemalloc.stop()
 
 
 def run_traced(
@@ -568,6 +646,10 @@ def run_traced(
                     "trace_lines": bool(trace_lines),
                     "max_transitions_per_fn": int(max_transitions_per_fn),
                     "secret_name_words": list(pol.secret_name_words),
+                    "secret_patterns": [
+                        {"pattern": p.pattern, "flags": int(p.flags)}
+                        for p in pol.secret_patterns
+                    ],
                     "max_value_length": int(pol.max_value_length),
                     "redacted_marker": pol.redacted_marker,
                 }
@@ -587,19 +669,6 @@ def run_traced(
         )
 
         try:
-            preexec = None if interactive else make_posix_rlimit_preexec(lim)
-            options: dict[str, Any] = (
-                {}
-                if interactive
-                else {
-                    "capture_output": True,
-                    "text": True,
-                    "errors": "replace",
-                    "timeout": lim.timeout_s,
-                    "stdin": subprocess.DEVNULL,
-                    "preexec_fn": preexec,
-                }
-            )
             cmd = [
                 sys.executable,
                 "-B",
@@ -612,24 +681,63 @@ def run_traced(
                 "1" if trace_threads else "0",
                 *(args or []),
             ]
-            process = subprocess.run(cmd, cwd=root, env=environment, **options)
-            exit_status = process.returncode
-            if not interactive:
-                out_bytes = process.stdout.encode("utf-8", errors="replace")
-                err_bytes = process.stderr.encode("utf-8", errors="replace")
+            if interactive:
+                process = subprocess.run(cmd, cwd=root, env=environment)
+                exit_status = process.returncode
+                missing_event_reasons.append("interactive_tty_unhashed_stdio")
+            else:
+                preexec = make_posix_rlimit_preexec(lim)
+                proc = subprocess.Popen(
+                    cmd,
+                    cwd=root,
+                    env=environment,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    errors="replace",
+                    stdin=subprocess.DEVNULL,
+                    preexec_fn=preexec,
+                )
+                try:
+                    stdout_txt, stderr_txt = proc.communicate(timeout=lim.timeout_s)
+                    exit_status = proc.returncode
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    missing_event_reasons.append("timed_out")
+                    proc.terminate()
+                    try:
+                        stdout_txt, stderr_txt = proc.communicate(timeout=0.5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        stdout_txt, stderr_txt = proc.communicate()
+                    exit_status = proc.returncode if proc.returncode is not None else -1
+
+                out_bytes = (stdout_txt or "").encode("utf-8", errors="replace")
+                err_bytes = (stderr_txt or "").encode("utf-8", errors="replace")
                 if len(out_bytes) > lim.max_output_bytes or len(err_bytes) > lim.max_output_bytes:
                     missing_event_reasons.append("output_cap_reached_truncated")
                 stdout_sha256 = hashlib.sha256(out_bytes[: lim.max_output_bytes]).hexdigest()
                 stderr_sha256 = hashlib.sha256(err_bytes[: lim.max_output_bytes]).hexdigest()
-            else:
-                missing_event_reasons.append("interactive_tty_unhashed_stdio")
+        except KeyboardInterrupt:
+            interrupted = True
+            missing_event_reasons.append("interrupted")
+        except OSError:
+            missing_event_reasons.append("trace_collection_failed")
 
-            if os.path.isfile(trace_output_path):
+        if os.path.isfile(trace_output_path):
+            try:
                 data = json.loads(pathlib.Path(trace_output_path).read_text("utf-8"))
-                complete = bool(data.get("complete", False))
+                is_partial = (
+                    bool(data.get("partial_trace", False))
+                    or timed_out
+                    or interrupted
+                    or (exit_status < 0)
+                )
+                complete = False if is_partial else bool(data.get("complete", False))
                 truncated = bool(data.get("truncated", False))
-                interrupted = bool(data.get("interrupted", False))
-                exit_status = int(data.get("exit_status", exit_status))
+                interrupted = interrupted or bool(data.get("interrupted", False))
+                if not timed_out and exit_status == -1 and "exit_status" in data:
+                    exit_status = int(data["exit_status"])
                 functions_executed = tuple((x[0], x[1]) for x in data.get("functions_executed", []))
                 call_edges = tuple(((e[0][0], e[0][1]), (e[1][0], e[1][1])) for e in data.get("call_edges", []))
                 var_snapshots = tuple(data.get("var_snapshots", []))
@@ -640,19 +748,16 @@ def run_traced(
                 for reason in data.get("missing_event_reasons", []):
                     if reason not in missing_event_reasons:
                         missing_event_reasons.append(reason)
+                if is_partial and "partial_trace_persisted" not in missing_event_reasons:
+                    missing_event_reasons.append("partial_trace_persisted")
                 state_transitions = tuple(data.get("state_transitions", []))
                 type_observations = {
                     str(k): list(v) for k, v in data.get("type_observations", {}).items()
                 }
-        except (subprocess.TimeoutExpired, KeyboardInterrupt, json.JSONDecodeError, OSError) as error:
-            timed_out = isinstance(error, subprocess.TimeoutExpired)
-            interrupted = isinstance(error, KeyboardInterrupt)
-            if timed_out:
-                missing_event_reasons.append("timed_out")
-            elif interrupted:
-                missing_event_reasons.append("interrupted")
-            else:
-                missing_event_reasons.append("trace_collection_failed")
+            except (json.JSONDecodeError, OSError, TypeError, ValueError):
+                complete = False
+                if "corrupted_partial_trace" not in missing_event_reasons:
+                    missing_event_reasons.append("corrupted_partial_trace")
 
     if duration_ms is None:
         duration_ms = round((time.perf_counter() - parent_t0) * 1000.0, 3)
@@ -698,8 +803,24 @@ if __name__ == "__main__":
             cfg = json.loads(pathlib.Path(cfg_path).read_text("utf-8"))
             trace_lines_flag = bool(cfg.get("trace_lines", False))
             max_trans_fn = int(cfg.get("max_transitions_per_fn", 50))
+            raw_patterns = cfg.get("secret_patterns")
+            patterns_tuple: tuple[re.Pattern[str], ...] = DEFAULT_SECRET_PATTERNS
+            if isinstance(raw_patterns, list):
+                compiled_patterns: list[re.Pattern[str]] = []
+                for item in raw_patterns:
+                    try:
+                        if isinstance(item, dict) and isinstance(item.get("pattern"), str):
+                            compiled_patterns.append(
+                                re.compile(item["pattern"], int(item.get("flags", 0)))
+                            )
+                        elif isinstance(item, str):
+                            compiled_patterns.append(re.compile(item))
+                    except re.error:
+                        continue
+                patterns_tuple = tuple(compiled_patterns)
             pol = RedactionPolicy(
                 secret_name_words=tuple(cfg.get("secret_name_words", DEFAULT_SECRET_NAME_WORDS)),
+                secret_patterns=patterns_tuple,
                 max_value_length=int(cfg.get("max_value_length", 80)),
                 redacted_marker=str(cfg.get("redacted_marker", "[REDACTED]")),
             )
