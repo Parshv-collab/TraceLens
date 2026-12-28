@@ -98,7 +98,7 @@ jobs:
         run: |
           mkdir -p release-assets
           find desktop/src-tauri/target/release/bundle -type f \( \
-            -name '*.deb' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \
+            -name '*.deb' -o \( -name '*.AppImage' ! -name 'linuxdeploy*' \) -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \
           \) -exec cp {} release-assets/ \;
           ls -lh release-assets/
 
