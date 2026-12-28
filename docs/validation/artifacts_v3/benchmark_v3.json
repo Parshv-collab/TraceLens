@@ -1,0 +1,813 @@
+{
+  "schema_version": "3.0.0",
+  "platform_version": "0.1.0",
+  "contracts_schema_version": "1.0.0",
+  "investigation_schema_version": "2.0.0",
+  "generated_at_utc": "2026-12-28T05:06:04.305784+00:00",
+  "environment": {
+    "python_version": "3.14.4",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "oss_mode_requested": "auto",
+    "oss_mode_effective": "cloned_github",
+    "lab_path": "/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab",
+    "lab_available": true,
+    "lab_git_clean_preserved": true
+  },
+  "cohorts": {
+    "cohort_1_controlled_ground_truth": {
+      "description": "Controlled ground-truth fixtures (OrderFlow RealWorld-Lab + deterministic Stage 1-2 fixtures).",
+      "witness_replay_rate": {
+        "total_different_verdicts": 11,
+        "replay_confirmed": 11,
+        "rate": 1.0,
+        "capsule_replay_total": 3,
+        "capsule_replay_confirmed": 3
+      },
+      "synthesized_test_validity_rate": {
+        "synthesized_count": 3,
+        "verified_valid_count": 3,
+        "rate": 1.0,
+        "note": "Closed-loop verified (passes on original, kills surviving mutant)."
+      },
+      "unsupported_inconclusive_rates": {
+        "total_items": 14,
+        "unsupported_count": 0,
+        "inconclusive_unknown_count": 0,
+        "unsupported_rate": 0.0,
+        "inconclusive_rate": 0.0,
+        "combined_rate": 0.0
+      },
+      "bisect_accuracy": {
+        "cases_evaluated": 2,
+        "exact_matches": 2,
+        "accuracy": 1.0,
+        "details": [
+          {
+            "case_id": "stage1:legacy_limit",
+            "expected_commit": "0337969f406298de91e925683178ee710e08a128",
+            "first_bad_commit": "0337969f406298de91e925683178ee710e08a128",
+            "exact_match": true
+          },
+          {
+            "case_id": "orderflow:is_free_shipping_eligible",
+            "expected_commit": "cc0e8a4*",
+            "first_bad_commit": "cc0e8a497f94139713c367333ed9262fa6099620",
+            "exact_match": true
+          }
+        ]
+      },
+      "runtime_s": 31.8925,
+      "peak_memory_kb": 41731.99,
+      "security_checks": {
+        "passed": true,
+        "leaks_detected": 0,
+        "leak_details": [],
+        "allow_execution": true,
+        "read_only_for_lab": true,
+        "lab_git_clean_preserved": true,
+        "path_traversal_blocked": true,
+        "git_ref_injection_blocked": true,
+        "tamper_detection_verified": true
+      },
+      "reproducibility_checks": {
+        "passed": true,
+        "deterministic": true,
+        "repeat_runs": 2,
+        "stage1_fixture_deterministic": true,
+        "orderflow_deterministic": true
+      },
+      "classification_metrics": {
+        "tp": 12,
+        "fp": 0,
+        "fn": 0,
+        "tn": 7,
+        "total_cases": 19,
+        "precision": 1.0,
+        "recall": 1.0,
+        "cases": [
+          {
+            "case_id": "stage1:intent_intended_change",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "stage1:intent_unintended_regression",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "stage1:intent_requirement_conflict",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "stage1:intent_equivalent_refactor",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "c1:predictive_impact_ranking",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "c2:drift_clean_baseline",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "c2:drift_injected_regression",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "c3:planted_flaky_test",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "c3:deterministic_test",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "c4:major_version_bump",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "c4:deprecated_api_usage",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "c4:import_alias_z3_not_unused",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "orderflow:c1_c2_tests_metadata",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "orderflow:c2_c3_equiv_refactor",
+            "expected_positive": false,
+            "predicted_positive": false
+          },
+          {
+            "case_id": "orderflow:c3_c4_bulk_bonus_reg",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "orderflow:c4_c5_shipping_reg",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "orderflow:c5_c6_reorder_none_reg",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "orderflow:c6_c7_margin_zerodiv_reg",
+            "expected_positive": true,
+            "predicted_positive": true
+          },
+          {
+            "case_id": "orderflow:c7_c8_corrective_fix",
+            "expected_positive": true,
+            "predicted_positive": true
+          }
+        ]
+      },
+      "fixtures": {
+        "orderflow_lab": {
+          "available": true,
+          "head": "c727cc5",
+          "commit_checks": [
+            {
+              "label": "c1_c2_tests_metadata",
+              "base": "7d311d0",
+              "head": "0d5dac8",
+              "items_count": 0,
+              "classifications": [],
+              "expected_positive": false,
+              "predicted_positive": false
+            },
+            {
+              "label": "c2_c3_equiv_refactor",
+              "base": "0d5dac8",
+              "head": "ddbae58",
+              "items_count": 1,
+              "classifications": [
+                {
+                  "file": "src/orderflow/pricing.py",
+                  "function": "compute_tier_discount_pct",
+                  "classification": "EQUIVALENT_REFACTOR",
+                  "status": "EQUIVALENT",
+                  "solver_backend": "normalized-ast",
+                  "witness": null
+                }
+              ],
+              "expected_positive": false,
+              "predicted_positive": false
+            },
+            {
+              "label": "c3_c4_bulk_bonus_reg",
+              "base": "ddbae58",
+              "head": "d4556ec",
+              "items_count": 1,
+              "classifications": [
+                {
+                  "file": "src/orderflow/pricing.py",
+                  "function": "bulk_bonus_points",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "z3",
+                  "witness": {
+                    "qty": 1
+                  }
+                }
+              ],
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "label": "c4_c5_shipping_reg",
+              "base": "d4556ec",
+              "head": "cc0e8a4",
+              "items_count": 1,
+              "classifications": [
+                {
+                  "file": "src/orderflow/pricing.py",
+                  "function": "is_free_shipping_eligible",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "z3",
+                  "witness": {
+                    "is_vip": 0,
+                    "total_cents": 5000
+                  }
+                }
+              ],
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "label": "c5_c6_reorder_none_reg",
+              "base": "cc0e8a4",
+              "head": "67bfa90",
+              "items_count": 1,
+              "classifications": [
+                {
+                  "file": "src/orderflow/inventory.py",
+                  "function": "effective_reorder_level",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "builtin-boundary",
+                  "witness": {
+                    "base_level": -100,
+                    "override": null
+                  }
+                }
+              ],
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "label": "c6_c7_margin_zerodiv_reg",
+              "base": "67bfa90",
+              "head": "edcdadb",
+              "items_count": 1,
+              "classifications": [
+                {
+                  "file": "src/orderflow/utils.py",
+                  "function": "is_high_margin_unit",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "builtin-boundary",
+                  "witness": {
+                    "qty": 0,
+                    "total_cents": -100
+                  }
+                }
+              ],
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "label": "c7_c8_corrective_fix",
+              "base": "edcdadb",
+              "head": "e13df8d",
+              "items_count": 3,
+              "classifications": [
+                {
+                  "file": "src/orderflow/inventory.py",
+                  "function": "effective_reorder_level",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "builtin-boundary",
+                  "witness": {
+                    "base_level": -100,
+                    "override": null
+                  }
+                },
+                {
+                  "file": "src/orderflow/pricing.py",
+                  "function": "bulk_bonus_points",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "z3",
+                  "witness": {
+                    "qty": 1
+                  }
+                },
+                {
+                  "file": "src/orderflow/utils.py",
+                  "function": "is_high_margin_unit",
+                  "classification": "SILENT_BUG_DETECTED",
+                  "status": "DIFFERENT",
+                  "solver_backend": "builtin-boundary",
+                  "witness": {
+                    "qty": 0,
+                    "total_cents": -100
+                  }
+                }
+              ],
+              "expected_positive": true,
+              "predicted_positive": true
+            }
+          ],
+          "bisect_check": {
+            "target": "src/orderflow/pricing.py::is_free_shipping_eligible",
+            "expected_prefix": "cc0e8a4",
+            "first_bad_commit": "cc0e8a497f94139713c367333ed9262fa6099620",
+            "steps": 3,
+            "exact_match": true
+          },
+          "mutation_e13df8d_b67987f": {
+            "total": 12,
+            "evaluable": 12,
+            "equivalent": 0,
+            "counts": {
+              "killed": 9,
+              "survived": 3,
+              "crashed": 0,
+              "timeout": 0,
+              "uncovered": 0,
+              "unsupported": 0,
+              "equivalent": 0
+            },
+            "assertion_killed_score": 75.0,
+            "equivalent_excluded_score": 75.0,
+            "non_passing_rate": 75.0,
+            "synthesized_count": 3,
+            "verified_valid_count": 3
+          },
+          "full_investigation_c727cc5": {
+            "investigation_id": "INV-9d0e42d05fd3",
+            "nodes": 659,
+            "edges": 582,
+            "classification_counts": {
+              "equivalent_refactor": 1,
+              "confirmed_regression": 0,
+              "intentional_change": 0,
+              "unresolved_behavioural_difference": 1,
+              "test_gap": 0,
+              "unknown_unsupported": 0
+            },
+            "reproducible": true
+          },
+          "gt_cases": [
+            {
+              "case_id": "orderflow:c1_c2_tests_metadata",
+              "expected_positive": false,
+              "predicted_positive": false
+            },
+            {
+              "case_id": "orderflow:c2_c3_equiv_refactor",
+              "expected_positive": false,
+              "predicted_positive": false
+            },
+            {
+              "case_id": "orderflow:c3_c4_bulk_bonus_reg",
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "case_id": "orderflow:c4_c5_shipping_reg",
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "case_id": "orderflow:c5_c6_reorder_none_reg",
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "case_id": "orderflow:c6_c7_margin_zerodiv_reg",
+              "expected_positive": true,
+              "predicted_positive": true
+            },
+            {
+              "case_id": "orderflow:c7_c8_corrective_fix",
+              "expected_positive": true,
+              "predicted_positive": true
+            }
+          ],
+          "replay_total": 8,
+          "replay_confirmed": 8,
+          "verdict_items_total": 10,
+          "unsupported_count": 0,
+          "unknown_count": 0
+        },
+        "stage1_intent_and_capsule": {
+          "capsule": {
+            "integrity_ok": true,
+            "tamper_rejected": true,
+            "witnesses_replayed": 3,
+            "witnesses_confirmed": 3
+          },
+          "reproducibility": {
+            "stage1_identical": true,
+            "investigation_id": "INV-f46dc7af2c2a"
+          }
+        },
+        "c1_predictive_impact": {
+          "top_symbol": "critical_fn",
+          "scores": {
+            "critical_fn": 45.25,
+            "c_a": 25.0,
+            "c_b": 15.0,
+            "c_c": 15.0,
+            "untouched_fn": 7.5
+          },
+          "ranked_correctly": true
+        },
+        "c2_behavioural_drift": {
+          "clean_probability": 0.0,
+          "injected_probability": 1.0,
+          "injected_alerts": [
+            "uncaught_exceptions",
+            "duration_ms",
+            "peak_memory_kb",
+            "type_observations"
+          ]
+        },
+        "c3_flakiness": {
+          "runs_executed": 4,
+          "static_hints_count": 1,
+          "flaky_detected": true,
+          "deterministic_false_positive": false
+        },
+        "c4_dependencies": {
+          "dependencies_count": 2,
+          "findings": [
+            {
+              "package": "packaging",
+              "risk_kind": "major_bump",
+              "severity": "high",
+              "summary": "Major version bump for 'packaging' ('>=20.0,<21.0' -> '>=21.0').",
+              "old_spec": ">=20.0,<21.0",
+              "new_spec": ">=21.0",
+              "impacted_files": [
+                "service.py"
+              ],
+              "impacted_symbols": [
+                "service",
+                "service:parse_v"
+              ]
+            },
+            {
+              "package": "collections",
+              "risk_kind": "deprecated_api",
+              "severity": "high",
+              "summary": "Deprecated collections.Mapping accessed in service.py:9; use collections.abc.Mapping.",
+              "old_spec": null,
+              "new_spec": null,
+              "impacted_files": [
+                "service.py"
+              ],
+              "impacted_symbols": [
+                "service:check_map"
+              ]
+            }
+          ],
+          "unused_or_missing": []
+        }
+      }
+    },
+    "cohort_2_independent_oss": {
+      "description": "Independently maintained public OSS repositories analyzed strictly in AST-only read-only mode.",
+      "source_mode": "cloned_github",
+      "witness_replay_rate": {
+        "total_different_verdicts": 0,
+        "replay_confirmed": 0,
+        "rate": null,
+        "capsule_replay_total": 0,
+        "capsule_replay_confirmed": 0
+      },
+      "synthesized_test_validity_rate": {
+        "synthesized_count": 0,
+        "verified_valid_count": 0,
+        "rate": null,
+        "note": "AST-only mode (allow_execution=False); test synthesis not executed."
+      },
+      "unsupported_inconclusive_rates": {
+        "total_items": 30,
+        "unsupported_count": 29,
+        "inconclusive_unknown_count": 0,
+        "unsupported_rate": 0.9667,
+        "inconclusive_rate": 0.0,
+        "combined_rate": 0.9667
+      },
+      "bisect_accuracy": {
+        "cases_evaluated": 0,
+        "exact_matches": 0,
+        "accuracy": null,
+        "reason": "No manufactured regression ground-truth commit labels for external OSS repositories."
+      },
+      "runtime_s": 196.8786,
+      "peak_memory_kb": 39671.5,
+      "security_checks": {
+        "passed": true,
+        "leaks_detected": 0,
+        "leak_details": [],
+        "allow_execution": false,
+        "read_only": true,
+        "uncorroborated_confirmed_regressions": 0,
+        "git_clean_preserved": true
+      },
+      "reproducibility_checks": {
+        "passed": true,
+        "deterministic": true,
+        "repeat_runs": 2,
+        "repos_verified": 5
+      },
+      "classification_metrics": null,
+      "classification_metrics_rationale": "No manufactured ground truth for independently maintained public repositories; only soundness and invariant metrics are reported.",
+      "equivalent_proof_count": 1,
+      "repositories": [
+        {
+          "name": "markupsafe",
+          "repo": "pallets/markupsafe",
+          "source_mode": "cloned_github",
+          "head_sha": "4e11127",
+          "range": "HEAD~5..HEAD",
+          "src": "src",
+          "runtime_s": 6.8032,
+          "nodes": 177,
+          "edges": 261,
+          "verdicts_total": 1,
+          "equivalent_proofs": 0,
+          "confirmed_regression": 0,
+          "unresolved_behavioural_difference": 0,
+          "unknown_unsupported": 1,
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "itsdangerous",
+          "repo": "pallets/itsdangerous",
+          "source_mode": "cloned_github",
+          "head_sha": "672971d",
+          "range": "HEAD~5..HEAD",
+          "src": "src",
+          "runtime_s": 5.7038,
+          "nodes": 216,
+          "edges": 230,
+          "verdicts_total": 2,
+          "equivalent_proofs": 0,
+          "confirmed_regression": 0,
+          "unresolved_behavioural_difference": 0,
+          "unknown_unsupported": 2,
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "pluggy",
+          "repo": "pytest-dev/pluggy",
+          "source_mode": "cloned_github",
+          "head_sha": "0484f3b",
+          "range": "HEAD~5..HEAD",
+          "src": "src",
+          "runtime_s": 6.6644,
+          "nodes": 554,
+          "edges": 712,
+          "verdicts_total": 0,
+          "equivalent_proofs": 0,
+          "confirmed_regression": 0,
+          "unresolved_behavioural_difference": 0,
+          "unknown_unsupported": 0,
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "click",
+          "repo": "pallets/click",
+          "source_mode": "cloned_github",
+          "head_sha": "fb0a8e1",
+          "range": "HEAD~5..HEAD",
+          "src": "src",
+          "runtime_s": 21.0896,
+          "nodes": 1908,
+          "edges": 2415,
+          "verdicts_total": 12,
+          "equivalent_proofs": 1,
+          "confirmed_regression": 0,
+          "unresolved_behavioural_difference": 0,
+          "unknown_unsupported": 11,
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "bottle",
+          "repo": "bottlepy/bottle",
+          "source_mode": "cloned_github",
+          "head_sha": "a78cff6",
+          "range": "HEAD~5..HEAD",
+          "src": ".",
+          "runtime_s": 56.0525,
+          "nodes": 1141,
+          "edges": 1820,
+          "verdicts_total": 15,
+          "equivalent_proofs": 0,
+          "confirmed_regression": 0,
+          "unresolved_behavioural_difference": 0,
+          "unknown_unsupported": 15,
+          "reproducible": true,
+          "git_clean_preserved": true
+        }
+      ]
+    },
+    "cohort_3_unverified_intent": {
+      "description": "Naturally occurring multi-commit changes run WITHOUT --intent contracts (honest unverified-intent reporting).",
+      "source_mode": "cloned_github",
+      "witness_replay_rate": {
+        "total_different_verdicts": 0,
+        "replay_confirmed": 0,
+        "rate": null
+      },
+      "synthesized_test_validity_rate": {
+        "synthesized_count": 0,
+        "verified_valid_count": 0,
+        "rate": null,
+        "note": "AST-only mode (allow_execution=False); test synthesis not executed."
+      },
+      "unsupported_inconclusive_rates": {
+        "total_items": 40,
+        "unsupported_count": 36,
+        "inconclusive_unknown_count": 0,
+        "unsupported_rate": 0.9,
+        "inconclusive_rate": 0.0,
+        "combined_rate": 0.9
+      },
+      "bisect_accuracy": {
+        "cases_evaluated": 0,
+        "exact_matches": 0,
+        "accuracy": null,
+        "reason": "No manufactured ground-truth regression commit labels for unverified external changes."
+      },
+      "runtime_s": 169.1051,
+      "peak_memory_kb": 24405.66,
+      "security_checks": {
+        "passed": true,
+        "leaks_detected": 0,
+        "leak_details": [],
+        "allow_execution": false,
+        "read_only": true,
+        "uncorroborated_confirmed_regressions": 0,
+        "git_clean_preserved": true
+      },
+      "reproducibility_checks": {
+        "passed": true,
+        "deterministic": true,
+        "repeat_runs": 2,
+        "repos_verified": 5
+      },
+      "classification_metrics": null,
+      "classification_metrics_rationale": "Naturally occurring changes without verified intent contracts; zero fabricated TP/FP/FN labels.",
+      "unverified_intent_outcomes": {
+        "DIFFERENT_INTENT_UNKNOWN": 0,
+        "unresolved_behavioural_difference": 0,
+        "INCONCLUSIVE": 36,
+        "UNSUPPORTED": 36,
+        "UNKNOWN": 0
+      },
+      "repositories": [
+        {
+          "name": "markupsafe",
+          "repo": "pallets/markupsafe",
+          "source_mode": "cloned_github",
+          "range": "HEAD~20..HEAD",
+          "src": "src",
+          "runtime_s": 10.1361,
+          "verdicts_total": 1,
+          "classification_counts": {
+            "equivalent_refactor": 0,
+            "confirmed_regression": 0,
+            "intentional_change": 0,
+            "unresolved_behavioural_difference": 0,
+            "test_gap": 0,
+            "unknown_unsupported": 1
+          },
+          "intent_assessment_counts": {
+            "INCONCLUSIVE": 1
+          },
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "itsdangerous",
+          "repo": "pallets/itsdangerous",
+          "source_mode": "cloned_github",
+          "range": "HEAD~20..HEAD",
+          "src": "src",
+          "runtime_s": 6.0123,
+          "verdicts_total": 2,
+          "classification_counts": {
+            "equivalent_refactor": 0,
+            "confirmed_regression": 0,
+            "intentional_change": 0,
+            "unresolved_behavioural_difference": 0,
+            "test_gap": 0,
+            "unknown_unsupported": 2
+          },
+          "intent_assessment_counts": {
+            "INCONCLUSIVE": 2
+          },
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "pluggy",
+          "repo": "pytest-dev/pluggy",
+          "source_mode": "cloned_github",
+          "range": "HEAD~12..HEAD~5",
+          "src": "src",
+          "runtime_s": 9.2104,
+          "verdicts_total": 4,
+          "classification_counts": {
+            "equivalent_refactor": 0,
+            "confirmed_regression": 0,
+            "intentional_change": 0,
+            "unresolved_behavioural_difference": 0,
+            "test_gap": 0,
+            "unknown_unsupported": 4
+          },
+          "intent_assessment_counts": {
+            "INCONCLUSIVE": 4
+          },
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "click",
+          "repo": "pallets/click",
+          "source_mode": "cloned_github",
+          "range": "HEAD~12..HEAD~5",
+          "src": "src",
+          "runtime_s": 22.0771,
+          "verdicts_total": 30,
+          "classification_counts": {
+            "equivalent_refactor": 4,
+            "confirmed_regression": 0,
+            "intentional_change": 0,
+            "unresolved_behavioural_difference": 0,
+            "test_gap": 0,
+            "unknown_unsupported": 26
+          },
+          "intent_assessment_counts": {
+            "INCONCLUSIVE": 26
+          },
+          "reproducible": true,
+          "git_clean_preserved": true
+        },
+        {
+          "name": "bottle",
+          "repo": "bottlepy/bottle",
+          "source_mode": "cloned_github",
+          "range": "HEAD~8..HEAD~5",
+          "src": ".",
+          "runtime_s": 36.0053,
+          "verdicts_total": 3,
+          "classification_counts": {
+            "equivalent_refactor": 0,
+            "confirmed_regression": 0,
+            "intentional_change": 0,
+            "unresolved_behavioural_difference": 0,
+            "test_gap": 0,
+            "unknown_unsupported": 3
+          },
+          "intent_assessment_counts": {
+            "INCONCLUSIVE": 3
+          },
+          "reproducible": true,
+          "git_clean_preserved": true
+        }
+      ]
+    }
+  }
+}
