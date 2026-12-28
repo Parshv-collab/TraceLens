@@ -200,10 +200,16 @@ export function App({ initialSection = "overview", skipInitialBootstrap = false 
     <div className="tl-shell">
       <aside className="tl-sidebar" aria-label="Primary Navigation">
         <div className="tl-brand">
-          <div className="tl-brand-mark">TL</div>
+          <div className="tl-brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="M6.8 11.2 L9 8.6 L11.5 12.6 L14 9.6" />
+              <line x1="15.4" y1="15.4" x2="20.5" y2="20.5" />
+            </svg>
+          </div>
           <div>
             <div className="tl-brand-name">TraceLens</div>
-            <div className="tl-brand-sub">Desktop Workstation</div>
+            <div className="tl-brand-sub">Behaviour Intelligence</div>
           </div>
         </div>
 
