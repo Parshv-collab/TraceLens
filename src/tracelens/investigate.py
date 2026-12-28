@@ -653,7 +653,7 @@ def run_investigation(
     bisect_on_regression: bool = False,
     policy: ExecutionPolicy | None = None,
     *,
-    read_only: bool = False,
+    read_only: bool = True,
     intent_contract_path: str | None = None,
     intent_contract: ChangeIntentContract | None = None,
     export_capsule_path: str | None = None,

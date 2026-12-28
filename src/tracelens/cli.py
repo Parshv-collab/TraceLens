@@ -121,7 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     p_inv.add_argument("--synth-tests", action="store_true")
     p_inv.add_argument("--max-commits", type=int, default=20)
     p_inv.add_argument("--bisect", action="store_true")
-    p_inv.add_argument("--read-only", action="store_true")
+    p_inv.add_argument("--read-only", action="store_true", help="Do not write .tracelens/ artifacts inside repo (default)")
+    p_inv.add_argument("--persist", action="store_true", help="Allow writing .tracelens/ cache and run artifacts inside repo")
     p_inv.add_argument("--intent", metavar="PATH")
     p_inv.add_argument("--export-capsule", metavar="PATH")
     p_inv.add_argument("--check-drift", action="store_true")
@@ -346,6 +347,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(
                         f"[{i['classification']}] {i['file']}:{i['function']} -> {i['verdict']['reason']}"
                     )
+            if any(i.get("classification") == "SILENT_BUG_DETECTED" for i in items):
+                return 1
             return 0
 
         if args.cmd == "bisect":
@@ -389,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
                 synth_tests=args.synth_tests,
                 max_commits=args.max_commits,
                 bisect=args.bisect,
-                read_only=args.read_only,
+                read_only=False if args.persist else True,
                 intent=args.intent,
                 export_capsule_path=args.export_capsule,
                 html=args.html,

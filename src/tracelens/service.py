@@ -414,7 +414,7 @@ def svc_investigate(
     synth_tests: bool = False,
     max_commits: int = 20,
     bisect: bool = False,
-    read_only: bool = False,
+    read_only: bool = True,
     intent: str | None = None,
     export_capsule_path: str | None = None,
     html: str | None = None,
