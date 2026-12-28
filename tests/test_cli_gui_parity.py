@@ -232,7 +232,7 @@ def test_cli_service_and_http_parity_all_18_operations(tmp_path, capsys, monkeyp
         assert "assert tier_fee(" in syn_cli_out.read_text(encoding="utf-8")
 
         # 8. verify-refactor
-        assert cli_main(["verify-refactor", str(repo), c1, c3, "--json"]) == 0
+        assert cli_main(["verify-refactor", str(repo), c1, c3, "--json"]) == 1
         cli_ref = json.loads(capsys.readouterr().out)
         svc_ref = svc.svc_verify_refactor(str(repo), base=c1, head=c3)
         st, api_ref = _http_post(

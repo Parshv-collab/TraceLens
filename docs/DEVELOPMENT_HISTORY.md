@@ -8,7 +8,7 @@
    - `Sprint` (original TraceLens, `7e26f81`)
    - `Sprint_new` (original MutaSnap, `8597fa8`)
 2. **2026-12-25 — Unified Platform v1 Foundation**:
-   - Created `/home/parshv-chandaria/Documents/TraceLens-Platform` with versioned contracts (`contracts.py`), security/redaction (`security.py`), precision semantic engine (`semantic/`), runtime tracing (`runtime/`), mutation intelligence (`mutation/`), historical analysis (`history_intel/`), and evidence correlation (`correlation/`).
+   - Created `<TraceLens-Platform>` with versioned contracts (`contracts.py`), security/redaction (`security.py`), precision semantic engine (`semantic/`), runtime tracing (`runtime/`), mutation intelligence (`mutation/`), historical analysis (`history_intel/`), and evidence correlation (`correlation/`).
    - Added 7 integrated capabilities: function-level symbolic lifting, `pytest` + `unittest` mutation integration, closed-loop test synthesis (`synthesis/`), runtime domain mining, AI refactor verification, semantic `git bisect`, and HTML/PDF/SARIF reporting (`reporting/`).
    - Verified with independent `TraceLens-RealWorld-Lab` (`OrderFlow`, `c727cc5`) and external validation Rounds 1 & 2 (`31 passed`).
 3. **2026-12-25 / 2026-12-26 — Six-Department v2 Intelligence Expansion**:

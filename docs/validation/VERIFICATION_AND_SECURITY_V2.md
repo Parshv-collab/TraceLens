@@ -2,7 +2,7 @@
 
 ## 1. Verification Methodology & Scope
 
-Independent verification of **TraceLens-Platform v2** (`/home/parshv-chandaria/Documents/TraceLens-Platform`) was conducted via differential testing against independent Python/AST/Git oracles, Hypothesis property-based fuzzing, adversarial boundary probes, and security invariant checks implemented in:
+Independent verification of **TraceLens-Platform v2** (`<TraceLens-Platform>`) was conducted via differential testing against independent Python/AST/Git oracles, Hypothesis property-based fuzzing, adversarial boundary probes, and security invariant checks implemented in:
 - `tests/test_verification_differential.py` (**19** differential, property-based, and adversarial tests)
 - `tests/test_security_v2.py` (**54** unit, parametrized, and Hypothesis security boundary tests)
 - `tests/test_security.py` (**6** v1 baseline security regression tests)

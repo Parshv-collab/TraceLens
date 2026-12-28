@@ -6,7 +6,7 @@ All metrics in this report are grounded strictly in the recorded validation run 
 
 ## 1. Real-World Lab (`OrderFlow` — `TraceLens-RealWorld-Lab`)
 
-Target repository: `/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab` at `HEAD` `c727cc5` (10-commit Git history, 3 scale tiers, verified clean `git_clean_preserved: true`).
+Target repository: `<TraceLens-RealWorld-Lab>` at `HEAD` `c727cc5` (10-commit Git history, 3 scale tiers, verified clean `git_clean_preserved: true`).
 
 ### 1.1 Integrated Investigation (`investigate` at `c727cc5`)
 - **Exit Code & Latency**: `investigate_rc = 0`, `investigate_s = 3.6793s`, `peak_cli_tracemalloc_kb = 311.5 KB`

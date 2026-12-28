@@ -295,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(res, indent=2))
             else:
                 print(
-                    f"MutaSnap/TraceLens: {summary['evaluable']} evaluable mutants | "
+                    f"TraceLens Mutation: {summary['evaluable']} evaluable mutants | "
                     f"Assertion-killed: {summary['assertion_killed_score']}% | "
                     f"Non-passing: {summary['non_passing_rate']}%"
                 )

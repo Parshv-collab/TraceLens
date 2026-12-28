@@ -8,17 +8,17 @@ All numbers in this report are emitted directly from the executable benchmark ru
 - **Python**: `3.14.4`
 - **Platform**: `Linux-7.0.0-48-generic-x86_64-with-glibc2.43`
 - **OSS Mode**: requested=`auto`, effective=`cloned_github`
-- **Controlled Lab (`OrderFlow`)**: `/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab` (available=`True`, git_clean_preserved=`True`)
+- **Controlled Lab (`OrderFlow`)**: `<TraceLens-RealWorld-Lab>` (available=`True`, git_clean_preserved=`True`)
 
 ```bash
 # Full auto benchmark (shallow-clones 5 OSS repos when online; falls back to local snapshots if offline)
-/home/parshv-chandaria/Documents/TraceLens-Platform/.venv/bin/python benchmarks/run_benchmark.py \
+.venv/bin/python benchmarks/run_benchmark.py \
   --out-json docs/validation/artifacts_v3/benchmark_v3.json \
   --out-md docs/validation/BENCHMARK_V3.md \
   --oss-mode auto
 
 # Offline deterministic mode
-/home/parshv-chandaria/Documents/TraceLens-Platform/.venv/bin/python benchmarks/run_benchmark.py \
+.venv/bin/python benchmarks/run_benchmark.py \
   --out-json docs/validation/artifacts_v3/benchmark_v3.json \
   --out-md docs/validation/BENCHMARK_V3.md \
   --oss-mode local

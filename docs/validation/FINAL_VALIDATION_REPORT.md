@@ -1,9 +1,9 @@
 # Final Validation Report — TraceLens: Program Behaviour Intelligence
 
 ## Summary
-- **Platform**: `/home/parshv-chandaria/Documents/TraceLens-Platform` (`26/26` unit + integration + security tests passing in `7.88s` on Python `3.14.4`).
+- **Platform**: `<TraceLens-Platform>` (`26/26` unit + integration + security tests passing in `7.88s` on Python `3.14.4`).
 - **Protected Baselines**: `Sprint` (`7e26f81`) and `Sprint_new` (`8597fa8`) verified clean and unmodified.
-- **Real-World Lab**: `/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab` (`OrderFlow`, `c727cc5`), with 10-commit Git history and 3 tiers (`26`, `54`, `104` files).
+- **Real-World Lab**: `<TraceLens-RealWorld-Lab>` (`OrderFlow`, `c727cc5`), with 10-commit Git history and 3 tiers (`26`, `54`, `104` files).
 
 ## Genuine Defects Found & Fixed During Blind Validation
 1. **Pure-deletion commit blind spot** (`source/git_scope.py`, `correlation/refactor.py`, `history_intel/commits.py`): `changed_lines()` ignored files with `count == 0` hunks, causing `verify-refactor` to miss `c5 -> c6` where `if override is None:` was deleted. Fixed via `include_deletions=True` for revision comparisons.

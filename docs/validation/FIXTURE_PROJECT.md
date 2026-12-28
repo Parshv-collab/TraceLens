@@ -1,6 +1,6 @@
 # Fixture Project: `TraceLens-RealWorld-Lab` (OrderFlow)
 
-- **Location**: `/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab`
+- **Location**: `<TraceLens-RealWorld-Lab>`
 - **HEAD**: `c727cc5` (*"chore: add medium (54-file) and large (104-file) validation tiers"*)
 - **Domain**: Inventory, ordering, pricing, tax, stock reservation, mock payment, shipping, reporting, and CLI.
 - **Dependencies** (dedicated `.venv`): `tabulate==0.10.0`, `pytest==9.2.0`, Python `3.14.4`.

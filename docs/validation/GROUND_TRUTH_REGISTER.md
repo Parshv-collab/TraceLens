@@ -1,6 +1,6 @@
 # Ground-Truth Register (Blind Validation Reference)
 
-Kept strictly outside `/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab` so TraceLens has no access to expected answers during validation.
+Kept strictly outside `<TraceLens-RealWorld-Lab>` so TraceLens has no access to expected answers during validation.
 
 ## Commit History Ground Truth (`TraceLens-RealWorld-Lab`)
 

@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Platform Status
 
-**TraceLens-Platform v2** (`/home/parshv-chandaria/Documents/TraceLens-Platform`, `platform_version=0.1.0`, `SCHEMA_VERSION=1.0.0`, `INVESTIGATION_SCHEMA_VERSION=2.0.0`) is complete, integrated across all six analytical departments (**Departments A–F**), and verified across **162** tests in **15** test files, 3-tier `OrderFlow` scale benchmarks, `TraceLens-RealWorld-Lab` (`c727cc5`), and **5** read-only external open-source repositories (`pallets/click`, `pytest-dev/pluggy`, `bottlepy/bottle`, `pallets/markupsafe`, `pallets/itsdangerous`) with **`0` false positives**.
+**TraceLens-Platform v2** (`<TraceLens-Platform>`, `platform_version=0.1.0`, `SCHEMA_VERSION=1.0.0`, `INVESTIGATION_SCHEMA_VERSION=2.0.0`) is complete, integrated across all six analytical departments (**Departments A–F**), and verified across **162** tests in **15** test files, 3-tier `OrderFlow` scale benchmarks, `TraceLens-RealWorld-Lab` (`c727cc5`), and **5** read-only external open-source repositories (`pallets/click`, `pytest-dev/pluggy`, `bottlepy/bottle`, `pallets/markupsafe`, `pallets/itsdangerous`) with **`0` false positives**.
 
 ### R1–R5 Programme Compliance Matrix
 
@@ -20,10 +20,10 @@
 
 | Repository | Role | Verified HEAD | Working Tree Status |
 |---|---|---|---|
-| `/home/parshv-chandaria/Documents/Sprint` | Protected original `tracelens` baseline | `7e26f81` | **Clean** (unmodified) |
-| `/home/parshv-chandaria/Documents/Sprint_new` | Protected original `mutasnap` baseline | `8597fa8` | **Clean** (unmodified) |
-| `/home/parshv-chandaria/Documents/TraceLens-RealWorld-Lab` | Blind real-world `OrderFlow` validation lab | `c727cc5` | **Clean** (`git_clean_preserved: true`) |
-| `/home/parshv-chandaria/Documents/TraceLens-Platform` | Unified v2 platform (v1 docs & artifacts preserved untouched) | N/A | **All v1 validation docs untouched** |
+| `<Sprint>` | Protected original `tracelens` baseline | `7e26f81` | **Clean** (unmodified) |
+| `<Sprint_new>` | Protected original `mutasnap` baseline | `8597fa8` | **Clean** (unmodified) |
+| `<TraceLens-RealWorld-Lab>` | Blind real-world `OrderFlow` validation lab | `c727cc5` | **Clean** (`git_clean_preserved: true`) |
+| `<TraceLens-Platform>` | Unified v2 platform (v1 docs & artifacts preserved untouched) | N/A | **All v1 validation docs untouched** |
 
 - **Dependency Footprint**: **0 new third-party dependencies** beyond `.venv` (`pyproject.toml` runtime `dependencies = []`; existing `.venv` optional/dev packages: `z3-solver==5.5.0.0`, `fpdf2==2.9.0`, `hypothesis==6.179.0`, `pytest==9.2.0`).
 
