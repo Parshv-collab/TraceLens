@@ -20,9 +20,12 @@ venv/
 env/
 .tox/
 
-# Node / React / Vite / Tauri
+# Node / React / Vite / Tauri / VS Code
 node_modules/
 dist-ssr/
+desktop/dist/
+desktop/src-tauri/target/
+integrations/vscode/out/
 .vite/
 *.tsbuildinfo
 **/src-tauri/target/
