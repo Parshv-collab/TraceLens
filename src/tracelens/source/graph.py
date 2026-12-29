@@ -281,7 +281,7 @@ def build_project_graph(
         file_to_mod[rel_path] = (mod_name, is_pkg)
         try:
             trees[rel_path] = ast.parse(src, rel_path)
-        except SyntaxError:
+        except (SyntaxError, RecursionError, ValueError):
             trees[rel_path] = None
 
     # Pass 1: Collect symbol definitions.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 import os
 import pathlib
 import re
@@ -115,6 +116,7 @@ _TEMPFILE_FUNCS = frozenset(
 _UNITTEST_RUNNER_CODE = r"""
 import fnmatch
 import json
+import math
 import os
 import sys
 import time
@@ -752,11 +754,11 @@ def scan_nondeterminism_hints(
         try:
             src = pathlib.Path(full_path).read_text(encoding="utf-8", errors="replace")
             tree = ast.parse(src, filename=rel_path)
-        except (OSError, SyntaxError):
+            scanner = _NondeterminismScanner(rel_path)
+            scanner.visit(tree)
+            scanner.finalize()
+        except (OSError, SyntaxError, RecursionError, ValueError):
             continue
-        scanner = _NondeterminismScanner(rel_path)
-        scanner.visit(tree)
-        scanner.finalize()
         all_hints.extend(scanner.hints)
 
     all_hints.sort(key=lambda h: (h["file"], h["lineno"], h["category"], h["detail"]))
@@ -812,7 +814,8 @@ def _parse_junit_xml(
         classname = tc.attrib.get("classname", "") or ""
         file_attr = tc.attrib.get("file")
         try:
-            dur_ms = round(float(tc.attrib.get("time", "0") or 0.0) * 1000.0, 3)
+            raw_t = float(tc.attrib.get("time", "0") or 0.0)
+            dur_ms = round(raw_t * 1000.0, 3) if math.isfinite(raw_t) else 0.0
         except ValueError:
             dur_ms = 0.0
 

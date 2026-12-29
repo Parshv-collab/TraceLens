@@ -748,7 +748,7 @@ def run_traced(
                 complete = False if is_partial else bool(data.get("complete", False))
                 truncated = bool(data.get("truncated", False))
                 interrupted = interrupted or bool(data.get("interrupted", False))
-                if not timed_out and exit_status == -1 and "exit_status" in data:
+                if not timed_out and exit_status in (0, -1) and "exit_status" in data:
                     exit_status = int(data["exit_status"])
                 functions_executed = tuple((x[0], x[1]) for x in data.get("functions_executed", []))
                 call_edges = tuple(((e[0][0], e[0][1]), (e[1][0], e[1][1])) for e in data.get("call_edges", []))
