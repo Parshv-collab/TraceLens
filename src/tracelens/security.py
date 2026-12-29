@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import datetime
 import hashlib
 import json
@@ -11,6 +10,7 @@ import platform as _platform
 import re
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from tracelens.contracts import PLATFORM_VERSION, SCHEMA_VERSION, ProvenanceManifest
@@ -25,6 +25,7 @@ DEFAULT_SECRET_NAME_WORDS: tuple[str, ...] = (
     "private_key",
     "auth",
     "credential",
+    "passphrase",
     "bearer",
 )
 
@@ -56,7 +57,7 @@ DEFAULT_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{12,}"),
     re.compile(
-        r"(?i)(?:['\"][A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey)[A-Za-z0-9_.-]*['\"]|(?<![A-Za-z0-9_:])(?:[A-Za-z0-9_]*_)?(?:password|passwd|secret|token|api_key|apikey)\b)\s*[:=]\s*(?:'[^']{4,}'|\"[^\"]{4,}\"|[^\s'\",}\]]{4,})"
+        r"(?i)(?:['\"][A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey|private_key|credential|auth|passphrase|bearer)[A-Za-z0-9_.-]*['\"]|(?<![A-Za-z0-9_.:])(?:[A-Za-z0-9_]*_)?(?:password|passwd|secret|token|api_key|apikey|private_key|credential|auth|passphrase|bearer)\b)\s*[:=]\s*(?:'[^']{4,}'|\"[^\"]{4,}\"|[^\s'\",}\]]{4,})"
     ),
 )
 

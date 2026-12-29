@@ -85,6 +85,24 @@ def _has_fallthrough(node: ast.AST) -> bool:
     return any(isinstance(n, ast.Name) and n.id == _FALLTHROUGH_ID for n in ast.walk(node))
 
 
+def _ensure_raising_rhs_live(target_id: str, rhs: ast.expr, rem_stmts: list[ast.stmt]) -> None:
+    """Raise UnsupportedFunctionError if a potentially-raising RHS is unused or overwritten."""
+    if not _expr_may_raise(rhs):
+        return
+    for rem_st in rem_stmts:
+        if isinstance(rem_st, ast.Assign) and len(rem_st.targets) == 1 and isinstance(rem_st.targets[0], ast.Name) and rem_st.targets[0].id == target_id:
+            if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(rem_st.value)):
+                return
+            raise UnsupportedFunctionError(f"Overwritten potentially-raising assignment to '{target_id}' cannot be dropped.")
+        if isinstance(rem_st, ast.AnnAssign) and isinstance(rem_st.target, ast.Name) and rem_st.target.id == target_id and rem_st.value is not None:
+            if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(rem_st.value)):
+                return
+            raise UnsupportedFunctionError(f"Overwritten potentially-raising assignment to '{target_id}' cannot be dropped.")
+        if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(rem_st)):
+            return
+    raise UnsupportedFunctionError(f"Unused potentially-raising assignment to '{target_id}' cannot be dropped.")
+
+
 def _lift_stmts(
     stmts: list[ast.stmt],
     env: dict[str, ast.expr],
@@ -108,34 +126,13 @@ def _lift_stmts(
             if len(st.targets) != 1 or not isinstance(st.targets[0], ast.Name):
                 raise UnsupportedFunctionError("Only single-variable assignments are supported.")
             rhs = _subst(st.value, cur_env)
-            # If a potentially raising RHS overwrites or is unused, pure substitution could drop its exception.
-            if _expr_may_raise(rhs):
-                target_id = st.targets[0].id
-                rem_reads = any(
-                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id
-                    for rem_st in stmts[idx + 1 :]
-                    for n in ast.walk(rem_st)
-                )
-                if not rem_reads:
-                    raise UnsupportedFunctionError(
-                        f"Unused potentially-raising assignment to '{target_id}' cannot be dropped."
-                    )
+            _ensure_raising_rhs_live(st.targets[0].id, rhs, stmts[idx + 1 :])
             cur_env[st.targets[0].id] = rhs
         elif isinstance(st, ast.AnnAssign):
             if not isinstance(st.target, ast.Name) or st.value is None:
                 raise UnsupportedFunctionError("Only simple annotated assignments with values are supported.")
             rhs = _subst(st.value, cur_env)
-            if _expr_may_raise(rhs):
-                target_id = st.target.id
-                rem_reads = any(
-                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id
-                    for rem_st in stmts[idx + 1 :]
-                    for n in ast.walk(rem_st)
-                )
-                if not rem_reads:
-                    raise UnsupportedFunctionError(
-                        f"Unused potentially-raising annotated assignment to '{target_id}'."
-                    )
+            _ensure_raising_rhs_live(st.target.id, rhs, stmts[idx + 1 :])
             cur_env[st.target.id] = rhs
         elif isinstance(st, ast.AugAssign):
             if not isinstance(st.target, ast.Name):
@@ -143,17 +140,7 @@ def _lift_stmts(
             lhs = cur_env.get(st.target.id, ast.Name(id=st.target.id, ctx=ast.Load()))
             rhs = _subst(st.value, cur_env)
             combined = ast.BinOp(left=copy.deepcopy(lhs), op=st.op, right=rhs)
-            if _expr_may_raise(combined):
-                target_id = st.target.id
-                rem_reads = any(
-                    isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id
-                    for rem_st in stmts[idx + 1 :]
-                    for n in ast.walk(rem_st)
-                )
-                if not rem_reads:
-                    raise UnsupportedFunctionError(
-                        f"Unused potentially-raising augmented assignment to '{target_id}'."
-                    )
+            _ensure_raising_rhs_live(st.target.id, combined, stmts[idx + 1 :])
             cur_env[st.target.id] = combined
         elif isinstance(st, ast.If):
             test_expr = _subst(st.test, cur_env)

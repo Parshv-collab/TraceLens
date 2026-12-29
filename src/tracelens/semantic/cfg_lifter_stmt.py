@@ -18,10 +18,18 @@ from tracelens.semantic.cfg_registry import register_stmt_lifter
 from tracelens.semantic.grammar import UnsupportedConstructError
 
 
+def _has_implicit_exc_expr(expr: ast.expr) -> bool:
+    return any(
+        isinstance(n, (ast.Call, ast.Subscript, ast.Attribute))
+        or (isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)))
+        for n in ast.walk(expr)
+    )
+
+
 @register_stmt_lifter(ast.Assign)
 def _lift_assign(lifter: Any, st: ast.Assign, normals: list[BranchState], finished: list[BranchState], **_: Any) -> list[BranchState]:
     lifter.check_expr(st.value)
-    if any(isinstance(n, (ast.Call, ast.Subscript, ast.Attribute)) or (isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow))) for n in ast.walk(st.value)):
+    if _has_implicit_exc_expr(st.value):
         lifter.has_implicit_try_catch = True
     if len(st.targets) != 1:
         raise UnsupportedConstructError("Chained assignments (a = b = ...) are not supported.")
@@ -59,6 +67,8 @@ def _lift_ann_assign(lifter: Any, st: ast.AnnAssign, normals: list[BranchState],
     if not isinstance(st.target, ast.Name) or st.value is None:
         raise UnsupportedConstructError("Only simple annotated assignments with values are supported.")
     lifter.check_expr(st.value)
+    if _has_implicit_exc_expr(st.value):
+        lifter.has_implicit_try_catch = True
     lifter.local_vars.add(st.target.id)
     next_b = [BranchState(guard=b.guard, env={**b.env, st.target.id: subst_expr(st.value, b.env)}) for b in normals]
     return [*finished, *next_b]
@@ -71,6 +81,8 @@ def _lift_aug_assign(lifter: Any, st: ast.AugAssign, normals: list[BranchState],
     if type(st.op) not in (ast.Add, ast.Sub, ast.Mult, ast.FloorDiv, ast.Mod):
         raise UnsupportedConstructError(f"Unsupported AugAssign op '{type(st.op).__name__}'.")
     lifter.check_expr(st.value)
+    if _has_implicit_exc_expr(st.value) or isinstance(st.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)):
+        lifter.has_implicit_try_catch = True
     next_b: list[BranchState] = []
     for b in normals:
         if st.target.id not in b.env:
