@@ -13,54 +13,16 @@ from typing import Any
 
 from tracelens.contracts import CAPSULE_SCHEMA_VERSION, InvestigationResult, ReplayOutcome, _serialize_value
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.path_guards import validate_no_control_chars as _validate_no_control_chars
+from tracelens.path_guards import validate_no_escaping_symlinks
 from tracelens.security import RedactionPolicy, ResourceLimits, make_posix_rlimit_preexec, sha256_json
 from tracelens.semantic.replay import replay_function_in_subprocess, replay_in_subprocess
 
 
-def _validate_no_control_chars(path: str, label: str = "path") -> None:
-    if not isinstance(path, str) or not path.strip():
-        raise ValueError(f"Invalid {label}: must be a non-empty string.")
-    if "\x00" in path or any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
-        raise ValueError(f"Invalid {label}: contains NUL or control characters.")
-
-
-def _check_parts_no_escaping_symlinks(
-    parts: tuple[str, ...],
-    start_cur: str,
-    raw_path: str,
-    *,
-    is_abs: bool,
-) -> None:
-    cur = start_cur
-    rest = parts[1:] if is_abs else parts
-    for part in rest:
-        if part in (".", ".."):
-            cur = os.path.join(cur, part)
-            continue
-        parent = cur
-        cur = os.path.join(cur, part)
-        if os.path.islink(cur):
-            parent_real = os.path.realpath(parent)
-            target_real = os.path.realpath(cur)
-            if os.path.commonpath([parent_real, target_real]) != parent_real:
-                raise ValueError(f"Path contains symlink escaping parent directory: {raw_path}")
-
-
 def _validate_output_path(path: str, *, create_parents: bool = False) -> pathlib.Path:
     """Validate path against NUL/control bytes and escaping symlinks."""
-    _validate_no_control_chars(path, "output path")
-    raw_parts = pathlib.Path(path).parts
-    if os.path.isabs(path):
-        _check_parts_no_escaping_symlinks(raw_parts, raw_parts[0], path, is_abs=True)
-    else:
-        _check_parts_no_escaping_symlinks(raw_parts, os.path.realpath(os.getcwd()), path, is_abs=False)
-
-    abs_path = os.path.abspath(path)
-    # Walk collapsed prefix components as well in case a nonexistent/.. masked an escaping symlink.
-    abs_parts = pathlib.Path(abs_path).parts
-    _check_parts_no_escaping_symlinks(abs_parts, abs_parts[0], path, is_abs=True)
-
-    out_p = pathlib.Path(abs_path)
+    validate_no_escaping_symlinks(path, label="Output path")
+    out_p = pathlib.Path(os.path.abspath(path))
     if create_parents:
         out_p.parent.mkdir(parents=True, exist_ok=True)
     return out_p

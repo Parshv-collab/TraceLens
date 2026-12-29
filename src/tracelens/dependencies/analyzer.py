@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import configparser
-from dataclasses import dataclass
 import importlib.metadata as importlib_metadata
 import os
 import pathlib
@@ -12,8 +11,10 @@ import posixpath
 import re
 import subprocess
 import sys
-import tomllib
+from dataclasses import dataclass
 from typing import Any
+
+import tomllib
 
 from tracelens.contracts import (
     SCHEMA_VERSION,
@@ -21,6 +22,7 @@ from tracelens.contracts import (
     DependencyRiskFinding,
     DependencySpec,
 )
+from tracelens.path_guards import is_git_repo as _is_git_repo
 from tracelens.security import (
     RedactionPolicy,
     safe_resolve_under,
@@ -200,21 +202,6 @@ class _DeprecatedApiHit:
     file: str
     lineno: int
     symbol: str
-
-
-def _is_git_repo(repo_real: str) -> bool:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", repo_real, "rev-parse", "--is-inside-work-tree"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            shell=False,
-            check=False,
-        )
-        return proc.returncode == 0 and proc.stdout.strip() == "true"
-    except (OSError, subprocess.SubprocessError):
-        return False
 
 
 def _git_rev_exists(repo_real: str, rev: str) -> bool:

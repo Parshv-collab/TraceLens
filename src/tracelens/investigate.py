@@ -5,7 +5,6 @@ from __future__ import annotations
 import dataclasses
 import os
 import pathlib
-import subprocess
 from typing import Any
 
 from tracelens.capsule.capsule import export_capsule
@@ -24,7 +23,6 @@ from tracelens.contracts import (
     MutationResult,
     ReplayOutcome,
     SemanticVerdict,
-    SourceChangeSet,
     TimelineEntry,
     VerdictStatus,
     _dataclass_to_dict,
@@ -49,6 +47,8 @@ from tracelens.intent.loader import load_intent_contract
 from tracelens.mutation.coverage import _detect_runner, build_coverage_details
 from tracelens.mutation.operators import find_sites
 from tracelens.mutation.runner import compute_mutation_score, run_mutants
+from tracelens.path_guards import check_parts_no_escaping_symlinks as _check_parts_no_escaping_symlinks
+from tracelens.path_guards import is_git_repo as _is_git_repo
 from tracelens.runtime.compare import compare_runs
 from tracelens.runtime.domain_miner import mine_domain_assumptions
 from tracelens.runtime.history import execution_record_from_dict, load_runs, save_run
@@ -57,7 +57,6 @@ from tracelens.security import (
     ExecutionPolicy,
     RedactionPolicy,
     ResourceLimits,
-    get_git_revision,
     safe_resolve_under,
     sha256_json,
     validate_git_ref,
@@ -73,23 +72,6 @@ from tracelens.synthesis.test_synth import (
     synthesize_regression_tests_from_verdicts,
     synthesize_tests_from_mutations,
 )
-
-
-def _is_git_repo(repo_real: str) -> bool:
-    if get_git_revision(repo_real) is not None:
-        return True
-    try:
-        proc = subprocess.run(
-            ["git", "-C", repo_real, "rev-parse", "--is-inside-work-tree"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            shell=False,
-            check=False,
-        )
-        return proc.returncode == 0 and proc.stdout.strip() == "true"
-    except (OSError, subprocess.SubprocessError):
-        return False
 
 
 def _domain_assumption_from_dict(raw: Any) -> DomainAssumption:
@@ -575,28 +557,6 @@ def _compute_classification_summary(
         "counts": counts,
         "categories": categories,
     }
-
-
-def _check_parts_no_escaping_symlinks(
-    parts: tuple[str, ...],
-    start_cur: str,
-    raw_path: str,
-    *,
-    is_abs: bool,
-) -> None:
-    cur = start_cur
-    rest = parts[1:] if is_abs else parts
-    for part in rest:
-        if part in (".", ".."):
-            cur = os.path.join(cur, part)
-            continue
-        parent = cur
-        cur = os.path.join(cur, part)
-        if os.path.islink(cur):
-            parent_real = os.path.realpath(parent)
-            target_real = os.path.realpath(cur)
-            if os.path.commonpath([parent_real, target_real]) != parent_real:
-                raise ValueError(f"Output path symlink escapes directory: {raw_path}")
 
 
 def _resolve_output_path(out_path: str) -> str:
