@@ -215,8 +215,9 @@ def extract_setup_py_ast(ctx: ManifestContext) -> None:
     ctx.manifest_files.add("setup.py")
     try:
         tree = ast.parse(content, filename="setup.py")
-    except SyntaxError as exc:
-        ctx.limitations.append(f"Failed to parse setup.py: {exc.msg} (line {exc.lineno})")
+    except (SyntaxError, RecursionError, ValueError) as exc:
+        detail = f"{exc.msg} (line {exc.lineno})" if isinstance(exc, SyntaxError) else str(exc)
+        ctx.limitations.append(f"Failed to parse setup.py: {detail}")
         return
     str_env, list_env = _collect_setup_envs(tree)
     for node in ast.walk(tree):

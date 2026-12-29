@@ -7,6 +7,7 @@ from http import HTTPStatus
 from typing import Any
 
 from tracelens.contracts import PLATFORM_VERSION
+from tracelens.server_routes.http_utils import parse_positive_float
 from tracelens.server_routes.router import ApiError, RouteContext, route
 
 
@@ -26,12 +27,15 @@ def _list_projects(ctx: RouteContext) -> tuple[int, Any]:
 @route("POST", "/api/v1/projects")
 def _register_project(ctx: RouteContext) -> tuple[int, Any]:
     repo_path = ctx.body.get("repo_path") or ctx.body.get("path")
-    if not repo_path:
-        raise ApiError(HTTPStatus.BAD_REQUEST, "Missing 'repo_path'")
+    if not isinstance(repo_path, str) or not repo_path.strip():
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Missing or invalid 'repo_path' string")
+    raw_name = ctx.body.get("name")
+    if raw_name is not None and not isinstance(raw_name, str):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "Project 'name' must be a string")
     cfg = ctx.body.get("config") if isinstance(ctx.body.get("config"), dict) else None
     proj = ctx.server.store.register_project(
-        repo_path=str(repo_path),
-        name=ctx.body.get("name"),
+        repo_path=repo_path,
+        name=raw_name,
         src_dir=str(ctx.body.get("src_dir") or "."),
         tests_dir=str(ctx.body.get("tests_dir") or "tests"),
         config=cfg,
@@ -111,7 +115,7 @@ def _monitor_status(ctx: RouteContext) -> tuple[int, Any]:
 @route("POST", "/api/v1/monitor/start")
 def _monitor_start(ctx: RouteContext) -> tuple[int, Any]:
     if "interval_s" in ctx.body and ctx.body["interval_s"] is not None:
-        ctx.server.monitor.set_interval(ctx.body["interval_s"])
+        ctx.server.monitor.set_interval(parse_positive_float(ctx.body["interval_s"], "interval_s"))
     st = ctx.server.monitor.start()
     ctx.server.store.record_activity(
         op_name="monitor.start",

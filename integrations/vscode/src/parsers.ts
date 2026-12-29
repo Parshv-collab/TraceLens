@@ -39,6 +39,7 @@ export function parseInvestigationFindings(
   payload: RawInvestigationPayload,
   source: "investigate" | "pr-analyze" = "investigate",
 ): NormalizedFinding[] {
+  if (!payload || typeof payload !== "object") return [];
   const out: NormalizedFinding[] = [];
   const rawFindings = Array.isArray(payload.correlated_report?.findings)
     ? (payload.correlated_report?.findings as RawCorrelatedFinding[])
@@ -82,6 +83,7 @@ export function parseImpactFindings(
   payload: RawImpactPayload,
   source: "impact" | "pr-analyze" = "impact",
 ): NormalizedFinding[] {
+  if (!payload || typeof payload !== "object") return [];
   const scores = Array.isArray(payload.symbol_scores) ? (payload.symbol_scores as RawSymbolScore[]) : [];
   return scores.map((s, i) => {
     const tier = asString(s.risk_tier, "low");
@@ -101,6 +103,7 @@ export function parseImpactFindings(
 }
 
 export function parsePrAnalyzeFindings(payload: RawPrAnalyzePayload): NormalizedFinding[] {
+  if (!payload || typeof payload !== "object") return [];
   const out: NormalizedFinding[] = [];
   if (payload.investigation) out.push(...parseInvestigationFindings(payload.investigation, "pr-analyze"));
   const impactPayload = payload.predictive_impact ?? payload.impact;

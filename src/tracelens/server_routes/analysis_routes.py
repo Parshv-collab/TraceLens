@@ -6,7 +6,12 @@ import inspect
 from http import HTTPStatus
 from typing import Any
 
-from tracelens.server_routes.http_utils import call_service_with_activity, resolve_repo_from_body, svc
+from tracelens.server_routes.http_utils import (
+    call_service_with_activity,
+    parse_strict_int,
+    resolve_repo_from_body,
+    svc,
+)
 from tracelens.server_routes.router import ApiError, RouteContext, route
 
 
@@ -48,7 +53,7 @@ def _run_investigation(ctx: RouteContext) -> tuple[int, Any]:
         "run_runtime": bool(body.get("run_runtime", False)),
         "run_mutation": bool(body.get("run_mutation", False)),
         "synth_tests": bool(body.get("synth_tests", False)),
-        "max_commits": int(body.get("max_commits", 20)),
+        "max_commits": parse_strict_int(body.get("max_commits", 20), "max_commits", min_val=1),
         "bisect": bool(body.get("bisect", False)),
         "read_only": bool(body.get("read_only", False)),
         "intent": body.get("intent"),
@@ -100,7 +105,10 @@ def _check_expr(ctx: RouteContext) -> tuple[int, Any]:
     if bounds_arg is not None:
         if not isinstance(bounds_arg, (list, tuple)) or len(bounds_arg) != 2:
             raise ApiError(HTTPStatus.BAD_REQUEST, "bounds must be [lo, hi]")
-        bounds = (int(bounds_arg[0]), int(bounds_arg[1]))
+        bounds = (
+            parse_strict_int(bounds_arg[0], "bounds[0]"),
+            parse_strict_int(bounds_arg[1], "bounds[1]"),
+        )
     else:
         bounds = None
     service_mod = svc()
@@ -137,7 +145,7 @@ def _verify_refactor(ctx: RouteContext) -> tuple[int, Any]:
 @route("POST", "/api/v1/analysis/mine-domains")
 def _mine_domains(ctx: RouteContext) -> tuple[int, Any]:
     project, pid, _ = resolve_repo_from_body(ctx.server, ctx.body, key="project")
-    margin = int(ctx.body.get("margin", 2))
+    margin = parse_strict_int(ctx.body.get("margin", 2), "margin", min_val=0)
     service_mod = svc()
     res = call_service_with_activity(
         ctx.server,

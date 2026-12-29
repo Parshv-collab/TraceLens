@@ -231,8 +231,9 @@ def inspect_source_ast_and_graph(
             continue
         try:
             tree = ast.parse(pathlib.Path(full_path).read_text(encoding="utf-8", errors="replace"), filename=rel_path)
-        except SyntaxError as exc:
-            limitations.append(f"SyntaxError in {rel_path}: {exc.msg} (line {exc.lineno})")
+        except (SyntaxError, RecursionError, ValueError) as exc:
+            detail = f"{exc.msg} (line {exc.lineno})" if isinstance(exc, SyntaxError) else str(exc)
+            limitations.append(f"SyntaxError in {rel_path}: {detail}")
             continue
         except OSError:
             continue

@@ -12,7 +12,7 @@ from typing import Any
 from tracelens._frozen import tracelens_cli_cmd
 from tracelens.correlation.graph import redact_preserving_schema
 from tracelens.security import ResourceLimits, make_posix_rlimit_preexec
-from tracelens.server_routes.http_utils import resolve_project_id_for_repo
+from tracelens.server_routes.http_utils import parse_positive_float, resolve_project_id_for_repo
 from tracelens.server_routes.router import ApiError, RouteContext, route
 
 ALLOWED_TERMINAL_SUBCOMMANDS: frozenset[str] = frozenset(
@@ -128,7 +128,8 @@ def _terminal_exec(ctx: RouteContext) -> tuple[int, Any]:
         raise ApiError(HTTPStatus.BAD_REQUEST, "Missing 'command' string")
     args = parse_terminal_command(command)
     validated_cwd = _validate_terminal_cwd(ctx, ctx.body.get("cwd"))
-    timeout_s = max(1.0, min(float(ctx.body.get("timeout", 30.0)), 60.0))
+    raw_timeout = ctx.body.get("timeout", 30.0)
+    timeout_s = max(1.0, min(parse_positive_float(raw_timeout, "timeout"), 60.0))
     limits = ResourceLimits(timeout_s=timeout_s)
     src_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     existing_pp = os.environ.get("PYTHONPATH", "")

@@ -174,9 +174,10 @@ def compare_functions_cfg(
     dom_base = format_domain_summary(dom)
     try:
         d_old, d_new = lift_function_cfg_detailed(func_old_src, dom), lift_function_cfg_detailed(func_new_src, dom)
-    except (ExpressionSyntaxError, UnsupportedConstructError) as exc:
+    except (ExpressionSyntaxError, UnsupportedConstructError, RecursionError) as exc:
         st = VerdictStatus.ERROR if isinstance(exc, ExpressionSyntaxError) else VerdictStatus.UNSUPPORTED
-        return SemanticVerdict(expr_old=func_old_src.strip(), expr_new=func_new_src.strip(), status=st, reason=str(exc), assumptions=dom, domain_summary=dom_base, exceptions_modelled=dom.allow_exceptions, evidence_id=make_semantic_evidence_id(func_old_src, func_new_src, st))
+        reason = "Function AST exceeds recursion limit." if isinstance(exc, RecursionError) else str(exc)
+        return SemanticVerdict(expr_old=func_old_src.strip(), expr_new=func_new_src.strip(), status=st, reason=reason, assumptions=dom, domain_summary=dom_base, exceptions_modelled=dom.allow_exceptions, evidence_id=make_semantic_evidence_id(func_old_src, func_new_src, st))
     p_old, p_new = d_old.plan, d_new.plan
     bounded_cap = p_old.bounded_by_loop_cap or p_new.bounded_by_loop_cap
     loop_proven = (p_old.loop_bound_proven or p_new.loop_bound_proven) and not bounded_cap

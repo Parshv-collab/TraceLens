@@ -396,7 +396,9 @@ def test_c5_vscode_and_pycharm_artifacts_valid():
     tsconfig_data = json.loads(tsconfig.read_text(encoding="utf-8"))
     assert "compilerOptions" in tsconfig_data
 
-    ext_code = ext_ts.read_text(encoding="utf-8")
+    ext_code = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted((vscode_dir / "src").rglob("*.ts"))
+    )
     assert "execFile" in ext_code
     assert "shell: true" not in ext_code
     assert "investigate" in ext_code

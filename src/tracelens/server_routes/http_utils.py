@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
@@ -117,6 +118,27 @@ def resolve_repo_from_body(
     if proj is not None:
         return proj["repo_path"], proj["project_id"], proj
     raise ApiError(HTTPStatus.BAD_REQUEST, f"Missing required {key!r} or 'project_id'")
+
+
+def parse_strict_int(raw: Any, field: str, *, min_val: int | None = None, max_val: int | None = None) -> int:
+    """Validate and parse a non-boolean integer field, raising ApiError 400 on invalid type/range."""
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{field} must be an integer")
+    if min_val is not None and raw < min_val:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{field} must be >= {min_val}")
+    if max_val is not None and raw > max_val:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{field} must be <= {max_val}")
+    return raw
+
+
+def parse_positive_float(raw: Any, field: str) -> float:
+    """Validate a finite positive float (rejecting booleans, strings, NaN, and Inf)."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"Invalid {field}")
+    val = float(raw)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"Invalid {field}")
+    return val
 
 
 def call_service_with_activity(

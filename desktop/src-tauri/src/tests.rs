@@ -145,3 +145,25 @@ fn spawn_backend_command_uses_sidecar_when_configured() {
     let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
     assert_eq!(args, vec!["serve", "--host", "127.0.0.1", "--port", "9000", "--print-handshake"]);
 }
+
+#[cfg(unix)]
+#[test]
+fn backend_process_reports_stderr_on_early_exit_without_handshake() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    let uniq = format!("tracelens_fail_backend_{}", std::process::id());
+    let script_path = std::env::temp_dir().join(uniq);
+    fs::write(&script_path, "#!/bin/sh\necho 'boom on stderr' >&2\nexit 2\n").unwrap();
+    let mut perms = fs::metadata(&script_path).unwrap().permissions();
+    perms.set_mode(0o700);
+    fs::set_permissions(&script_path, perms).unwrap();
+
+    let cfg = BackendConfig {
+        python_bin: script_path.to_string_lossy().into_owned(),
+        ..BackendConfig::default()
+    };
+    let err = BackendProcess::spawn(&cfg).expect_err("expected early exit error");
+    assert!(err.contains("boom on stderr"), "unexpected err: {err}");
+    let _ = fs::remove_file(&script_path);
+}
