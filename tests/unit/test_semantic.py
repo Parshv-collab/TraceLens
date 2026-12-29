@@ -80,3 +80,24 @@ def test_unsupported_constructs_and_syntax_errors():
 
     v_err = compare_expressions("x +", "x")
     assert v_err.status == VerdictStatus.ERROR
+
+
+def test_same_exception_type_different_message_not_divergent():
+    """Same exception type with different message text must not be reported as DIFFERENT."""
+    from tracelens.semantic.replay import replay_in_subprocess
+    from tracelens.semantic.solver import outcomes_diverge
+
+    assert outcomes_diverge((False, "TypeError: a"), (False, "TypeError: b")) is False
+    assert outcomes_diverge((False, "TypeError: a"), (False, "ZeroDivisionError: b")) is True
+
+    rep_same = replay_in_subprocess("x + None", "None + x", {"x": 1})
+    assert rep_same.diverged is False
+    assert rep_same.old_exception is not None and rep_same.old_exception.startswith("TypeError:")
+    assert rep_same.new_exception is not None and rep_same.new_exception.startswith("TypeError:")
+
+    verdict = compare_expressions(
+        "(x + None)",
+        "(None + x)",
+        assumptions=DomainAssumption(var_types={"x": "int"}),
+    )
+    assert verdict.status != VerdictStatus.DIFFERENT

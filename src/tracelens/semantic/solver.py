@@ -181,7 +181,7 @@ def outcomes_diverge(o1: tuple[bool, Any], o2: tuple[bool, Any]) -> bool:
     if o1[0] != o2[0]:
         return True
     if not o1[0]:
-        return o1[1] != o2[1]
+        return str(o1[1]).split(":", 1)[0] != str(o2[1]).split(":", 1)[0]
     return (o1[1] != o2[1]) or (type(o1[1]) is not type(o2[1]))
 
 

@@ -115,7 +115,7 @@ r_new = run_one(expr_new)
 if r_old["ok"] != r_new["ok"]:
     diverged = True
 elif not r_old["ok"]:
-    diverged = r_old["exc"] != r_new["exc"]
+    diverged = r_old["exc"].split(":", 1)[0] != r_new["exc"].split(":", 1)[0]
 else:
     v1, v2 = r_old["val"], r_new["val"]
     # Distinguish bool vs int even though True == 1 in Python.
@@ -227,7 +227,7 @@ r_new = run_fn(func_new_src, func_name_new)
 if r_old["ok"] != r_new["ok"]:
     diverged = True
 elif not r_old["ok"]:
-    diverged = r_old["exc"] != r_new["exc"]
+    diverged = r_old["exc"].split(":", 1)[0] != r_new["exc"].split(":", 1)[0]
 else:
     v1, v2 = r_old["val"], r_new["val"]
     diverged = (v1 != v2) or (type(v1) is not type(v2))
