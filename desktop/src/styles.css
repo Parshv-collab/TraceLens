@@ -625,3 +625,48 @@ textarea:focus {
     border-bottom: 1px solid var(--border);
   }
 }
+
+.tl-graph-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tl-evidence-svg {
+  width: 100%;
+  height: auto;
+  background: var(--bg-input, #0b1220);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.tl-node-inspector,
+.tl-repro-box {
+  background: var(--bg-input, #0b1220);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tl-badge-warn {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.tl-code-mini {
+  margin: 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: #020617;
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  overflow-x: auto;
+}

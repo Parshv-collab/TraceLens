@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ErrorBanner, JsonBlock, SectionSharedProps } from "./common";
+import { ErrorBanner, SectionSharedProps } from "./common";
 import { CapsulesCard } from "./investigations/CapsulesCard";
+import { EvidenceGraphCard } from "./investigations/EvidenceGraphCard";
 import { InvestigationListCard } from "./investigations/InvestigationListCard";
 import { RunInvestigationForm } from "./investigations/RunInvestigationForm";
 import { RunInvestigationInput, useInvestigations } from "./investigations/useInvestigations";
@@ -66,12 +67,7 @@ export function InvestigationsSection({ activeProject }: SectionSharedProps) {
           onReplay={replayCapsule}
         />
       </div>
-      {selectedDetail && (
-        <div className="tl-card">
-          <h3>Investigation Detail</h3>
-          <JsonBlock data={selectedDetail} />
-        </div>
-      )}
+      {selectedDetail && <EvidenceGraphCard detail={selectedDetail} />}
     </section>
   );
 }

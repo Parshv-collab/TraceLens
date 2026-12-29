@@ -1,0 +1,131 @@
+"""Cross-boundary minimal reproducer and patch suggestion builder."""
+
+from __future__ import annotations
+
+import difflib
+import json
+from typing import Any
+
+
+def _extract_impacted_callers(impact_analysis: dict[str, Any], func_name: str) -> list[str]:
+    """Return cross-file impacted symbols linked to `func_name`."""
+    callers: list[str] = []
+    for key in ("affected_symbols", "impacted_symbols", "transitive_callers"):
+        items = impact_analysis.get(key) or []
+        for item in items:
+            if isinstance(item, str) and item not in callers:
+                callers.append(item)
+            elif isinstance(item, dict):
+                sym = item.get("symbol") or item.get("name")
+                if isinstance(sym, str) and sym not in callers:
+                    callers.append(sym)
+    pred = impact_analysis.get("predictive_impact") or {}
+    for entry in pred.get("ranked_symbols") or []:
+        if isinstance(entry, dict):
+            sym = entry.get("symbol")
+            if isinstance(sym, str) and sym != func_name and sym not in callers:
+                callers.append(sym)
+    return callers[:8]
+
+
+def _extract_dep_changes(dependency_report: dict[str, Any] | None) -> list[str]:
+    """Return changed or flagged dependencies from C4 dependency report."""
+    if not isinstance(dependency_report, dict):
+        return []
+    out: list[str] = []
+    for key in ("changed_dependencies", "added", "removed", "updated"):
+        for item in dependency_report.get(key) or []:
+            label = item.get("name") if isinstance(item, dict) else str(item)
+            if label and label not in out:
+                out.append(label)
+    return out[:8]
+
+
+def _build_repro_script(
+    file_path: str,
+    func_name: str,
+    witness: dict[str, Any],
+    replay: dict[str, Any],
+) -> str:
+    """Build a standalone Python minimal reproducer script for a verified witness."""
+    module_name = file_path.removesuffix(".py").replace("/", ".").lstrip(".")
+    if module_name.startswith("src."):
+        module_name = module_name[4:]
+    short_fn = func_name.split(".")[-1]
+    kwargs_literal = ", ".join(f"{k}={json.dumps(v)}" for k, v in witness.items())
+    expected = replay.get("old_value_repr") or repr(replay.get("old_exception"))
+    actual = replay.get("new_value_repr") or repr(replay.get("new_exception"))
+    return (
+        f'"""Minimal reproducer for {file_path}::{func_name}."""\n'
+        f"from {module_name} import {short_fn}\n\n"
+        "def test_minimal_repro() -> None:\n"
+        f"    # Verified witness: {json.dumps(witness)}\n"
+        f"    # Old behaviour: {expected} | New behaviour: {actual}\n"
+        f"    result = {short_fn}({kwargs_literal})\n"
+        f"    assert repr(result) == {json.dumps(str(expected))}, (\n"
+        f"        f'Regression: expected {expected}, got {{result!r}}'\n"
+        "    )\n"
+    )
+
+
+def _build_patch_suggestion(file_path: str, expr_old: str, expr_new: str) -> str:
+    """Return a unified-diff patch suggestion restoring pre-regression semantics."""
+    if not expr_old or not expr_new or expr_old == expr_new:
+        return ""
+    diff_lines = list(
+        difflib.unified_diff(
+            [f"    return {expr_new}\n"],
+            [f"    return {expr_old}\n"],
+            fromfile=f"a/{file_path}",
+            tofile=f"b/{file_path}",
+            lineterm="",
+        )
+    )
+    return "\n".join(diff_lines)
+
+
+def build_cross_boundary_reproducers(
+    *,
+    semantic_verdicts: list[Any] | tuple[Any, ...],
+    impact_analysis: dict[str, Any],
+    dependency_report: dict[str, Any] | None = None,
+    history_summary: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], ...]:
+    """Synthesize minimal reproducers and patch suggestions for verified divergences."""
+    reproducers: list[dict[str, Any]] = []
+    bisect_items = (history_summary or {}).get("bisect_results") or []
+    dep_changes = _extract_dep_changes(dependency_report)
+
+    for idx, verdict in enumerate(semantic_verdicts, start=1):
+        vdict = verdict.to_dict() if hasattr(verdict, "to_dict") else dict(verdict)
+        if str(vdict.get("status", "")).upper() != "DIFFERENT":
+            continue
+        witness = vdict.get("verified_witness")
+        if not isinstance(witness, dict) or not witness:
+            continue
+        file_path = str(vdict.get("file") or "module.py")
+        func_name = str(vdict.get("function") or "target_fn")
+        replay = vdict.get("replay_outcome") or {}
+        callers = _extract_impacted_callers(impact_analysis, func_name)
+        origin = bisect_items[0].get("first_bad_commit") if bisect_items and isinstance(bisect_items[0], dict) else None
+
+        reproducers.append(
+            {
+                "id": f"REPRO-{idx:04d}",
+                "file": file_path,
+                "function": func_name,
+                "verified_witness": witness,
+                "old_outcome": replay.get("old_value_repr") or replay.get("old_exception"),
+                "new_outcome": replay.get("new_value_repr") or replay.get("new_exception"),
+                "impacted_callers": callers,
+                "dependency_changes": dep_changes,
+                "origin_commit": origin,
+                "repro_script": _build_repro_script(file_path, func_name, witness, replay),
+                "patch_suggestion": _build_patch_suggestion(
+                    file_path,
+                    str(vdict.get("expr_old") or ""),
+                    str(vdict.get("expr_new") or ""),
+                ),
+            }
+        )
+    return tuple(reproducers)

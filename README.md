@@ -16,6 +16,28 @@ TraceLens is an evidence-linked Python behaviour intelligence platform integrati
 6. **Department F — Evidence Correlation & Reporting** (`tracelens.correlation`, `tracelens.reporting`): Bidirectional provenance `EvidenceGraph`, contradiction detection, timeline builder, 7-way `EpistemicStatus` & 4-way `EvidenceKind` tagging, non-conflation classifier, AI refactor verifier, and interactive HTML Time-Machine, extractable PDF, SARIF v2.1.0, and tamper-evident `.tlcapsule.json` exporters.
 7. **Central Integration (`tracelens.investigate`)**: `run_investigation()` enforces AST-only inspection by default via `ExecutionPolicy` (`allow_execution=False`) and requires explicit opt-in for target runtime tracing, mutation execution, or test synthesis.
 
+## Verified Benchmarks & Real-World OSS Validation
+
+All numbers below come directly from executable runs in [BENCHMARK_V3.md](docs/validation/BENCHMARK_V3.md), [EXTERNAL_VALIDATION_V2.md](docs/validation/EXTERNAL_VALIDATION_V2.md), and read-only OSS repository investigations:
+
+### Controlled Ground Truth (`BENCHMARK_V3.md`)
+- **Classification Accuracy (19 ground-truth cases + `OrderFlow` 10-commit lab)**: `TP=12`, `FP=0`, `FN=0`, `TN=7` (**Precision = `1.00`**, **Recall = `1.00`**)
+- **Witness Replay Rate**: `11/11` (**100.0%**) · **Synthesized Test Validity**: `3/3` (**100.0%**) · **Semantic Bisect Accuracy**: `2/2` (**100.0%**, `0.306s`)
+- **Cross-Boundary Reproducers & Interactive UI**: Every verified `DIFFERENT` verdict emits a linked `repro_<id>` (`repro_script` + unified-diff `patch_suggestion` + impacted callers + dependency changes) visualized in the Desktop Interactive Evidence Graph (`EvidenceGraphCard`).
+
+### Large & Famous Open-Source Repositories (Read-Only, `0` False Positives)
+
+| Repository | Revision / Range | Evidence Graph (Nodes / Edges) | Latency | Outcome |
+|---|---|---:|---:|---|
+| `fastapi/fastapi` | `HEAD~2..HEAD` (`3c09ba2`) | `9,958` / `9,518` | `20.79s` | `0` FPs (`1` honest `UNSUPPORTED` str constant) |
+| `fastapi/fastapi` (`#17054` 205 fix) | `3014d4e~1..3014d4e` | `9,960` / `8,748` | `31.55s` | `0` FPs (`1` honest `UNSUPPORTED` async/yield) |
+| `psf/requests` | `HEAD~2..HEAD` | `888` / `869` | `2.12s` | `0` FPs |
+| `pallets/click` | `398f915..433aba8` | `1,903` / `4,260` | `17.94s` | **`4` proven `EQUIVALENT_REFACTOR`**, `0` FPs |
+| `pytest-dev/pluggy` | `2edab5e..0484f3b` | `574` / `891` | `4.16s` | `0` FPs (`14` honest `UNSUPPORTED`) |
+| `bottlepy/bottle` | `HEAD~5..HEAD` | `1,052` / `1,399` | `58.12s` | `0` FPs (`8` honest `UNSUPPORTED`) |
+| `pallets/markupsafe` | `HEAD~5..HEAD` | `154` / `218` | `2.86s` | `0` FPs (`1` honest `UNSUPPORTED`) |
+| `pallets/itsdangerous` | `060bb1c..672971d` | `193` / `196` | `3.02s` | `0` FPs (`2` honest `UNSUPPORTED`) |
+
 ## Quickstart
 
 ```bash

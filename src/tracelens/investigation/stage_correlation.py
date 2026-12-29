@@ -19,6 +19,7 @@ from tracelens.investigation.classification import compute_classification_summar
 from tracelens.investigation.models import nodes_edges_from_graph_dict
 from tracelens.investigation.path_utils import validate_output_path
 from tracelens.investigation.pipeline import InvestigationContext, register_stage
+from tracelens.investigation.reproducer import build_cross_boundary_reproducers
 from tracelens.security import sha256_json
 from tracelens.source.git_scope import is_test_file
 
@@ -112,6 +113,12 @@ def _assemble_result(
     nodes, edges, contradictions, timeline = nodes_edges_from_graph_dict(correlated_report.evidence_graph)
     meta = _build_metadata_dicts(ctx, correlated_report, predictive_impact_obj)
     inv_id = f"INV-{sha256_json({'repo': ctx.repo_real, 'base': ctx.base_rev, 'head': ctx.head_rev, 'findings': [f.to_dict() for f in correlated_report.findings], 'summary_metrics': correlated_report.summary_metrics, 'classifications': classification_summary, 'intent_assessments': intent_assessments_tuple})[:12]}"
+    reproducers = build_cross_boundary_reproducers(
+        semantic_verdicts=ctx.semantic_verdicts,
+        impact_analysis=meta["impact_dict"],
+        dependency_report=dep_dict,
+        history_summary=meta["history_summary"],
+    )
     return InvestigationResult(
         investigation_id=inv_id, report_sha256=correlated_report.report_sha256,
         provenance=correlated_report.provenance, correlated_report=correlated_report,
@@ -123,7 +130,8 @@ def _assemble_result(
         nodes=nodes, edges=edges, contradictions=contradictions, timeline=timeline,
         classification_summary=classification_summary, limitations=meta["combined_limitations"],
         intent_assessments=intent_assessments_tuple, drift_report=drift_dict,
-        flakiness_report=flak_dict, dependency_report=dep_dict, schema_version=INVESTIGATION_SCHEMA_VERSION,
+        flakiness_report=flak_dict, dependency_report=dep_dict, reproducers=reproducers,
+        schema_version=INVESTIGATION_SCHEMA_VERSION,
     )
 
 

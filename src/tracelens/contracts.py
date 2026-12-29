@@ -424,6 +424,7 @@ class InvestigationResult:
     drift_report: dict[str, Any] | None = None
     flakiness_report: dict[str, Any] | None = None
     dependency_report: dict[str, Any] | None = None
+    reproducers: tuple[dict[str, Any], ...] = ()
     schema_version: str = INVESTIGATION_SCHEMA_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -1032,5 +1033,6 @@ def investigation_result_from_dict(data: dict[str, Any]) -> InvestigationResult:
         drift_report=dict(drift_rep) if isinstance(drift_rep, dict) else drift_rep,
         flakiness_report=dict(flakiness_rep) if isinstance(flakiness_rep, dict) else flakiness_rep,
         dependency_report=dict(dependency_rep) if isinstance(dependency_rep, dict) else dependency_rep,
+        reproducers=tuple(dict(r) for r in (data.get("reproducers") or ()) if isinstance(r, dict)),
         schema_version=str(data.get("schema_version", INVESTIGATION_SCHEMA_VERSION)),
     )
