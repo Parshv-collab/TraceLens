@@ -1,7 +1,7 @@
 """Security, redaction, path traversal, and provenance tests."""
 
 import logging
-import os
+
 import pytest
 
 from tracelens.logging_config import RedactingFilter

@@ -7,7 +7,6 @@ modifying any product source files under `src/`.
 from __future__ import annotations
 
 import ast
-from dataclasses import replace
 import json
 import logging
 import os
@@ -16,9 +15,11 @@ import re
 import subprocess
 import sys
 import zlib
+from dataclasses import replace
 
-from hypothesis import HealthCheck, given, settings, strategies as st
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 from tracelens.contracts import (
     CorrelatedFinding,
@@ -26,12 +27,9 @@ from tracelens.contracts import (
     DomainAssumption,
     EpistemicStatus,
     EvidenceKind,
-    ExecutionRecord,
     MutantStatus,
     MutationResult,
     MutationSite,
-    ReplayOutcome,
-    SemanticVerdict,
     VerdictStatus,
 )
 from tracelens.history_intel import analyze_commit_diff, semantic_bisect
@@ -68,7 +66,6 @@ from tracelens.synthesis.test_synth import (
     synthesize_regression_tests_from_verdicts,
     synthesize_tests_from_mutations,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers & Independent Oracles

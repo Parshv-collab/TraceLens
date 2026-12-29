@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import ast
 import builtins
-from collections import deque
-from dataclasses import dataclass
 import os
 import pathlib
+from collections import deque
+from dataclasses import dataclass
 from typing import Any
 
 from tracelens.security import sha256_json

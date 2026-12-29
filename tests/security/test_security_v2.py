@@ -3,8 +3,10 @@
 import copy
 import json
 import os
-from hypothesis import given, strategies as st
+
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from tracelens.security import (
     ExecutionPolicy,

@@ -15,9 +15,8 @@ import time
 import pytest
 
 from tracelens.capsule.capsule import export_capsule, replay_capsule, verify_capsule
-from tracelens.correlation.correlator import build_correlated_report
-from tracelens.correlation.integrity import verify_evidence_integrity
 from tracelens.contracts import (
+    ExecutionRecord,
     InvestigationResult,
     MutantStatus,
     MutationResult,
@@ -25,8 +24,9 @@ from tracelens.contracts import (
     ReplayOutcome,
     SemanticVerdict,
     VerdictStatus,
-    ExecutionRecord,
 )
+from tracelens.correlation.correlator import build_correlated_report
+from tracelens.correlation.integrity import verify_evidence_integrity
 from tracelens.dependencies.analyzer import analyze_dependencies
 from tracelens.drift.monitor import (
     capture_drift_baseline,
@@ -40,7 +40,8 @@ from tracelens.integrations.pr_analyzer import (
     render_pr_markdown,
 )
 from tracelens.intent.loader import load_intent_contract
-from tracelens.investigate import _resolve_output_path as inv_resolve_output_path, run_investigation
+from tracelens.investigate import _resolve_output_path as inv_resolve_output_path
+from tracelens.investigate import run_investigation
 from tracelens.security import ExecutionPolicy
 from tracelens.server import create_server, parse_terminal_command
 from tracelens.service import _resolve_output_path as svc_resolve_output_path

@@ -1,7 +1,7 @@
 """M1 regression and property-based tests for A01-A07 and B01 semantic/proof soundness."""
 
-from hypothesis import given, settings
 import hypothesis.strategies as st
+from hypothesis import given, settings
 
 from tracelens.contracts import DomainAssumption, VerdictStatus
 from tracelens.mutation.operators import filter_equivalent_mutants, find_sites

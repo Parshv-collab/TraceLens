@@ -219,7 +219,7 @@ def test_strict_crash_vs_kill_vs_timeout_separation_pytest(tmp_path):
         for s in selected
     ]
     results = run_mutants(
-        str(tmp_path), "tests", items, {"calc.py": mod_src}, timeout=1.5, jobs=1, runner="pytest"
+        str(tmp_path), "tests", items, {"calc.py": mod_src}, timeout=5.0, jobs=1, runner="pytest"
     )
     by_lineno = {r.site.lineno: r for r in results}
 

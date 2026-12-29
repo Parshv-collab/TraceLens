@@ -5,14 +5,10 @@ from __future__ import annotations
 import http.client
 import importlib.util
 import json
-import os
 import pathlib
 import re
 import subprocess
-import sys
 import threading
-
-import pytest
 
 from tracelens import service as svc
 from tracelens.cli import main as cli_main

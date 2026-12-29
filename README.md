@@ -1,5 +1,7 @@
 # TraceLens: Program Behaviour Intelligence (v2)
 
+[![CI](https://github.com/Parshv-chandaria/TraceLens/actions/workflows/ci.yml/badge.svg)](https://github.com/Parshv-chandaria/TraceLens/actions/workflows/ci.yml)
+
 **Not just detecting that code changed — explaining what changed, proving how behaviour diverged, localizing when it entered history, and synthesizing verified regression tests.**
 
 TraceLens is an evidence-linked Python behaviour intelligence platform integrating six specialized departments (**A–F**), closed-loop test synthesis, an authenticated desktop application (Tauri + React), and a VS Code extension. See [ARCHITECTURE.md](ARCHITECTURE.md) for the modular design and Open/Closed extension guide.
@@ -17,6 +19,9 @@ TraceLens is an evidence-linked Python behaviour intelligence platform integrati
 ## Quickstart
 
 ```bash
+# 0. Run the self-contained buggy-PR demo (catches a silent boundary bug that passes pytest)
+make demo
+
 # 1. Run a read-only A–F investigation with JSON + HTML + SARIF output
 PYTHONPATH=src .venv/bin/python -m tracelens investigate /path/to/repo --base HEAD~1 --head HEAD --read-only --html report.html --sarif report.sarif --json
 
@@ -28,7 +33,10 @@ cd desktop && npm run dev
 ## Verification Commands & Test Counts
 
 ```bash
-# Python full suite (339 passed, 0 failed)
+# One-command full verification (Ruff + Pytest + Desktop Vitest/Build + Rust cargo test + VS Code)
+./scripts/verify_all.sh
+
+# Python full suite
 .venv/bin/pytest -n 8 -q
 
 # Python linter on refactored modules (0 errors)

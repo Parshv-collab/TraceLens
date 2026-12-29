@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,z3,pdf]" || pip install -e ".[dev]"
+          pip install ruff pytest pytest-xdist hypothesis z3-solver
+      - name: Run Ruff lint
+        run: |
+          ruff check \
+            src/tracelens/path_guards.py \
+            src/tracelens/cli.py \
+            src/tracelens/cli_commands \
+            src/tracelens/server.py \
+            src/tracelens/server_routes \
+            src/tracelens/investigate.py \
+            src/tracelens/investigation \
+            src/tracelens/dependencies \
+            src/tracelens/semantic/cfg*.py \
+            src/tracelens/correlation/graph*.py \
+            src/tracelens/correlation/pass_*.py \
+            src/tracelens/correlation/contradictions.py \
+            src/tracelens/correlation/timeline.py \
+            src/tracelens/correlation/registry.py \
+            src/tracelens/service.py \
+            src/tracelens/runtime/tracer.py \
+            src/tracelens/source/graph.py \
+            examples/buggy_pr_demo \
+            tests/security \
+            tests/unit/test_r*.py
+      - name: Run Pytest suite
+        run: PYTHONPATH=src pytest -n auto -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Run cargo test
+        working-directory: desktop/src-tauri
+        run: cargo test
+
+  vscode:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: integrations/vscode/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run compile
