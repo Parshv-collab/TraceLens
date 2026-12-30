@@ -63,7 +63,7 @@ def _run_investigation(ctx: RouteContext) -> tuple[int, Any]:
         "sarif": body.get("sarif"),
         "out_json": body.get("out_json"),
     }
-    for extra_key in ("check_drift", "include_flakiness", "run_flakiness", "include_dependencies"):
+    for extra_key in ("check_drift", "include_flakiness", "run_flakiness", "include_dependencies", "allow_sandboxed_propagation"):
         if extra_key in sig_params and extra_key in body:
             kwargs[extra_key] = bool(body[extra_key])
 

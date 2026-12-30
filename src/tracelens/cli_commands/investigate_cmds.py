@@ -30,6 +30,7 @@ def _cfg_investigate(p: argparse.ArgumentParser) -> None:
     p.add_argument("--include-flakiness", action="store_true")
     p.add_argument("--run-flakiness", action="store_true")
     p.add_argument("--include-dependencies", action="store_true")
+    p.add_argument("--sandboxed-propagation", action="store_true", help="Authorize fail-closed OsSandbox execution during Stage 3 caller propagation")
     p.add_argument("--html")
     p.add_argument("--pdf")
     p.add_argument("--sarif")
@@ -108,6 +109,7 @@ def _cmd_investigate(args: argparse.Namespace, _target_args: list[str]) -> int:
         include_flakiness=args.include_flakiness,
         run_flakiness=args.run_flakiness,
         include_dependencies=args.include_dependencies,
+        allow_sandboxed_propagation=args.sandboxed_propagation,
     )
     if args.json:
         print(json.dumps(inv_dict, indent=2))

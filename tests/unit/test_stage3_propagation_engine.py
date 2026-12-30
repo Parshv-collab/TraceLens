@@ -16,6 +16,7 @@ from tracelens.contracts import (
 from tracelens.impact.propagation import propagate_behavioural_impact
 from tracelens.impact.propagation_ast import analyze_call_site
 from tracelens.sandbox import OsSandbox
+from tracelens.security import ExecutionPolicy
 from tracelens.source.graph import build_project_graph
 from tracelens.source.graph_extensions import build_extended_graph_intel
 
@@ -80,6 +81,7 @@ def test_causal_propagation_direct_indirect_absorbed_and_static_distinctions(tmp
         str(tmp_path), graph=graph, ext_intel=ext, semantic_verdicts=[verdict],
         semantic_metadata=[{"file": "pricing.py", "symbol": "discount", "lineno": 1}],
         old_files=old_files, new_files=new_files, sandbox=sb,
+        policy=ExecutionPolicy(allow_execution=True, allow_sandboxed_propagation=True),
     )
     assert len(reports) == 1
     by_sym = {c.caller_symbol: c for c in reports[0].caller_impacts}
@@ -131,6 +133,7 @@ def test_propagation_never_falls_back_when_sandbox_unavailable(tmp_path: pathlib
         str(tmp_path), graph=graph, ext_intel=ext, semantic_verdicts=[v],
         semantic_metadata=[{"file": "mod.py", "symbol": "f", "lineno": 1}],
         old_files=files, new_files=files, sandbox=broken_sb,
+        policy=ExecutionPolicy(allow_execution=True, allow_sandboxed_propagation=True),
     )
     assert reps[0].caller_impacts[0].propagation_status == PropagationEpistemic.UNSUPPORTED
     assert not marker.exists()

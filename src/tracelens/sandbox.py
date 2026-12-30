@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 from tracelens.security import ResourceLimits, make_posix_rlimit_preexec
 
+_SANDBOX_AVAIL_CACHE: dict[tuple[str, int, str], bool] = {}
+
 
 class SandboxUnavailableError(RuntimeError):
     """Raised when no verified OS-level sandbox backend is available."""
@@ -208,6 +210,15 @@ class OsSandbox:
         if bwrap is None:
             self._verified_available = False
             return False
+        cache_key = (os.path.realpath(bwrap), os.getuid() if hasattr(os, "getuid") else -1, _resolve_python_binary())
+        use_global_cache = (
+            self._custom_bwrap is None
+            and "_exec_bwrap" not in self.__dict__
+            and type(self)._exec_bwrap is OsSandbox._exec_bwrap
+        )
+        if use_global_cache and cache_key in _SANDBOX_AVAIL_CACHE:
+            self._verified_available = _SANDBOX_AVAIL_CACHE[cache_key]
+            return self._verified_available
         probe = (
             "import os, socket, sys; "
             "assert not os.path.exists('/home'); "
@@ -221,6 +232,8 @@ class OsSandbox:
             self._verified_available = res.returncode == 0 and res.stdout.strip() == "OK"
         except (OSError, subprocess.SubprocessError):
             self._verified_available = False
+        if use_global_cache:
+            _SANDBOX_AVAIL_CACHE[cache_key] = self._verified_available
         return self._verified_available
 
     def run_python_script(

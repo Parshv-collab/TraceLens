@@ -83,18 +83,21 @@ def resolve_execution_policy(
     run_mutation: bool,
     synth_tests: bool,
     run_flakiness: bool,
+    allow_sandboxed_propagation: bool = False,
 ) -> ExecutionPolicy:
     """Validate or construct an ExecutionPolicy for the requested investigation flags."""
+    requested_exec = run_runtime or run_mutation or synth_tests or run_flakiness or allow_sandboxed_propagation
     if policy is not None:
-        if not policy.allow_execution and (run_runtime or run_mutation or synth_tests or run_flakiness):
+        if not policy.allow_execution and requested_exec:
             raise ValueError("Target code or test execution requested but disallowed by ExecutionPolicy.")
         return policy
     return ExecutionPolicy(
-        allow_execution=bool(run_runtime or run_mutation or synth_tests or run_flakiness),
+        allow_execution=bool(requested_exec),
         limits=ResourceLimits(),
         allow_runtime_tracing=bool(run_runtime),
         allow_mutation_execution=bool(run_mutation or synth_tests),
         allow_replay_builtins=False,
+        allow_sandboxed_propagation=bool(allow_sandboxed_propagation),
     )
 
 
@@ -124,7 +127,7 @@ def build_investigation_context(
     policy: ExecutionPolicy | None, read_only: bool, intent_contract_path: str | None,
     intent_contract: ChangeIntentContract | None, export_capsule_path: str | None,
     check_drift: bool, include_flakiness: bool, run_flakiness: bool, include_dependencies: bool,
-    hooks: dict[str, Callable[..., Any]],
+    hooks: dict[str, Callable[..., Any]], allow_sandboxed_propagation: bool = False,
 ) -> InvestigationContext:
     """Validate inputs and construct an InvestigationContext."""
     repo_real, validated_capsule_out = _validate_repo_and_capsule(repo_root, export_capsule_path, read_only)
@@ -136,7 +139,8 @@ def build_investigation_context(
     validate_git_ref(base_rev)
     validate_git_ref(head_rev)
     effective_policy = resolve_execution_policy(
-        policy, run_runtime=run_runtime, run_mutation=run_mutation, synth_tests=synth_tests, run_flakiness=run_flakiness
+        policy, run_runtime=run_runtime, run_mutation=run_mutation, synth_tests=synth_tests,
+        run_flakiness=run_flakiness, allow_sandboxed_propagation=allow_sandboxed_propagation,
     )
     is_git = is_git_repo(repo_real)
     limitations = [f"ExecutionPolicy: allow_execution={effective_policy.allow_execution}, sandbox_claim={effective_policy.sandbox_claim}."]

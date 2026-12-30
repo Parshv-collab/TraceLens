@@ -425,6 +425,7 @@ def svc_investigate(
     include_flakiness: bool = False,
     run_flakiness: bool = False,
     include_dependencies: bool = False,
+    allow_sandboxed_propagation: bool = False,
 ) -> dict[str, Any]:
     """Produce a correlated investigation report and optionally export artifacts."""
     capsule_out: str | None = None
@@ -462,6 +463,7 @@ def svc_investigate(
         include_flakiness=include_flakiness,
         run_flakiness=run_flakiness,
         include_dependencies=include_dependencies,
+        allow_sandboxed_propagation=allow_sandboxed_propagation,
     )
 
     report = inv.correlated_report

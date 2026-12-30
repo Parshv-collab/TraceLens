@@ -85,6 +85,7 @@ def test_stage3_cli_reports_reproducer_and_capsule_end_to_end(
 
     rc = cli_main([
         "investigate", str(repo), "--base", "HEAD~1", "--head", "HEAD",
+        "--sandboxed-propagation",
         "--html", str(html_p), "--pdf", str(pdf_p), "--sarif", str(sarif_p),
         "--out-json", str(json_p), "--export-capsule", str(cap_p),
     ])

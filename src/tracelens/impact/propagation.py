@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
-import os
 from collections import deque
-from pathlib import Path
 from typing import Any
 
 from tracelens.contracts import (
@@ -20,10 +18,12 @@ from tracelens.contracts import (
 from tracelens.correlation.graph_utils import _norm_file
 from tracelens.impact.propagation_ast import CallSiteAnalysis, analyze_call_site
 from tracelens.impact.propagation_sandbox import execute_caller_in_sandbox
+from tracelens.path_guards import is_git_repo
 from tracelens.sandbox import OsSandbox
+from tracelens.security import ExecutionPolicy
 from tracelens.semantic.effect_guard import detect_external_side_effect_sinks
-from tracelens.source.discovery import iter_project_python_files
-from tracelens.source.git_scope import get_file_at_revision, is_test_file
+from tracelens.source.git_scope import is_test_file
+from tracelens.source.git_snapshot import load_revision_trees
 from tracelens.source.graph import ProjectGraph
 from tracelens.source.graph_extensions import ExtendedGraphIntel
 
@@ -93,39 +93,48 @@ def _collect_reverse_paths(
     return [*out, *_static_import_refs(root_sym, graph, caller_files)]
 
 
+def _blocked_rec(
+    base_args: dict[str, Any], cs: CallSiteAnalysis, epi: PropagationEpistemic, *,
+    origin: InputOrigin | None = None, scope: str | None = None, unc: str = "",
+) -> CallerImpactRecord:
+    return CallerImpactRecord(
+        **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
+        propagation_status=epi, unaffected_scope=scope, arg_mapping_summary=cs.arg_mapping_summary,
+        inversion_status=cs.inversion_status, input_origin=origin, uncertainty=unc,
+    )
+
+
 def _static_or_blocked_record(
     base_args: dict[str, Any], cs: CallSiteAnalysis, sandbox: OsSandbox,
     old_tree: dict[str, str], new_tree: dict[str, str], caller_file: str,
-    active_witness: dict[str, Any] | None,
+    active_witness: dict[str, Any] | None, *, allow_sandbox_exec: bool,
 ) -> CallerImpactRecord | None:
     if cs.constant_mismatch and not cs.caught_in_try:
-        return CallerImpactRecord(
-            **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
-            propagation_status=PropagationEpistemic.INFERRED,
-            unaffected_scope=f"constant_call_args_unreachable_for_witness:{json.dumps(active_witness)} (static check only; other paths untested)",
-            arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
+        return _blocked_rec(
+            base_args, cs, PropagationEpistemic.INFERRED,
+            scope=f"constant_call_args_unreachable_for_witness:{json.dumps(active_witness)} (static check only; other paths untested)",
         )
     sinks = (*detect_external_side_effect_sinks(new_tree.get(caller_file, "")), *detect_external_side_effect_sinks(old_tree.get(caller_file, "")))
     if sinks:
-        return CallerImpactRecord(
-            **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
-            propagation_status=PropagationEpistemic.UNSUPPORTED,
-            arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
-            input_origin=InputOrigin.UNEXECUTABLE, uncertainty=f"External side-effect sink detected ({sinks[0]}); caller execution skipped.",
+        return _blocked_rec(
+            base_args, cs, PropagationEpistemic.UNSUPPORTED,
+            origin=InputOrigin.UNEXECUTABLE, unc=f"External side-effect sink detected ({sinks[0]}); caller execution skipped.",
         )
     if cs.caller_input is None:
-        return CallerImpactRecord(
-            **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
-            propagation_status=PropagationEpistemic.INFERRED,
-            arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
-            uncertainty="Conservative witness inversion declined (ambiguous mapping or missing chain witness).",
+        return _blocked_rec(
+            base_args, cs, PropagationEpistemic.INFERRED,
+            unc="Conservative witness inversion declined (ambiguous mapping or missing chain witness).",
+        )
+    if not allow_sandbox_exec:
+        return _blocked_rec(
+            base_args, cs, PropagationEpistemic.UNSUPPORTED,
+            origin=InputOrigin.UNEXECUTABLE,
+            unc="Target execution disabled by ExecutionPolicy (requires allow_execution=True and allow_sandboxed_propagation=True).",
         )
     if not sandbox.is_available():
-        return CallerImpactRecord(
-            **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
-            propagation_status=PropagationEpistemic.UNSUPPORTED,
-            arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
-            input_origin=InputOrigin.UNEXECUTABLE, uncertainty="OS-level sandbox unavailable; caller comparison disabled.",
+        return _blocked_rec(
+            base_args, cs, PropagationEpistemic.UNSUPPORTED,
+            origin=InputOrigin.UNEXECUTABLE, unc="OS-level sandbox unavailable; caller comparison disabled.",
         )
     return None
 
@@ -133,9 +142,11 @@ def _static_or_blocked_record(
 def _run_and_build_record(
     base_args: dict[str, Any], cs: CallSiteAnalysis, sandbox: OsSandbox, old_tree: dict[str, str], new_tree: dict[str, str],
     caller_file: str, caller_short: str, trace_targets: list[str], active_witness: dict[str, Any] | None,
-    witness_origin: InputOrigin | None,
+    witness_origin: InputOrigin | None, *, allow_sandbox_exec: bool,
 ) -> CallerImpactRecord:
-    blocked = _static_or_blocked_record(base_args, cs, sandbox, old_tree, new_tree, caller_file, active_witness)
+    blocked = _static_or_blocked_record(
+        base_args, cs, sandbox, old_tree, new_tree, caller_file, active_witness, allow_sandbox_exec=allow_sandbox_exec,
+    )
     if blocked is not None:
         return blocked
     assert cs.caller_input is not None
@@ -170,7 +181,7 @@ def _evaluate_one_caller(
     *, caller_sym: str, path: tuple[str, ...], edge_hint: str, graph: ProjectGraph,
     ext_intel: ExtendedGraphIntel | None, old_tree: dict[str, str], new_tree: dict[str, str],
     root_callee_short: str, chain_witnesses: dict[str, dict[str, Any]],
-    witness_origin: InputOrigin | None, sandbox: OsSandbox,
+    witness_origin: InputOrigin | None, sandbox: OsSandbox, allow_sandbox_exec: bool,
 ) -> CallerImpactRecord:
     c_info = graph.symbols[caller_sym]
     caller_short = caller_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in caller_sym else caller_sym
@@ -191,24 +202,21 @@ def _evaluate_one_caller(
     active_w = chain_witnesses.get(callee_sym)
     cs = analyze_call_site(new_tree.get(c_info.file, ""), caller_short, callee_short, callee_params, active_w)
     return _run_and_build_record(
-        base_args, cs, sandbox, old_tree, new_tree, c_info.file, caller_short, [callee_short, root_callee_short], active_w, witness_origin,
+        base_args, cs, sandbox, old_tree, new_tree, c_info.file, caller_short,
+        [callee_short, root_callee_short], active_w, witness_origin, allow_sandbox_exec=allow_sandbox_exec,
     )
 
 
-def _load_repo_revisions(repo_root: str, base_rev: str | None, head_rev: str | None) -> tuple[dict[str, str], dict[str, str]]:
-    _, py_files = iter_project_python_files(repo_root)
-    old_tree, new_tree = {}, {}
-    for rel, full in py_files:
-        cur = Path(full).read_text(encoding="utf-8", errors="replace") if os.path.isfile(full) else ""
-        n_txt = (get_file_at_revision(repo_root, head_rev, rel) if (head_rev and base_rev != head_rev) else None) or cur
-        o_txt = (get_file_at_revision(repo_root, base_rev, rel) if (base_rev and base_rev != head_rev) else None) or n_txt
-        new_tree[rel], old_tree[rel] = n_txt, o_txt
-    return old_tree, new_tree
+def _load_repo_revisions(
+    repo_root: str, base_rev: str | None, head_rev: str | None, *, is_git: bool | None = None,
+) -> tuple[dict[str, str], dict[str, str]]:
+    git_flag = is_git_repo(repo_root) if is_git is None else is_git
+    return load_revision_trees(repo_root, base_rev, head_rev, is_git=git_flag)
 
 
 def _process_single_root(
     root_q: str, sv: SemanticVerdict, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
-    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox,
+    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox, *, allow_sandbox_exec: bool,
 ) -> PropagationReport:
     r_info = graph.symbols[root_q]
     root_short = root_q.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in root_q else root_q
@@ -219,6 +227,7 @@ def _process_single_root(
             caller_sym=csym, path=cpath, edge_hint=ehint, graph=graph, ext_intel=ext_intel,
             old_tree=old_tree, new_tree=new_tree, root_callee_short=root_short,
             chain_witnesses=chain_w, witness_origin=sv.input_origin, sandbox=sandbox,
+            allow_sandbox_exec=allow_sandbox_exec,
         )
         if rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE and rec.tested_caller_input is not None:
             chain_w[csym] = rec.tested_caller_input
@@ -236,9 +245,11 @@ def propagate_behavioural_impact(
     semantic_metadata: list[dict[str, Any]] | tuple[dict[str, Any], ...],
     base_rev: str | None = None, head_rev: str | None = None,
     old_files: dict[str, str] | None = None, new_files: dict[str, str] | None = None,
-    sandbox: OsSandbox | None = None,
+    sandbox: OsSandbox | None = None, policy: ExecutionPolicy | None = None,
 ) -> tuple[PropagationReport, ...]:
     """Trace and sandbox-verify how each changed function's behaviour propagates to callers."""
+    eff_policy = policy or ExecutionPolicy()
+    allow_sandbox_exec = bool(eff_policy.allow_execution and eff_policy.allow_sandboxed_propagation)
     sb = sandbox or OsSandbox()
     old_tree, new_tree = (
         ({k.replace("\\", "/"): v for k, v in old_files.items()}, {k.replace("\\", "/"): v for k, v in new_files.items()})
@@ -257,5 +268,7 @@ def propagate_behavioural_impact(
         if not root_q or root_q in seen_roots:
             continue
         seen_roots.add(root_q)
-        reports.append(_process_single_root(root_q, sv, graph, ext_intel, old_tree, new_tree, sb))
+        reports.append(
+            _process_single_root(root_q, sv, graph, ext_intel, old_tree, new_tree, sb, allow_sandbox_exec=allow_sandbox_exec)
+        )
     return tuple(reports)

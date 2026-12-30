@@ -274,6 +274,9 @@ class ExecutionPolicy:
 
     Subprocess execution with ResourceLimits provides isolation and resource
     bounds only; it is NOT an OS security sandbox against malicious code.
+    `allow_execution=False` forbids target-program execution including Stage 3
+    sandboxed caller execution; enabling sandboxed caller propagation requires
+    both `allow_execution=True` and explicit `allow_sandboxed_propagation=True`.
     """
 
     allow_execution: bool = False
@@ -282,6 +285,7 @@ class ExecutionPolicy:
     allow_runtime_tracing: bool = False
     allow_mutation_execution: bool = False
     allow_replay_builtins: bool = False
+    allow_sandboxed_propagation: bool = False
 
     def __post_init__(self) -> None:
         if self.sandbox_claim != "isolation_only_not_security_sandbox":

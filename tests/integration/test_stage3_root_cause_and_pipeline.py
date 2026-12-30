@@ -104,7 +104,10 @@ def test_full_investigation_pipeline_produces_stage3_propagation_root_causes_and
     _git(tmp_path, "add", ".")
     _git(tmp_path, "commit", "-m", "v2 boundary tweak")
 
-    res = run_investigation(str(tmp_path), base_rev="HEAD~1", head_rev="HEAD", src=".", tests_dir="tests")
+    res = run_investigation(
+        str(tmp_path), base_rev="HEAD~1", head_rev="HEAD", src=".", tests_dir="tests",
+        allow_sandboxed_propagation=True,
+    )
 
     assert len(res.propagation_reports) >= 1
     assert len(res.root_cause_groups) == 1
