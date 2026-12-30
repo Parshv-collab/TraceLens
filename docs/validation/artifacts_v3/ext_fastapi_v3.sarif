@@ -1,0 +1,558 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": [
+            {
+              "id": "SEM",
+              "name": "SemanticBehaviourAnalysis",
+              "shortDescription": {
+                "text": "Precision semantic equivalence or divergence finding."
+              },
+              "fullDescription": {
+                "text": "Reports solver-derived or replay-verified semantic equivalence, divergence, or undecided constructs."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-30T04:12:26.578691+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/tmp/oss_bench/fastapi",
+            "gitRevision": "a9b888c8782b3b55113fabda9f56534857a81a05",
+            "reportSha256": "5f13c1aff2e8c7ba86da3e7131c14f20277bdc577ecb2123516189e325bdbb42",
+            "configSha256": "35b1499d9057ade9757a724404e6bce4f330ee4427b14a5dddcaf6491003e08a",
+            "inputSha256": "b086507abdf41aa6da6a93973fc6f925dcea193547adc95857525cd73123e3b3"
+          }
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: ''0.170.3'' vs ''0.170.4'': Constant type 'str' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0001",
+            "evidenceId": "EV-B-55b2867cc1f5",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Constant type 'str' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-615cc1cdf74a",
+              "EV-A-a39f43914a25",
+              "EV-E-cf2d7773c00c",
+              "EV-B-f87e5e62ca2c"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/__init__.py"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/__init__.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-615cc1cdf74a] Symbol fastapi: fastapi (module) at fastapi/__init__.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/__init__.py"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "[EV-A-a39f43914a25] Symbol fastapi:__version__: fastapi:__version__ (variable) at fastapi/__init__.py:3"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/__init__.py"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "message": {
+                "text": "[EV-E-cf2d7773c00c] History unverified_change: assign:__version__: fastapi/__init__.py:3 (assign:__version__) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/__init__.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-B-f87e5e62ca2c] Intent INCONCLUSIVE (__version__): Semantic analysis was UNSUPPORTED: Constant type 'str' is outside the supported subset."
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def _get_annotated_info(\n    annotation: Any,\n) -> tuple[Any, FieldInfo | params.Depends | None]:\n    if get_origin(annotation) is Annotated:\n        annotation, *metadata = get_args(annotation)\n        for item in reversed(metadata):\n            if isinstance(item, (params.Param, params.Body, params.Depends)):\n                return annotation, item\n    return annotation, None' vs 'def _get_annotated_info(\n    annotation: Any,\n) -> tuple[Any, FieldInfo | params.Depends | None]:\n    if get_origin(annotation) is Annotated:\n        annotation, *metadata = get_args(annotation)\n        return annotation, _get_fastapi_marker(metadata)\n    return annotation, None': AST construct 'Call' is outside the supported subset."
+          },
+          "properties": {
+            "findingId": "SEM-0002",
+            "evidenceId": "EV-B-2793774c7e9a",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "AST construct 'Call' is outside the supported subset."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-386029a39e21",
+              "EV-A-492f842575dc",
+              "EV-E-b41ee1a956f1",
+              "EV-E-1f5a8753eb08",
+              "EV-E-380e31b7b4e7",
+              "EV-E-9f4056cb9d73",
+              "EV-B-c52ca095d65d"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-386029a39e21] Symbol fastapi.dependencies.utils: fastapi.dependencies.utils (module) at fastapi/dependencies/utils.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              },
+              "message": {
+                "text": "[EV-A-492f842575dc] Symbol fastapi.dependencies.utils:_get_annotated_info: fastapi.dependencies.utils:_get_annotated_info (function) at fastapi/dependencies/utils.py:162"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              },
+              "message": {
+                "text": "[EV-E-b41ee1a956f1] History unverified_change: _get_annotated_info(): fastapi/dependencies/utils.py:162 (_get_annotated_info()) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 195
+                }
+              },
+              "message": {
+                "text": "[EV-E-1f5a8753eb08] History unverified_change: get_parameterless_sub_dependant(): fastapi/dependencies/utils.py:195 (get_parameterless_sub_dependant()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 533
+                }
+              },
+              "message": {
+                "text": "[EV-E-380e31b7b4e7] History unverified_change: analyze_param(): fastapi/dependencies/utils.py:533 (analyze_param()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-9f4056cb9d73] Evolution _get_annotated_info (unverified_change): fastapi/dependencies/utils.py:_get_annotated_info at e331b219 -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-B-c52ca095d65d] Intent INCONCLUSIVE (_get_annotated_info): Semantic analysis was UNSUPPORTED: AST construct 'Call' is outside the supported subset."
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def get_parameterless_sub_dependant(\n    *, depends: params.Dependency, path: str\n) -> Dependant:\n    if not isinstance(depends, params.Depends):\n        annotation = depends.__value__ if is_typealiastype(depends) else depends\n        type_annotation, marker = _get_annotated_info(annotation)\n        if not isinstance(marker, params.Depends):\n            raise TypeError(\n                \"Items in `dependencies` must be Depends() or Annotated types with Depends().\"\n            )\n        depends = _resolve_depends(marker, type_annotation)\n    assert callable(depends.dependency), (\n        \"A parameter-less dependency must have a callable dependency\"\n    )\n    own_oauth_scopes: list[str] = []\n    if isinstance(depends, params.Security) and depends.scopes:\n        own_oauth_scopes.extend(depends.scopes)\n    return get_dependant(\n        path=path,\n        call=depends.dependency,\n        use_cache=depends.use_cache,\n        scope=depends.scope,\n        concurrency=depends._concurrency,\n        own_oauth_scopes=own_oauth_scopes,\n    )' vs 'def get_parameterless_sub_dependant(\n    *, depends: params.Dependency, path: str\n) -> Dependant:\n    if not isinstance(depends, params.Depends):\n        type_annotation, marker = _get_param_info(depends)\n        if not isinstance(marker, params.Depends):\n            raise TypeError(\n                \"Items in `dependencies` must be Depends() or Annotated types with Depends().\"\n            )\n        depends = _resolve_depends(marker, type_annotation)\n    assert callable(depends.dependency), (\n        \"A parameter-less dependency must have a callable dependency\"\n    )\n    own_oauth_scopes: list[str] = []\n    if isinstance(depends, params.Security) and depends.scopes:\n        own_oauth_scopes.extend(depends.scopes)\n    return get_dependant(\n        path=path,\n        call=depends.dependency,\n        use_cache=depends.use_cache,\n        scope=depends.scope,\n        concurrency=depends._concurrency,\n        own_oauth_scopes=own_oauth_scopes,\n    )': Variadic or keyword-only parameters are not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0003",
+            "evidenceId": "EV-B-60c449dc15d0",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Variadic or keyword-only parameters are not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-386029a39e21",
+              "EV-A-34d7388ed5da",
+              "EV-E-b41ee1a956f1",
+              "EV-E-1f5a8753eb08",
+              "EV-E-380e31b7b4e7",
+              "EV-E-73c58af162af",
+              "EV-B-b62bbec0e989"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 195
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-386029a39e21] Symbol fastapi.dependencies.utils: fastapi.dependencies.utils (module) at fastapi/dependencies/utils.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 195
+                }
+              },
+              "message": {
+                "text": "[EV-A-34d7388ed5da] Symbol fastapi.dependencies.utils:get_parameterless_sub_dependant: fastapi.dependencies.utils:get_parameterless_sub_dependant (function) at fastapi/dependencies/utils.py:195"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              },
+              "message": {
+                "text": "[EV-E-b41ee1a956f1] History unverified_change: _get_annotated_info(): fastapi/dependencies/utils.py:162 (_get_annotated_info()) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 195
+                }
+              },
+              "message": {
+                "text": "[EV-E-1f5a8753eb08] History unverified_change: get_parameterless_sub_dependant(): fastapi/dependencies/utils.py:195 (get_parameterless_sub_dependant()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 533
+                }
+              },
+              "message": {
+                "text": "[EV-E-380e31b7b4e7] History unverified_change: analyze_param(): fastapi/dependencies/utils.py:533 (analyze_param()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-73c58af162af] Evolution get_parameterless_sub_dependant (unverified_change): fastapi/dependencies/utils.py:get_parameterless_sub_dependant at e331b219 -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-B-b62bbec0e989] Intent INCONCLUSIVE (get_parameterless_sub_dependant): Semantic analysis was UNSUPPORTED: Variadic or keyword-only parameters are not supported."
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "SEM",
+          "level": "note",
+          "message": {
+            "text": "[SOLVER_RESULT] Unsupported semantic construct: 'def analyze_param(\n    *,\n    param_name: str,\n    annotation: Any,\n    value: Any,\n    path_param_names: set[str],\n) -> ParamDetails:\n    is_path_param = param_name in path_param_names\n    field_info = None\n    depends = None\n    use_annotation: Any = Any\n    if is_typealiastype(annotation):\n        # unpack in case PEP 695 type syntax is used\n        annotation = annotation.__value__\n    if annotation is not inspect.Signature.empty:\n        use_annotation = annotation\n    type_annotation, fastapi_annotation = _get_annotated_info(use_annotation)\n    # Set default for Annotated FieldInfo\n    if isinstance(fastapi_annotation, FieldInfo):\n        # Copy `field_info` because we mutate `field_info.default` below.\n        field_info = copy_field_info(\n            field_info=fastapi_annotation,\n            annotation=use_annotation,\n        )\n        assert field_info.default == Undefined or field_info.default == RequiredParam, (\n            f\"`{field_info.__class__.__name__}` default value cannot be set in\"\n            f\" `Annotated` for {param_name!r}. Set the default value with `=` instead.\"\n        )\n        if value is not inspect.Signature.empty:\n            assert not is_path_param, \"Path parameters cannot have default values\"\n            field_info.default = value\n        else:\n            field_info.default = RequiredParam\n    elif isinstance(fastapi_annotation, params.Depends):\n        depends = fastapi_annotation\n    # Get Depends from default value\n    if isinstance(value, params.Depends):\n        assert depends is None, (\n            \"Cannot specify `Depends` in `Annotated` and default value\"\n            f\" together for {param_name!r}\"\n        )\n        assert field_info is None, (\n            \"Cannot specify a FastAPI annotation in `Annotated` and `Depends` as a\"\n            f\" default value together for {param_name!r}\"\n        )\n        depends = value\n    # Get FieldInfo from default value\n    elif isinstance(value, FieldInfo):\n        assert field_info is None, (\n            \"Cannot specify FastAPI annotations in `Annotated` and default value\"\n            f\" together for {param_name!r}\"\n        )\n        field_info = value\n        if isinstance(field_info, FieldInfo):\n            field_info.annotation = type_annotation\n\n    # Get Depends from type annotation\n    if depends is not None:\n        depends = _resolve_depends(depends, type_annotation)\n\n    # Handle non-param type annotations like Request\n    # Only apply special handling when there's no explicit Depends - if there's a Depends,\n    # the dependency will be called and its return value used instead of the special injection\n    if depends is None and lenient_issubclass(\n        type_annotation,\n        (\n            Request,\n            WebSocket,\n            HTTPConnection,\n            Response,\n            StarletteBackgroundTasks,\n            SecurityScopes,\n        ),\n    ):\n        assert field_info is None, (\n            f\"Cannot specify FastAPI annotation for type {type_annotation!r}\"\n        )\n    # Handle default assignations, neither field_info nor depends was not found in Annotated nor default value\n    elif field_info is None and depends is None:\n        default_value = value if value is not inspect.Signature.empty else RequiredParam\n        if is_path_param:\n            # We might check here that `default_value is RequiredParam`, but the fact is that the same\n            # parameter might sometimes be a path parameter and sometimes not. See\n            # `tests/test_infer_param_optionality.py` for an example.\n            field_info = params.Path(annotation=use_annotation)\n        elif is_uploadfile_or_nonable_uploadfile_annotation(\n            type_annotation\n        ) or is_uploadfile_sequence_annotation(type_annotation):\n            field_info = params.File(annotation=use_annotation, default=default_value)\n        elif not field_annotation_is_scalar(annotation=type_annotation):\n            field_info = params.Body(annotation=use_annotation, default=default_value)\n        else:\n            field_info = params.Query(annotation=use_annotation, default=default_value)\n        if get_origin(use_annotation) is Annotated:\n            inferred_default = field_info.default\n            field_info = copy_field_info(\n                field_info=field_info,\n                annotation=use_annotation,\n            )\n            field_info.default = inferred_default\n            if is_path_param:\n                # A default factory can apply when this endpoint is used without the\n                # path parameter, but path parameters must always be required.\n                field_info.default_factory = None\n\n    field = None\n    # It's a field_info, not a dependency\n    if field_info is not None:\n        # Handle field_info.in_\n        if is_path_param:\n            assert isinstance(field_info, params.Path), (\n                f\"Cannot use `{field_info.__class__.__name__}` for path param\"\n                f\" {param_name!r}\"\n            )\n        elif (\n            isinstance(field_info, params.Param)\n            and getattr(field_info, \"in_\", None) is None\n        ):\n            field_info.in_ = params.ParamTypes.query\n        use_annotation_from_field_info = use_annotation\n        if isinstance(field_info, params.Form):\n            ensure_multipart_is_installed()\n            if _get_form_union_models(field_info.annotation):\n                field_info.annotation = _add_form_union_validators(\n                    field_info.annotation\n                )\n        validation_alias = field_info.validation_alias\n        if (\n            isinstance(field_info, params.Path)\n            and isinstance(validation_alias, AliasChoices)\n            and all(isinstance(choice, str) for choice in validation_alias.choices)\n        ):\n            for choice in cast(list[str], validation_alias.choices):\n                if choice in path_param_names:\n                    # Resolve the route name for both validation and OpenAPI without\n                    # changing metadata shared with other routes.\n                    field_info = copy(field_info)\n                    field_info.validation_alias = choice\n                    break\n        if not field_info.alias and getattr(field_info, \"convert_underscores\", None):\n            alias = param_name.replace(\"_\", \"-\")\n        else:\n            alias = field_info.alias or param_name\n        field_info.alias = alias\n        field = create_model_field(\n            name=param_name,\n            type_=use_annotation_from_field_info,\n            default=field_info.default,\n            alias=alias,\n            field_info=field_info,\n        )\n        if is_path_param:\n            assert is_scalar_field(field=field), (\n                \"Path params must be of one of the supported types\"\n            )\n        elif isinstance(field_info, params.Query):\n            assert (\n                is_scalar_field(field)\n                or field_annotation_is_scalar_sequence(field.field_info.annotation)\n                or _get_model_type(field.field_info.annotation) is not None\n            ), f\"Query parameter {param_name!r} must be one of the supported types\"\n\n    return ParamDetails(type_annotation=type_annotation, depends=depends, field=field)' vs 'def analyze_param(\n    *,\n    param_name: str,\n    annotation: Any,\n    value: Any,\n    path_param_names: set[str],\n) -> ParamDetails:\n    is_path_param = param_name in path_param_names\n    field_info = None\n    depends = None\n    use_annotation: Any = Any\n    if is_typealiastype(annotation):\n        # unpack in case PEP 695 type syntax is used\n        annotation = annotation.__value__\n    if annotation is not inspect.Signature.empty:\n        use_annotation = annotation\n    type_annotation, fastapi_annotation = _get_param_info(use_annotation)\n    # Set default for Annotated FieldInfo\n    if isinstance(fastapi_annotation, FieldInfo):\n        # Copy `field_info` because we mutate `field_info.default` below.\n        field_info = copy_field_info(\n            field_info=fastapi_annotation,\n            annotation=use_annotation,\n        )\n        assert field_info.default == Undefined or field_info.default == RequiredParam, (\n            f\"`{field_info.__class__.__name__}` default value cannot be set in\"\n            f\" `Annotated` for {param_name!r}. Set the default value with `=` instead.\"\n        )\n        if value is not inspect.Signature.empty:\n            assert not is_path_param, \"Path parameters cannot have default values\"\n            field_info.default = value\n        else:\n            field_info.default = RequiredParam\n    elif isinstance(fastapi_annotation, params.Depends):\n        depends = fastapi_annotation\n    # Get Depends from default value\n    if isinstance(value, params.Depends):\n        assert depends is None, (\n            \"Cannot specify `Depends` in `Annotated` and default value\"\n            f\" together for {param_name!r}\"\n        )\n        assert field_info is None, (\n            \"Cannot specify a FastAPI annotation in `Annotated` and `Depends` as a\"\n            f\" default value together for {param_name!r}\"\n        )\n        depends = value\n    # Get FieldInfo from default value\n    elif isinstance(value, FieldInfo):\n        assert field_info is None, (\n            \"Cannot specify FastAPI annotations in `Annotated` and default value\"\n            f\" together for {param_name!r}\"\n        )\n        field_info = value\n        if isinstance(field_info, FieldInfo):\n            field_info.annotation = type_annotation\n\n    # Get Depends from type annotation\n    if depends is not None:\n        depends = _resolve_depends(depends, type_annotation)\n\n    # Handle non-param type annotations like Request\n    # Only apply special handling when there's no explicit Depends - if there's a Depends,\n    # the dependency will be called and its return value used instead of the special injection\n    if depends is None and lenient_issubclass(\n        type_annotation,\n        (\n            Request,\n            WebSocket,\n            HTTPConnection,\n            Response,\n            StarletteBackgroundTasks,\n            SecurityScopes,\n        ),\n    ):\n        assert field_info is None, (\n            f\"Cannot specify FastAPI annotation for type {type_annotation!r}\"\n        )\n    # Handle default assignations, neither field_info nor depends was not found in Annotated nor default value\n    elif field_info is None and depends is None:\n        default_value = value if value is not inspect.Signature.empty else RequiredParam\n        if is_path_param:\n            # We might check here that `default_value is RequiredParam`, but the fact is that the same\n            # parameter might sometimes be a path parameter and sometimes not. See\n            # `tests/test_infer_param_optionality.py` for an example.\n            field_info = params.Path(annotation=use_annotation)\n        elif is_uploadfile_or_nonable_uploadfile_annotation(\n            type_annotation\n        ) or is_uploadfile_sequence_annotation(type_annotation):\n            field_info = params.File(annotation=use_annotation, default=default_value)\n        elif not field_annotation_is_scalar(annotation=type_annotation):\n            field_info = params.Body(annotation=use_annotation, default=default_value)\n        else:\n            field_info = params.Query(annotation=use_annotation, default=default_value)\n        if get_origin(use_annotation) is Annotated:\n            inferred_default = field_info.default\n            field_info = copy_field_info(\n                field_info=field_info,\n                annotation=use_annotation,\n            )\n            field_info.default = inferred_default\n            if is_path_param:\n                # A default factory can apply when this endpoint is used without the\n                # path parameter, but path parameters must always be required.\n                field_info.default_factory = None\n\n    field = None\n    # It's a field_info, not a dependency\n    if field_info is not None:\n        # Handle field_info.in_\n        if is_path_param:\n            assert isinstance(field_info, params.Path), (\n                f\"Cannot use `{field_info.__class__.__name__}` for path param\"\n                f\" {param_name!r}\"\n            )\n        elif (\n            isinstance(field_info, params.Param)\n            and getattr(field_info, \"in_\", None) is None\n        ):\n            field_info.in_ = params.ParamTypes.query\n        use_annotation_from_field_info = use_annotation\n        if isinstance(field_info, params.Form):\n            ensure_multipart_is_installed()\n            if _get_form_union_models(field_info.annotation):\n                field_info.annotation = _add_form_union_validators(\n                    field_info.annotation\n                )\n        validation_alias = field_info.validation_alias\n        if (\n            isinstance(field_info, params.Path)\n            and isinstance(validation_alias, AliasChoices)\n            and all(isinstance(choice, str) for choice in validation_alias.choices)\n        ):\n            for choice in cast(list[str], validation_alias.choices):\n                if choice in path_param_names:\n                    # Resolve the route name for both validation and OpenAPI without\n                    # changing metadata shared with other routes.\n                    field_info = copy(field_info)\n                    field_info.validation_alias = choice\n                    break\n        if not field_info.alias and getattr(field_info, \"convert_underscores\", None):\n            alias = param_name.replace(\"_\", \"-\")\n        else:\n            alias = field_info.alias or param_name\n        field_info.alias = alias\n        field = create_model_field(\n            name=param_name,\n            type_=use_annotation_from_field_info,\n            default=field_info.default,\n            alias=alias,\n            field_info=field_info,\n        )\n        if is_path_param:\n            assert is_scalar_field(field=field), (\n                \"Path params must be of one of the supported types\"\n            )\n        elif isinstance(field_info, params.Query):\n            assert (\n                is_scalar_field(field)\n                or field_annotation_is_scalar_sequence(field.field_info.annotation)\n                or _get_model_type(field.field_info.annotation) is not None\n            ), f\"Query parameter {param_name!r} must be one of the supported types\"\n\n    return ParamDetails(type_annotation=type_annotation, depends=depends, field=field)': Variadic or keyword-only parameters are not supported."
+          },
+          "properties": {
+            "findingId": "SEM-0004",
+            "evidenceId": "EV-B-4d60aebea579",
+            "evidenceKind": "SOLVER_RESULT",
+            "epistemicStatus": "unknown_unsupported",
+            "confidence": "low",
+            "uncertaintyReasons": [
+              "modelled_domain=int_bool_none; var_types={}; int_bounds=None; str_max_len=32; container_max_len=16; max_loop_iterations=8; allow_str_container=False; allow_exceptions=True; bounded_exhaustive=False",
+              "Variadic or keyword-only parameters are not supported."
+            ],
+            "relatedEvidenceIds": [
+              "EV-A-386029a39e21",
+              "EV-A-038518897b81",
+              "EV-E-b41ee1a956f1",
+              "EV-E-1f5a8753eb08",
+              "EV-E-380e31b7b4e7",
+              "EV-E-9bdc67d9c93d",
+              "EV-B-465bdc8ba213"
+            ]
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 533
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-A-386029a39e21] Symbol fastapi.dependencies.utils: fastapi.dependencies.utils (module) at fastapi/dependencies/utils.py:1"
+              }
+            },
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 533
+                }
+              },
+              "message": {
+                "text": "[EV-A-038518897b81] Symbol fastapi.dependencies.utils:analyze_param: fastapi.dependencies.utils:analyze_param (function) at fastapi/dependencies/utils.py:533"
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              },
+              "message": {
+                "text": "[EV-E-b41ee1a956f1] History unverified_change: _get_annotated_info(): fastapi/dependencies/utils.py:162 (_get_annotated_info()) -> unverified_change"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 195
+                }
+              },
+              "message": {
+                "text": "[EV-E-1f5a8753eb08] History unverified_change: get_parameterless_sub_dependant(): fastapi/dependencies/utils.py:195 (get_parameterless_sub_dependant()) -> unverified_change"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 533
+                }
+              },
+              "message": {
+                "text": "[EV-E-380e31b7b4e7] History unverified_change: analyze_param(): fastapi/dependencies/utils.py:533 (analyze_param()) -> unverified_change"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-E-9bdc67d9c93d] Evolution analyze_param (unverified_change): fastapi/dependencies/utils.py:analyze_param at e331b219 -> unverified_change"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "fastapi/dependencies/utils.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "message": {
+                "text": "[EV-B-465bdc8ba213] Intent INCONCLUSIVE (analyze_param): Semantic analysis was UNSUPPORTED: Variadic or keyword-only parameters are not supported."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

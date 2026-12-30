@@ -1,0 +1,32 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "TraceLens",
+          "version": "0.1.0",
+          "rules": []
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-30T04:13:03.749423+00:00",
+          "properties": {
+            "schemaVersion": "1.0.0",
+            "platformVersion": "0.1.0",
+            "pythonVersion": "3.14.4",
+            "repoRoot": "/tmp/oss_bench/requests",
+            "gitRevision": "c184a0aa7339f34552864ca8adcd1b9b5191e9ea",
+            "reportSha256": "9db7a92df811b3e79f5f52f79dc200bce9af614c835029e20e86ce2f00c83467",
+            "configSha256": "102711429aa7abcbda2cba472d777c047ada00c12d198f7405cdde260c024deb",
+            "inputSha256": "662a47ec15014d09db7725a2e7635df2f582bab75f93a97c5f16b2b23e93efb6"
+          }
+        }
+      ],
+      "results": []
+    }
+  ]
+}
