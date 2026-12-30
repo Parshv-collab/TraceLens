@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import ast
 import json
 import tempfile
-from collections import deque
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
@@ -19,7 +17,16 @@ from tracelens.contracts import (
     SemanticVerdict,
 )
 from tracelens.correlation.graph_utils import _norm_file
-from tracelens.impact.propagation_ast import CallSiteAnalysis, analyze_call_site
+from tracelens.impact.propagation_ast import (
+    CallSiteAnalysis,
+    analyze_call_site,
+)
+from tracelens.impact.propagation_ast import (
+    callee_param_tuple as _callee_param_tuple,
+)
+from tracelens.impact.propagation_ast import (
+    collect_reverse_paths as _collect_reverse_paths,
+)
 from tracelens.impact.propagation_compare import build_sandbox_outcome_record
 from tracelens.impact.propagation_sandbox import (
     CallerBatchJob,
@@ -29,72 +36,11 @@ from tracelens.impact.propagation_sandbox import (
 from tracelens.path_guards import is_git_repo
 from tracelens.sandbox import OsSandbox
 from tracelens.security import ExecutionPolicy
-from tracelens.semantic.effect_guard import detect_external_side_effect_sinks
-from tracelens.source.git_scope import is_test_file
+from tracelens.semantic.effect_rules import BLOCKING_EFFECT_KINDS, FunctionEffectProfile
+from tracelens.semantic.effect_scope import RepoEffectIndex, analyze_caller_effects_pair
 from tracelens.source.git_snapshot import load_revision_trees
 from tracelens.source.graph import ProjectGraph
 from tracelens.source.graph_extensions import ExtendedGraphIntel
-
-
-def _callee_param_tuple(src: str, callee_short: str) -> tuple[str, ...]:
-    try:
-        tree = ast.parse(src)
-    except SyntaxError:
-        return ()
-    for n in ast.walk(tree):
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == callee_short:
-            return tuple(a.arg for a in (*n.args.posonlyargs, *n.args.args) if a.arg not in ("self", "cls"))
-    return ()
-
-
-def _build_reverse_edges(graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None) -> dict[str, list[tuple[str, str]]]:
-    rev_edges: dict[str, list[tuple[str, str]]] = {}
-    for caller, callee, kind in graph.call_edges:
-        if caller in graph.symbols and callee in graph.symbols and caller != callee:
-            rev_edges.setdefault(callee, []).append((caller, f"call:{kind}"))
-    if ext_intel is not None:
-        for dec_fn, decorator in ext_intel.decorator_edges:
-            rev_edges.setdefault(decorator, []).append((dec_fn, "decorator"))
-        for owner, cb, cb_kind in ext_intel.callback_edges:
-            rev_edges.setdefault(cb, []).append((owner, cb_kind))
-    return rev_edges
-
-
-def _static_import_refs(root_sym: str, graph: ProjectGraph, caller_files: set[str]) -> list[tuple[str, tuple[str, ...], str]]:
-    root_file = graph.symbols[root_sym].file if root_sym in graph.symbols else ""
-    root_mod = next((q for q, s in graph.symbols.items() if s.kind == "module" and s.file == root_file), None)
-    refs: list[tuple[str, tuple[str, ...], str]] = []
-    for mod_q, imps in sorted(graph.imports.items()):
-        m_info = graph.symbols.get(mod_q)
-        if m_info is None or is_test_file(m_info.file) or m_info.file in caller_files:
-            continue
-        if root_sym in imps or (root_mod and root_mod in imps):
-            refs.append((mod_q, (root_sym, mod_q), "static_import_ref"))
-    return refs
-
-
-def _collect_reverse_paths(
-    root_sym: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, max_hops: int = 4,
-) -> list[tuple[str, tuple[str, ...], str]]:
-    """Return [(caller_sym, (root -> ... -> caller), rel_hint)] via cycle-safe reverse BFS."""
-    rev_edges = _build_reverse_edges(graph, ext_intel)
-    seen: set[str] = {root_sym}
-    q: deque[tuple[str, tuple[str, ...]]] = deque([(root_sym, (root_sym,))])
-    out: list[tuple[str, tuple[str, ...], str]] = []
-    while q:
-        cur, path = q.popleft()
-        if len(path) - 1 >= max_hops:
-            continue
-        for nxt, hint in sorted(rev_edges.get(cur, ())):
-            if nxt in seen or is_test_file(graph.symbols[nxt].file):
-                continue
-            seen.add(nxt)
-            new_path = (*path, nxt)
-            if graph.symbols[nxt].kind in ("function", "method", "module"):
-                out.append((nxt, new_path, hint))
-            q.append((nxt, new_path))
-    caller_files = {graph.symbols[s].file for s in seen if s in graph.symbols}
-    return [*out, *_static_import_refs(root_sym, graph, caller_files)]
 
 
 def _blocked_rec(
@@ -111,19 +57,18 @@ def _blocked_rec(
 
 def _static_or_blocked_record(
     base_args: dict[str, Any], cs: CallSiteAnalysis, sandbox: OsSandbox,
-    old_tree: dict[str, str], new_tree: dict[str, str], caller_file: str,
-    active_witness: dict[str, Any] | None, *, allow_sandbox_exec: bool,
+    eff_prof: FunctionEffectProfile, active_witness: dict[str, Any] | None, *, allow_sandbox_exec: bool,
 ) -> CallerImpactRecord | None:
     if cs.constant_mismatch and not cs.caught_in_try:
         return _blocked_rec(
             base_args, cs, PropagationEpistemic.INFERRED,
             scope=f"constant_call_args_unreachable_for_witness:{json.dumps(active_witness)} (static check only; other paths untested)",
         )
-    sinks = (*detect_external_side_effect_sinks(new_tree.get(caller_file, "")), *detect_external_side_effect_sinks(old_tree.get(caller_file, "")))
-    if sinks:
+    if eff_prof.has_blocking_sinks:
+        sink_desc = eff_prof.format_chains(set(BLOCKING_EFFECT_KINDS))
         return _blocked_rec(
             base_args, cs, PropagationEpistemic.UNSUPPORTED,
-            origin=InputOrigin.UNEXECUTABLE, unc=f"External side-effect sink detected ({sinks[0]}); caller execution skipped.",
+            origin=InputOrigin.UNEXECUTABLE, unc=f"External/import/dynamic side-effect sink detected ({sink_desc}); caller execution skipped.",
         )
     if cs.caller_input is None:
         return _blocked_rec(
@@ -153,8 +98,8 @@ def _load_repo_revisions(
 def _prepare_wave_slot(
     *, root_idx: int, slot_idx: int, caller_sym: str, path: tuple[str, ...], edge_hint: str,
     root_short: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
-    old_tree: dict[str, str], new_tree: dict[str, str], chain_w: dict[str, dict[str, Any]],
-    witness_origin: InputOrigin | None, sandbox: OsSandbox, allow_sandbox_exec: bool,
+    old_tree: dict[str, str], new_tree: dict[str, str], old_eff: RepoEffectIndex, new_eff: RepoEffectIndex,
+    chain_w: dict[str, dict[str, Any]], witness_origin: InputOrigin | None, sandbox: OsSandbox, allow_sandbox_exec: bool,
 ) -> tuple[CallerImpactRecord | None, CallerBatchJob | None, dict[str, Any] | None]:
     c_info = graph.symbols[caller_sym]
     caller_short = caller_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in caller_sym else caller_sym
@@ -170,13 +115,14 @@ def _prepare_wave_slot(
     callee_params = _callee_param_tuple(new_tree.get(graph.symbols[callee_sym].file, ""), callee_short) if callee_sym in graph.symbols else ()
     active_w = chain_w.get(callee_sym)
     cs = analyze_call_site(new_tree.get(c_info.file, ""), caller_short, callee_short, callee_params, active_w)
-    blocked = _static_or_blocked_record(base_args, cs, sandbox, old_tree, new_tree, c_info.file, active_w, allow_sandbox_exec=allow_sandbox_exec)
+    eff_prof = analyze_caller_effects_pair(caller_sym, old_tree, new_tree, graph, ext_intel, old_eff, new_eff)
+    blocked = _static_or_blocked_record(base_args, cs, sandbox, eff_prof, active_w, allow_sandbox_exec=allow_sandbox_exec)
     if blocked is not None:
         return blocked, None, None
     assert cs.caller_input is not None
     jid = f"r{root_idx}_s{slot_idx}"
     job = CallerBatchJob(jid, c_info.file, caller_short, (callee_short, root_short), cs.caller_input)
-    meta = {"root_idx": root_idx, "slot_idx": slot_idx, "caller_sym": caller_sym, "base_args": base_args, "cs": cs, "origin": witness_origin}
+    meta = {"root_idx": root_idx, "slot_idx": slot_idx, "caller_sym": caller_sym, "base_args": base_args, "cs": cs, "origin": witness_origin, "eff": eff_prof}
     return None, job, meta
 
 
@@ -205,7 +151,8 @@ def _collect_root_plans(
 
 def _collect_wave_jobs(
     hop: int, plans: list[dict[str, Any]], *, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
-    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox, allow_sandbox_exec: bool,
+    old_tree: dict[str, str], new_tree: dict[str, str], old_eff: RepoEffectIndex, new_eff: RepoEffectIndex,
+    sandbox: OsSandbox, allow_sandbox_exec: bool,
 ) -> tuple[list[CallerBatchJob], dict[str, dict[str, Any]]]:
     jobs: list[CallerBatchJob] = []
     job_metas: dict[str, dict[str, Any]] = {}
@@ -216,8 +163,8 @@ def _collect_wave_jobs(
                 continue
             rec, job, jmeta = _prepare_wave_slot(
                 root_idx=r_idx, slot_idx=s_idx, caller_sym=csym, path=cpath, edge_hint=ehint,
-                root_short=root_short, graph=graph, ext_intel=ext_intel, old_tree=old_tree,
-                new_tree=new_tree, chain_w=pl["chain_w"], witness_origin=pl["sv"].input_origin,
+                root_short=root_short, graph=graph, ext_intel=ext_intel, old_tree=old_tree, new_tree=new_tree,
+                old_eff=old_eff, new_eff=new_eff, chain_w=pl["chain_w"], witness_origin=pl["sv"].input_origin,
                 sandbox=sandbox, allow_sandbox_exec=allow_sandbox_exec,
             )
             if rec is not None:
@@ -230,12 +177,12 @@ def _collect_wave_jobs(
 
 def _execute_wave(
     hop: int, plans: list[dict[str, Any]], *, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
-    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox, allow_sandbox_exec: bool,
-    limits: Any, snap_state: dict[str, Path | None], stack: ExitStack,
+    old_tree: dict[str, str], new_tree: dict[str, str], old_eff: RepoEffectIndex, new_eff: RepoEffectIndex,
+    sandbox: OsSandbox, allow_sandbox_exec: bool, limits: Any, snap_state: dict[str, Path | None], stack: ExitStack,
 ) -> None:
     jobs, job_metas = _collect_wave_jobs(
-        hop, plans, graph=graph, ext_intel=ext_intel, old_tree=old_tree,
-        new_tree=new_tree, sandbox=sandbox, allow_sandbox_exec=allow_sandbox_exec,
+        hop, plans, graph=graph, ext_intel=ext_intel, old_tree=old_tree, new_tree=new_tree,
+        old_eff=old_eff, new_eff=new_eff, sandbox=sandbox, allow_sandbox_exec=allow_sandbox_exec,
     )
     if not jobs:
         return
@@ -249,6 +196,7 @@ def _execute_wave(
         rec = build_sandbox_outcome_record(
             jmeta["base_args"], arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
             caller_input=cs.caller_input, witness_origin=jmeta["origin"], payload=summary.results.get(jid),
+            effect_profile=jmeta.get("eff"),
         )
         pl = plans[jmeta["root_idx"]]
         pl["records"][jmeta["slot_idx"]] = rec
@@ -273,6 +221,7 @@ def propagate_behavioural_impact(
         if (old_files is not None and new_files is not None)
         else _load_repo_revisions(repo_root, base_rev, head_rev)
     )
+    old_eff, new_eff = RepoEffectIndex(old_tree), RepoEffectIndex(new_tree)
     plans = _collect_root_plans(graph, ext_intel, semantic_verdicts, semantic_metadata)
     max_hop = max((len(p) - 1 for pl in plans for _, p, _ in pl["paths"]), default=0)
     snap_state: dict[str, Path | None] = {"path": None}
@@ -280,8 +229,8 @@ def propagate_behavioural_impact(
         for hop in range(1, max_hop + 1):
             _execute_wave(
                 hop, plans, graph=graph, ext_intel=ext_intel, old_tree=old_tree, new_tree=new_tree,
-                sandbox=sb, allow_sandbox_exec=allow_sandbox_exec, limits=eff_policy.limits,
-                snap_state=snap_state, stack=stack,
+                old_eff=old_eff, new_eff=new_eff, sandbox=sb, allow_sandbox_exec=allow_sandbox_exec,
+                limits=eff_policy.limits, snap_state=snap_state, stack=stack,
             )
     return tuple(
         PropagationReport(

@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import ast
+from collections import deque
 from dataclasses import dataclass
 from typing import Any
+
+from tracelens.source.git_scope import is_test_file
+from tracelens.source.graph import ProjectGraph
+from tracelens.source.graph_extensions import ExtendedGraphIntel
 
 
 @dataclass(frozen=True)
@@ -173,3 +178,65 @@ def analyze_call_site(
     if missing_req:
         return CallSiteAnalysis(True, ret_used, caught_in_try, False, "ambiguous_not_inverted", None, f"Required caller parameter(s) unconstrained: {missing_req}")
     return CallSiteAnalysis(True, ret_used, caught_in_try, False, top_st, inverted, summary)
+
+
+def callee_param_tuple(src: str, callee_short: str) -> tuple[str, ...]:
+    """Return non-receiver positional parameter names for `callee_short`."""
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return ()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == callee_short:
+            return tuple(a.arg for a in (*n.args.posonlyargs, *n.args.args) if a.arg not in ("self", "cls"))
+    return ()
+
+
+def _build_reverse_edges(graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None) -> dict[str, list[tuple[str, str]]]:
+    rev_edges: dict[str, list[tuple[str, str]]] = {}
+    for caller, callee, kind in graph.call_edges:
+        if caller in graph.symbols and callee in graph.symbols and caller != callee:
+            rev_edges.setdefault(callee, []).append((caller, f"call:{kind}"))
+    if ext_intel is not None:
+        for dec_fn, decorator in ext_intel.decorator_edges:
+            rev_edges.setdefault(decorator, []).append((dec_fn, "decorator"))
+        for owner, cb, cb_kind in ext_intel.callback_edges:
+            rev_edges.setdefault(cb, []).append((owner, cb_kind))
+    return rev_edges
+
+
+def _static_import_refs(root_sym: str, graph: ProjectGraph, caller_files: set[str]) -> list[tuple[str, tuple[str, ...], str]]:
+    root_file = graph.symbols[root_sym].file if root_sym in graph.symbols else ""
+    root_mod = next((q for q, s in graph.symbols.items() if s.kind == "module" and s.file == root_file), None)
+    refs: list[tuple[str, tuple[str, ...], str]] = []
+    for mod_q, imps in sorted(graph.imports.items()):
+        m_info = graph.symbols.get(mod_q)
+        if m_info is None or is_test_file(m_info.file) or m_info.file in caller_files:
+            continue
+        if root_sym in imps or (root_mod and root_mod in imps):
+            refs.append((mod_q, (root_sym, mod_q), "static_import_ref"))
+    return refs
+
+
+def collect_reverse_paths(
+    root_sym: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, max_hops: int = 4,
+) -> list[tuple[str, tuple[str, ...], str]]:
+    """Return [(caller_sym, (root -> ... -> caller), rel_hint)] via cycle-safe reverse BFS."""
+    rev_edges = _build_reverse_edges(graph, ext_intel)
+    seen: set[str] = {root_sym}
+    q: deque[tuple[str, tuple[str, ...]]] = deque([(root_sym, (root_sym,))])
+    out: list[tuple[str, tuple[str, ...], str]] = []
+    while q:
+        cur, path = q.popleft()
+        if len(path) - 1 >= max_hops:
+            continue
+        for nxt, hint in sorted(rev_edges.get(cur, ())):
+            if nxt in seen or is_test_file(graph.symbols[nxt].file):
+                continue
+            seen.add(nxt)
+            new_path = (*path, nxt)
+            if graph.symbols[nxt].kind in ("function", "method", "module"):
+                out.append((nxt, new_path, hint))
+            q.append((nxt, new_path))
+    caller_files = {graph.symbols[s].file for s in seen if s in graph.symbols}
+    return [*out, *_static_import_refs(root_sym, graph, caller_files)]

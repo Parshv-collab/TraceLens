@@ -14,6 +14,7 @@ from tracelens.contracts import (
     InputOrigin,
     PropagationEpistemic,
 )
+from tracelens.semantic.effect_rules import EffectKind, FunctionEffectProfile
 
 CHILD_TYPED_ENCODER_SRC = r"""
 def _canonical_sort_key(item):
@@ -165,9 +166,32 @@ def compare_isolated_outcomes(r_old: dict[str, Any], r_new: dict[str, Any]) -> O
     return OutcomeComparison(True, not same_val, exp_s, obs_s, "" if same_val else "Typed values differ.")
 
 
+def _apply_effect_caveats(
+    rel: CallerRelationshipKind, epistemic: PropagationEpistemic, scope: str | None,
+    diverged: bool, effect_profile: FunctionEffectProfile | None,
+) -> tuple[CallerRelationshipKind, PropagationEpistemic, str | None, str]:
+    if effect_profile is None:
+        return rel, epistemic, scope, ""
+    notes: list[str] = []
+    if not diverged and effect_profile.has_state_mutation:
+        epistemic = PropagationEpistemic.UNKNOWN
+        scope = None
+        notes.append(
+            f"Global/nonlocal state mutations detected ({effect_profile.format_chains({EffectKind.GLOBAL_MUTATION})}); "
+            "return-value equality alone cannot confirm identical observable behaviour."
+        )
+    if effect_profile.has_unresolved_dynamic:
+        notes.append(
+            f"Unresolved dynamic dispatch ({effect_profile.format_chains({EffectKind.UNRESOLVED_DYNAMIC})}); "
+            "matching output cannot establish general equivalence."
+        )
+    return rel, epistemic, scope, " ".join(notes)
+
+
 def build_sandbox_outcome_record(
     base_args: dict[str, Any], *, arg_mapping_summary: str, inversion_status: str,
     caller_input: dict[str, Any], witness_origin: InputOrigin | None, payload: dict[str, Any] | None,
+    effect_profile: FunctionEffectProfile | None = None,
 ) -> CallerImpactRecord:
     """Convert raw batched worker payload for one job into a typed CallerImpactRecord."""
     origin = witness_origin or InputOrigin.STATISTICALLY_INFERRED
@@ -192,7 +216,8 @@ def build_sandbox_outcome_record(
         f"absorbed_on_tested_caller_input:{json.dumps(caller_input)} (individual tested input only; not universal unaffectedness)"
         if invoked else f"callee_not_invoked_on_tested_input:{json.dumps(caller_input)} (branch not reached on tested input)"
     )
+    rel, epistemic, scope, unc = _apply_effect_caveats(rel, PropagationEpistemic.EXPERIMENTALLY_OBSERVED, scope, cmp.diverged and invoked, effect_profile)
     return CallerImpactRecord(
-        **base_args, relationship=rel, propagation_status=PropagationEpistemic.EXPERIMENTALLY_OBSERVED,
-        unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, **common,
+        **base_args, relationship=rel, propagation_status=epistemic,
+        unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=unc, **common,
     )

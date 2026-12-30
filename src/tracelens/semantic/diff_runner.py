@@ -11,11 +11,12 @@ from typing import Any
 
 from tracelens.contracts import DomainAssumption, InputOrigin, ReplayOutcome, SemanticVerdict, VerdictStatus
 from tracelens.sandbox import OsSandbox, SandboxUnavailableError
-from tracelens.semantic.effect_guard import detect_external_side_effect_sinks
+from tracelens.semantic.effect_rules import BLOCKING_EFFECT_KINDS, EffectKind, FunctionEffectProfile
+from tracelens.semantic.effect_scope import analyze_callable_effects, merge_effect_profiles
 from tracelens.semantic.engine import format_domain_summary, make_semantic_evidence_id
 
 _TIER2_WORKER_SCRIPT = r"""
-import asyncio, contextlib, copy, inspect, io, itertools, json, sys
+import asyncio, contextlib, copy, inspect, io, itertools, json, os, sys
 sys.path.insert(0, '/sandbox/snap')
 try:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -27,6 +28,7 @@ except BaseException as imp_exc:
 cfg = json.loads(sys.argv[1])
 fname = cfg['func_name']
 max_items = int(cfg.get('max_items', 16))
+isolate = bool(cfg.get('isolate_cases', False))
 fn_old = getattr(mod_old, fname, None)
 fn_new = getattr(mod_new, fname, None)
 if fn_old is None or fn_new is None:
@@ -47,8 +49,7 @@ def _invoke(fn, pos_names, kwonly_names, sample):
     except BaseException as exc:
         return {'ok': False, 'exc': f'{type(exc).__name__}: {exc}'}
 
-pos_names, kwonly_names = cfg['pos_names'], cfg['kwonly_names']
-for item in cfg['cases']:
+def _eval_case(item, pos_names, kwonly_names):
     inputs = item['inputs']
     r1 = _invoke(fn_old, pos_names, kwonly_names, inputs)
     r2 = _invoke(fn_new, pos_names, kwonly_names, inputs)
@@ -59,6 +60,35 @@ for item in cfg['cases']:
     else:
         v1, v2 = r1['val'], r2['val']
         div = (v1 != v2) or (type(v1) is not type(v2))
+    return div, r1, r2
+
+def _eval_isolated(item, pos_names, kwonly_names):
+    if not isolate:
+        return _eval_case(item, pos_names, kwonly_names)
+    r_fd, w_fd = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(r_fd)
+        div, r1, r2 = _eval_case(item, pos_names, kwonly_names)
+        raw = json.dumps({'div': div, 'r1': {'ok': r1['ok'], 'repr': r1.get('repr'), 'exc': r1.get('exc')}, 'r2': {'ok': r2['ok'], 'repr': r2.get('repr'), 'exc': r2.get('exc')}}, default=repr).encode('utf-8')
+        os.write(w_fd, raw)
+        os.close(w_fd)
+        os._exit(0)
+    os.close(w_fd)
+    chunks = []
+    while True:
+        b = os.read(r_fd, 65536)
+        if not b:
+            break
+        chunks.append(b)
+    os.close(r_fd)
+    os.waitpid(pid, 0)
+    d = json.loads(b''.join(chunks).decode('utf-8'))
+    return d['div'], d['r1'], d['r2']
+
+pos_names, kwonly_names = cfg['pos_names'], cfg['kwonly_names']
+for item in cfg['cases']:
+    div, r1, r2 = _eval_isolated(item, pos_names, kwonly_names)
     if div:
         print(json.dumps({'diverged': True, 'case': item, 'old': r1, 'new': r2}, default=repr))
         sys.exit(0)
@@ -148,6 +178,7 @@ def _mk_tier2_verdict(
 
 def _decode_worker_verdict(
     src_old: str, src_new: str, dom: DomainAssumption, raw_stdout: str, cases: list[dict[str, Any]],
+    *, eff_prof: FunctionEffectProfile | None = None,
 ) -> SemanticVerdict:
     out = json.loads(raw_stdout.strip())
     if out.get("error"):
@@ -165,11 +196,12 @@ def _decode_worker_verdict(
             input_origin=origin, witness=witness, replay=ro,
         )
     fallback_orig = InputOrigin(cases[0]["origin"]) if cases else InputOrigin.STATISTICALLY_INFERRED
-    return _mk_tier2_verdict(
-        src_old, src_new, dom, VerdictStatus.UNKNOWN,
-        f"No divergence observed across {out.get('checked', 0)} sandboxed inputs; sampling cannot prove equivalence.",
-        input_origin=fallback_orig,
-    )
+    notes = [f"No divergence observed across {out.get('checked', 0)} sandboxed inputs; sampling cannot prove equivalence."]
+    if eff_prof and eff_prof.has_state_mutation:
+        notes.append(f"Global/nonlocal state mutations detected ({eff_prof.format_chains({EffectKind.GLOBAL_MUTATION})}) and not compared.")
+    if eff_prof and eff_prof.has_unresolved_dynamic:
+        notes.append(f"Unresolved dynamic dispatch ({eff_prof.format_chains({EffectKind.UNRESOLVED_DYNAMIC})}).")
+    return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNKNOWN, " ".join(notes), input_origin=fallback_orig)
 
 
 def compare_callables_sandboxed(
@@ -179,9 +211,13 @@ def compare_callables_sandboxed(
 ) -> SemanticVerdict:
     """Compare arbitrary Python callables strictly inside a verified OsSandbox (fail-closed)."""
     dom = assumptions or DomainAssumption()
-    sinks = (*detect_external_side_effect_sinks(src_old), *detect_external_side_effect_sinks(src_new))
-    if sinks:
-        return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNSUPPORTED, f"External side-effect sinks detected ({', '.join(sinks[:3])}); skipped Tier 2 execution.", input_origin=InputOrigin.UNEXECUTABLE)
+    eff_prof = merge_effect_profiles(analyze_callable_effects(src_old, func_name), analyze_callable_effects(src_new, func_name))
+    if eff_prof.has_blocking_sinks:
+        return _mk_tier2_verdict(
+            src_old, src_new, dom, VerdictStatus.UNSUPPORTED,
+            f"External/import/dynamic side-effect sinks detected ({eff_prof.format_chains(set(BLOCKING_EFFECT_KINDS))}); skipped Tier 2 execution.",
+            input_origin=InputOrigin.UNEXECUTABLE,
+        )
     sb = sandbox or OsSandbox()
     if not sb.is_available():
         return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNSUPPORTED, "OS-level sandbox unavailable; arbitrary Tier 2 execution disabled.", input_origin=InputOrigin.UNEXECUTABLE)
@@ -193,7 +229,7 @@ def compare_callables_sandboxed(
     if pos_o != pos_n or kw_o != kw_n:
         return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNSUPPORTED, f"Callable signatures differ: ({pos_o}, kw={kw_o}) vs ({pos_n}, kw={kw_n})", input_origin=InputOrigin.UNEXECUTABLE)
     cases = _build_probe_cases(pos_n, kw_n, opt_o | opt_n, {**ann_o, **ann_n}, sorted({*ints_o, *ints_n}), contract_inputs, observed_inputs)
-    payload = json.dumps({"func_name": func_name, "pos_names": pos_n, "kwonly_names": kw_n, "max_items": max(4, dom.container_max_len), "cases": cases})
+    payload = json.dumps({"func_name": func_name, "pos_names": pos_n, "kwonly_names": kw_n, "max_items": max(4, dom.container_max_len), "isolate_cases": eff_prof.has_state_mutation, "cases": cases})
     with tempfile.TemporaryDirectory(prefix="tracelens_t2snap_") as snap_dir:
         Path(snap_dir, "mod_old.py").write_text(src_old, encoding="utf-8")
         Path(snap_dir, "mod_new.py").write_text(src_new, encoding="utf-8")
@@ -203,4 +239,4 @@ def compare_callables_sandboxed(
             return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNSUPPORTED, f"Sandbox execution blocked: {exc}", input_origin=InputOrigin.UNEXECUTABLE)
     if res.returncode != 0 or not res.stdout.strip():
         return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNSUPPORTED, f"Tier 2 sandbox worker exited rc={res.returncode}.", input_origin=InputOrigin.UNEXECUTABLE)
-    return _decode_worker_verdict(src_old, src_new, dom, res.stdout, cases)
+    return _decode_worker_verdict(src_old, src_new, dom, res.stdout, cases, eff_prof=eff_prof)
