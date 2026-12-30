@@ -1,0 +1,198 @@
+"""Lossless typed outcome comparison and display formatting for Stage 3.1 propagation."""
+
+from __future__ import annotations
+
+import json
+import math
+import struct
+from dataclasses import dataclass
+from typing import Any
+
+from tracelens.contracts import (
+    CallerImpactRecord,
+    CallerRelationshipKind,
+    InputOrigin,
+    PropagationEpistemic,
+)
+
+CHILD_TYPED_ENCODER_SRC = r"""
+def _canonical_sort_key(item):
+    return json.dumps(item, sort_keys=True, separators=(',', ':'))
+
+def _encode_typed(val, depth=0, seen=None, max_depth=32):
+    if seen is None:
+        seen = set()
+    if depth > max_depth:
+        return {'serializable': False, 'reason': 'max_depth_exceeded', 'value_type': type(val).__qualname__}
+    if val is None:
+        return {'serializable': True, 'data': {'t': 'none'}}
+    t = type(val)
+    if t is bool:
+        return {'serializable': True, 'data': {'t': 'bool', 'v': val}}
+    if t is int:
+        return {'serializable': True, 'data': {'t': 'int', 'v': str(val)}}
+    if t is float:
+        if math.isnan(val):
+            return {'serializable': True, 'data': {'t': 'float_nan'}}
+        return {'serializable': True, 'data': {'t': 'float_bits', 'v': struct.pack('!d', val).hex()}}
+    if t is str:
+        return {'serializable': True, 'data': {'t': 'str', 'v': val}}
+    if t is bytes:
+        return {'serializable': True, 'data': {'t': 'bytes', 'v': val.hex()}}
+    if t in (list, tuple, set, frozenset, dict):
+        vid = id(val)
+        if vid in seen:
+            return {'serializable': False, 'reason': 'cyclic_container', 'value_type': t.__qualname__}
+        seen.add(vid)
+        try:
+            if t in (list, tuple):
+                items = []
+                for x in val:
+                    sub = _encode_typed(x, depth + 1, seen, max_depth)
+                    if not sub['serializable']:
+                        return sub
+                    items.append(sub['data'])
+                return {'serializable': True, 'data': {'t': 'list' if t is list else 'tuple', 'v': items}}
+            if t in (set, frozenset):
+                items = []
+                for x in val:
+                    sub = _encode_typed(x, depth + 1, seen, max_depth)
+                    if not sub['serializable']:
+                        return sub
+                    items.append(sub['data'])
+                items.sort(key=_canonical_sort_key)
+                return {'serializable': True, 'data': {'t': 'set' if t is set else 'frozenset', 'v': items}}
+            pairs = []
+            for k, v in val.items():
+                ek = _encode_typed(k, depth + 1, seen, max_depth)
+                if not ek['serializable']:
+                    return ek
+                ev = _encode_typed(v, depth + 1, seen, max_depth)
+                if not ev['serializable']:
+                    return ev
+                pairs.append([ek['data'], ev['data']])
+            pairs.sort(key=_canonical_sort_key)
+            return {'serializable': True, 'data': {'t': 'dict', 'v': pairs}}
+        finally:
+            seen.remove(vid)
+    mod = getattr(t, '__module__', '') or ''
+    qname = f'{mod}.{t.__qualname__}' if mod else t.__qualname__
+    return {'serializable': False, 'reason': 'unsupported_type', 'value_type': qname}
+"""
+
+
+@dataclass(frozen=True)
+class OutcomeComparison:
+    """Typed comparison decision between isolated old and new executions."""
+
+    comparable: bool
+    diverged: bool
+    expected_display: str
+    observed_display: str
+    reason: str = ""
+
+
+def format_typed_data(data: dict[str, Any] | None) -> str:
+    """Render deterministic human/report string from typed encoding without calling custom repr."""
+    if not isinstance(data, dict):
+        return "None"
+    tag = data.get("t")
+    if tag == "none":
+        return "None"
+    if tag == "bool":
+        return "True" if data.get("v") else "False"
+    if tag == "int":
+        return str(data.get("v"))
+    if tag == "float_nan":
+        return "nan"
+    if tag == "float_bits":
+        val = struct.unpack("!d", bytes.fromhex(str(data.get("v", "0" * 16))))[0]
+        return "-0.0" if (val == 0.0 and math.copysign(1.0, val) < 0) else repr(val)
+    if tag == "str":
+        return repr(str(data.get("v", "")))
+    if tag == "bytes":
+        return repr(bytes.fromhex(str(data.get("v", ""))))
+    if tag == "list":
+        return f"[{', '.join(format_typed_data(x) for x in data.get('v') or ())}]"
+    if tag == "tuple":
+        elts = [format_typed_data(x) for x in data.get("v") or ()]
+        inner = f"{elts[0]}," if len(elts) == 1 else ", ".join(elts)
+        return f"({inner})"
+    if tag in ("set", "frozenset"):
+        elts = ", ".join(format_typed_data(x) for x in data.get("v") or ())
+        return f"{{{elts}}}" if tag == "set" else f"frozenset({{{elts}}})"
+    if tag == "dict":
+        items = [f"{format_typed_data(k)}: {format_typed_data(v)}" for k, v in data.get("v") or ()]
+        return f"{{{', '.join(items)}}}"
+    if tag == "unserializable":
+        return f"<unserialisable:{data.get('value_type', 'object')}>"
+    return str(data)
+
+
+def _format_side_outcome(side: dict[str, Any]) -> str:
+    if side.get("ok"):
+        if not side.get("serializable"):
+            return f"<unserialisable:{side.get('value_type', 'object')}>"
+        return format_typed_data(side.get("data"))
+    exc_short = str(side.get("exc_short") or side.get("exc_type") or "Exception")
+    args = [format_typed_data(a) for a in (side.get("exc_args") or ())]
+    return f"{exc_short}({', '.join(args)})"
+
+
+def compare_isolated_outcomes(r_old: dict[str, Any], r_new: dict[str, Any]) -> OutcomeComparison:
+    """Compare old/new worker outputs conservatively without unsafe repr() assumptions."""
+    exp_s = _format_side_outcome(r_old)
+    obs_s = _format_side_outcome(r_new)
+    if bool(r_old.get("ok")) != bool(r_new.get("ok")):
+        return OutcomeComparison(True, True, exp_s, obs_s, "Return vs exception divergence.")
+    if not r_old.get("ok"):
+        t_old, t_new = r_old.get("exc_type"), r_new.get("exc_type")
+        if t_old != t_new:
+            return OutcomeComparison(True, True, exp_s, obs_s, f"Exception type changed ({t_old} vs {t_new}).")
+        if not (r_old.get("args_serializable") and r_new.get("args_serializable")):
+            return OutcomeComparison(
+                False, False, exp_s, obs_s,
+                f"Both sides raised {t_old} with non-serialisable arguments; cannot verify equality.",
+            )
+        same_args = json.dumps(r_old.get("exc_args"), sort_keys=True) == json.dumps(r_new.get("exc_args"), sort_keys=True)
+        return OutcomeComparison(True, not same_args, exp_s, obs_s, "" if same_args else "Exception args differ.")
+    if not (r_old.get("serializable") and r_new.get("serializable")):
+        return OutcomeComparison(
+            False, False, exp_s, obs_s,
+            f"Non-serialisable return value ({r_old.get('value_type')} vs {r_new.get('value_type')}) cannot be compared without custom repr().",
+        )
+    same_val = json.dumps(r_old.get("data"), sort_keys=True) == json.dumps(r_new.get("data"), sort_keys=True)
+    return OutcomeComparison(True, not same_val, exp_s, obs_s, "" if same_val else "Typed values differ.")
+
+
+def build_sandbox_outcome_record(
+    base_args: dict[str, Any], *, arg_mapping_summary: str, inversion_status: str,
+    caller_input: dict[str, Any], witness_origin: InputOrigin | None, payload: dict[str, Any] | None,
+) -> CallerImpactRecord:
+    """Convert raw batched worker payload for one job into a typed CallerImpactRecord."""
+    origin = witness_origin or InputOrigin.STATISTICALLY_INFERRED
+    common = {"arg_mapping_summary": arg_mapping_summary, "inversion_status": inversion_status, "tested_caller_input": caller_input, "input_origin": origin}
+    if payload is None or payload.get("worker_error"):
+        err_msg = str((payload or {}).get("worker_error") or "Caller sandboxed replay failed or timed out.")
+        return CallerImpactRecord(**base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION, propagation_status=PropagationEpistemic.UNKNOWN, uncertainty=err_msg, **common)
+    r_old, r_new = payload["old"], payload["new"]
+    invoked = bool(r_old.get("invoked") or r_new.get("invoked"))
+    cmp = compare_isolated_outcomes(r_old, r_new)
+    if not cmp.comparable:
+        rel = CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION
+        return CallerImpactRecord(
+            **base_args, relationship=rel, propagation_status=PropagationEpistemic.UNKNOWN,
+            expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=cmp.reason, **common,
+        )
+    rel = (
+        CallerRelationshipKind.DEMONSTRATED_DIVERGENCE if (cmp.diverged and invoked)
+        else (CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION)
+    )
+    scope = None if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE else (
+        f"absorbed_on_tested_caller_input:{json.dumps(caller_input)} (individual tested input only; not universal unaffectedness)"
+        if invoked else f"callee_not_invoked_on_tested_input:{json.dumps(caller_input)} (branch not reached on tested input)"
+    )
+    return CallerImpactRecord(
+        **base_args, relationship=rel, propagation_status=PropagationEpistemic.EXPERIMENTALLY_OBSERVED,
+        unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, **common,
+    )

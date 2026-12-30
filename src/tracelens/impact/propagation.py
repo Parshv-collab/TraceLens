@@ -1,10 +1,13 @@
-"""Causal caller propagation engine with fail-closed OsSandbox execution (Stage 3)."""
+"""Causal caller propagation engine with batched fail-closed OsSandbox execution (Stage 3.1)."""
 
 from __future__ import annotations
 
 import ast
 import json
+import tempfile
 from collections import deque
+from contextlib import ExitStack
+from pathlib import Path
 from typing import Any
 
 from tracelens.contracts import (
@@ -17,7 +20,12 @@ from tracelens.contracts import (
 )
 from tracelens.correlation.graph_utils import _norm_file
 from tracelens.impact.propagation_ast import CallSiteAnalysis, analyze_call_site
-from tracelens.impact.propagation_sandbox import execute_caller_in_sandbox
+from tracelens.impact.propagation_compare import build_sandbox_outcome_record
+from tracelens.impact.propagation_sandbox import (
+    CallerBatchJob,
+    execute_caller_batch_in_sandbox,
+    write_snapshot_tree,
+)
 from tracelens.path_guards import is_git_repo
 from tracelens.sandbox import OsSandbox
 from tracelens.security import ExecutionPolicy
@@ -39,9 +47,7 @@ def _callee_param_tuple(src: str, callee_short: str) -> tuple[str, ...]:
     return ()
 
 
-def _build_reverse_edges(
-    graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
-) -> dict[str, list[tuple[str, str]]]:
+def _build_reverse_edges(graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None) -> dict[str, list[tuple[str, str]]]:
     rev_edges: dict[str, list[tuple[str, str]]] = {}
     for caller, callee, kind in graph.call_edges:
         if caller in graph.symbols and callee in graph.symbols and caller != callee:
@@ -54,9 +60,7 @@ def _build_reverse_edges(
     return rev_edges
 
 
-def _static_import_refs(
-    root_sym: str, graph: ProjectGraph, caller_files: set[str],
-) -> list[tuple[str, tuple[str, ...], str]]:
+def _static_import_refs(root_sym: str, graph: ProjectGraph, caller_files: set[str]) -> list[tuple[str, tuple[str, ...], str]]:
     root_file = graph.symbols[root_sym].file if root_sym in graph.symbols else ""
     root_mod = next((q for q, s in graph.symbols.items() if s.kind == "module" and s.file == root_file), None)
     refs: list[tuple[str, tuple[str, ...], str]] = []
@@ -94,13 +98,14 @@ def _collect_reverse_paths(
 
 
 def _blocked_rec(
-    base_args: dict[str, Any], cs: CallSiteAnalysis, epi: PropagationEpistemic, *,
+    base_args: dict[str, Any], cs: CallSiteAnalysis | None, epi: PropagationEpistemic, *,
+    rel: CallerRelationshipKind = CallerRelationshipKind.POSSIBLE_INVOCATION,
     origin: InputOrigin | None = None, scope: str | None = None, unc: str = "",
 ) -> CallerImpactRecord:
     return CallerImpactRecord(
-        **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
-        propagation_status=epi, unaffected_scope=scope, arg_mapping_summary=cs.arg_mapping_summary,
-        inversion_status=cs.inversion_status, input_origin=origin, uncertainty=unc,
+        **base_args, relationship=rel, propagation_status=epi, unaffected_scope=scope,
+        arg_mapping_summary=cs.arg_mapping_summary if cs else "", inversion_status=cs.inversion_status if cs else "not_attempted",
+        input_origin=origin, uncertainty=unc,
     )
 
 
@@ -127,84 +132,15 @@ def _static_or_blocked_record(
         )
     if not allow_sandbox_exec:
         return _blocked_rec(
-            base_args, cs, PropagationEpistemic.UNSUPPORTED,
-            origin=InputOrigin.UNEXECUTABLE,
+            base_args, cs, PropagationEpistemic.UNSUPPORTED, origin=InputOrigin.UNEXECUTABLE,
             unc="Target execution disabled by ExecutionPolicy (requires allow_execution=True and allow_sandboxed_propagation=True).",
         )
     if not sandbox.is_available():
         return _blocked_rec(
-            base_args, cs, PropagationEpistemic.UNSUPPORTED,
-            origin=InputOrigin.UNEXECUTABLE, unc="OS-level sandbox unavailable; caller comparison disabled.",
+            base_args, cs, PropagationEpistemic.UNSUPPORTED, origin=InputOrigin.UNEXECUTABLE,
+            unc="OS-level sandbox unavailable; caller comparison disabled.",
         )
     return None
-
-
-def _run_and_build_record(
-    base_args: dict[str, Any], cs: CallSiteAnalysis, sandbox: OsSandbox, old_tree: dict[str, str], new_tree: dict[str, str],
-    caller_file: str, caller_short: str, trace_targets: list[str], active_witness: dict[str, Any] | None,
-    witness_origin: InputOrigin | None, *, allow_sandbox_exec: bool,
-) -> CallerImpactRecord:
-    blocked = _static_or_blocked_record(
-        base_args, cs, sandbox, old_tree, new_tree, caller_file, active_witness, allow_sandbox_exec=allow_sandbox_exec,
-    )
-    if blocked is not None:
-        return blocked
-    assert cs.caller_input is not None
-    out = execute_caller_in_sandbox(sandbox, old_tree, new_tree, caller_file, caller_short, trace_targets, cs.caller_input)
-    if out is None:
-        return CallerImpactRecord(
-            **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION,
-            propagation_status=PropagationEpistemic.UNKNOWN,
-            arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
-            tested_caller_input=cs.caller_input, input_origin=witness_origin or InputOrigin.STATISTICALLY_INFERRED,
-            uncertainty="Caller sandboxed replay failed or hit missing dependency.",
-        )
-    old_o, new_o = out["old"].get("exc") or out["old"].get("repr"), out["new"].get("exc") or out["new"].get("repr")
-    invoked = bool(out.get("invoked"))
-    rel = (
-        CallerRelationshipKind.DEMONSTRATED_DIVERGENCE if (out.get("diverged") and invoked)
-        else (CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION)
-    )
-    scope = None if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE else (
-        f"absorbed_on_tested_caller_input:{json.dumps(cs.caller_input)} (individual tested input only; not universal unaffectedness)"
-        if invoked else f"callee_not_invoked_on_tested_input:{json.dumps(cs.caller_input)} (branch not reached on tested input)"
-    )
-    return CallerImpactRecord(
-        **base_args, relationship=rel, propagation_status=PropagationEpistemic.EXPERIMENTALLY_OBSERVED,
-        unaffected_scope=scope, arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
-        tested_caller_input=cs.caller_input, input_origin=witness_origin or InputOrigin.STATISTICALLY_INFERRED,
-        expected_outcome=str(old_o), observed_outcome=str(new_o),
-    )
-
-
-def _evaluate_one_caller(
-    *, caller_sym: str, path: tuple[str, ...], edge_hint: str, graph: ProjectGraph,
-    ext_intel: ExtendedGraphIntel | None, old_tree: dict[str, str], new_tree: dict[str, str],
-    root_callee_short: str, chain_witnesses: dict[str, dict[str, Any]],
-    witness_origin: InputOrigin | None, sandbox: OsSandbox, allow_sandbox_exec: bool,
-) -> CallerImpactRecord:
-    c_info = graph.symbols[caller_sym]
-    caller_short = caller_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in caller_sym else caller_sym
-    api_sig = (ext_intel.public_api_signals or {}).get(caller_sym) if ext_intel else None
-    base_args = dict(
-        caller_symbol=caller_sym, caller_file=c_info.file, caller_lineno=c_info.lineno, hop_distance=len(path) - 1,
-        call_path=path, public_api_evidence=api_sig.evidence if api_sig else (), public_api_confidence=api_sig.confidence if api_sig else "none",
-    )
-    if c_info.kind == "module" or edge_hint == "static_import_ref":
-        return CallerImpactRecord(
-            **base_args, relationship=CallerRelationshipKind.STATIC_REFERENCE,
-            propagation_status=PropagationEpistemic.INFERRED,
-            uncertainty="Import/module reference only; call site not statically resolved.",
-        )
-    callee_sym = path[-2] if len(path) >= 2 else path[0]
-    callee_short = callee_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in callee_sym else callee_sym
-    callee_params = _callee_param_tuple(new_tree.get(graph.symbols[callee_sym].file, ""), callee_short) if callee_sym in graph.symbols else ()
-    active_w = chain_witnesses.get(callee_sym)
-    cs = analyze_call_site(new_tree.get(c_info.file, ""), caller_short, callee_short, callee_params, active_w)
-    return _run_and_build_record(
-        base_args, cs, sandbox, old_tree, new_tree, c_info.file, caller_short,
-        [callee_short, root_callee_short], active_w, witness_origin, allow_sandbox_exec=allow_sandbox_exec,
-    )
 
 
 def _load_repo_revisions(
@@ -214,49 +150,42 @@ def _load_repo_revisions(
     return load_revision_trees(repo_root, base_rev, head_rev, is_git=git_flag)
 
 
-def _process_single_root(
-    root_q: str, sv: SemanticVerdict, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
-    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox, *, allow_sandbox_exec: bool,
-) -> PropagationReport:
-    r_info = graph.symbols[root_q]
-    root_short = root_q.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in root_q else root_q
-    chain_w: dict[str, dict[str, Any]] = {root_q: dict(sv.verified_witness)} if isinstance(sv.verified_witness, dict) else {}
-    impacts: list[CallerImpactRecord] = []
-    for csym, cpath, ehint in _collect_reverse_paths(root_q, graph, ext_intel)[:16]:
-        rec = _evaluate_one_caller(
-            caller_sym=csym, path=cpath, edge_hint=ehint, graph=graph, ext_intel=ext_intel,
-            old_tree=old_tree, new_tree=new_tree, root_callee_short=root_short,
-            chain_witnesses=chain_w, witness_origin=sv.input_origin, sandbox=sandbox,
-            allow_sandbox_exec=allow_sandbox_exec,
-        )
-        if rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE and rec.tested_caller_input is not None:
-            chain_w[csym] = rec.tested_caller_input
-        impacts.append(rec)
-    return PropagationReport(
-        root_symbol=root_q, root_file=r_info.file, root_lineno=r_info.lineno, root_verdict_status=sv.status.value,
-        verified_witness=sv.verified_witness, caller_impacts=tuple(impacts),
-        cycles_detected=ext_intel.call_cycles if ext_intel else (), dynamic_boundaries=ext_intel.dynamic_boundaries if ext_intel else (),
+def _prepare_wave_slot(
+    *, root_idx: int, slot_idx: int, caller_sym: str, path: tuple[str, ...], edge_hint: str,
+    root_short: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
+    old_tree: dict[str, str], new_tree: dict[str, str], chain_w: dict[str, dict[str, Any]],
+    witness_origin: InputOrigin | None, sandbox: OsSandbox, allow_sandbox_exec: bool,
+) -> tuple[CallerImpactRecord | None, CallerBatchJob | None, dict[str, Any] | None]:
+    c_info = graph.symbols[caller_sym]
+    caller_short = caller_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in caller_sym else caller_sym
+    api_sig = (ext_intel.public_api_signals or {}).get(caller_sym) if ext_intel else None
+    base_args = dict(
+        caller_symbol=caller_sym, caller_file=c_info.file, caller_lineno=c_info.lineno, hop_distance=len(path) - 1,
+        call_path=path, public_api_evidence=api_sig.evidence if api_sig else (), public_api_confidence=api_sig.confidence if api_sig else "none",
     )
+    if c_info.kind == "module" or edge_hint == "static_import_ref":
+        return _blocked_rec(base_args, None, PropagationEpistemic.INFERRED, rel=CallerRelationshipKind.STATIC_REFERENCE, unc="Import/module reference only; call site not statically resolved."), None, None
+    callee_sym = path[-2] if len(path) >= 2 else path[0]
+    callee_short = callee_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in callee_sym else callee_sym
+    callee_params = _callee_param_tuple(new_tree.get(graph.symbols[callee_sym].file, ""), callee_short) if callee_sym in graph.symbols else ()
+    active_w = chain_w.get(callee_sym)
+    cs = analyze_call_site(new_tree.get(c_info.file, ""), caller_short, callee_short, callee_params, active_w)
+    blocked = _static_or_blocked_record(base_args, cs, sandbox, old_tree, new_tree, c_info.file, active_w, allow_sandbox_exec=allow_sandbox_exec)
+    if blocked is not None:
+        return blocked, None, None
+    assert cs.caller_input is not None
+    jid = f"r{root_idx}_s{slot_idx}"
+    job = CallerBatchJob(jid, c_info.file, caller_short, (callee_short, root_short), cs.caller_input)
+    meta = {"root_idx": root_idx, "slot_idx": slot_idx, "caller_sym": caller_sym, "base_args": base_args, "cs": cs, "origin": witness_origin}
+    return None, job, meta
 
 
-def propagate_behavioural_impact(
-    repo_root: str, *, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
+def _collect_root_plans(
+    graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
     semantic_verdicts: list[SemanticVerdict] | tuple[SemanticVerdict, ...],
     semantic_metadata: list[dict[str, Any]] | tuple[dict[str, Any], ...],
-    base_rev: str | None = None, head_rev: str | None = None,
-    old_files: dict[str, str] | None = None, new_files: dict[str, str] | None = None,
-    sandbox: OsSandbox | None = None, policy: ExecutionPolicy | None = None,
-) -> tuple[PropagationReport, ...]:
-    """Trace and sandbox-verify how each changed function's behaviour propagates to callers."""
-    eff_policy = policy or ExecutionPolicy()
-    allow_sandbox_exec = bool(eff_policy.allow_execution and eff_policy.allow_sandboxed_propagation)
-    sb = sandbox or OsSandbox()
-    old_tree, new_tree = (
-        ({k.replace("\\", "/"): v for k, v in old_files.items()}, {k.replace("\\", "/"): v for k, v in new_files.items()})
-        if (old_files is not None and new_files is not None)
-        else _load_repo_revisions(repo_root, base_rev, head_rev)
-    )
-    reports, seen_roots = [], set()
+) -> list[dict[str, Any]]:
+    plans, seen_roots = [], set()
     for idx, sv in enumerate(semantic_verdicts):
         meta = semantic_metadata[idx] if idx < len(semantic_metadata) else {}
         vfile = _norm_file(str(meta.get("file") or "")) or str(meta.get("file") or "")
@@ -268,7 +197,100 @@ def propagate_behavioural_impact(
         if not root_q or root_q in seen_roots:
             continue
         seen_roots.add(root_q)
-        reports.append(
-            _process_single_root(root_q, sv, graph, ext_intel, old_tree, new_tree, sb, allow_sandbox_exec=allow_sandbox_exec)
+        paths = _collect_reverse_paths(root_q, graph, ext_intel)[:16]
+        chain_w = {root_q: dict(sv.verified_witness)} if isinstance(sv.verified_witness, dict) else {}
+        plans.append({"root_q": root_q, "sv": sv, "paths": paths, "chain_w": chain_w, "records": [None] * len(paths)})
+    return plans
+
+
+def _collect_wave_jobs(
+    hop: int, plans: list[dict[str, Any]], *, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
+    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox, allow_sandbox_exec: bool,
+) -> tuple[list[CallerBatchJob], dict[str, dict[str, Any]]]:
+    jobs: list[CallerBatchJob] = []
+    job_metas: dict[str, dict[str, Any]] = {}
+    for r_idx, pl in enumerate(plans):
+        root_short = pl["root_q"].split(":", 1)[1].rsplit(".", 1)[-1] if ":" in pl["root_q"] else pl["root_q"]
+        for s_idx, (csym, cpath, ehint) in enumerate(pl["paths"]):
+            if (len(cpath) - 1) != hop:
+                continue
+            rec, job, jmeta = _prepare_wave_slot(
+                root_idx=r_idx, slot_idx=s_idx, caller_sym=csym, path=cpath, edge_hint=ehint,
+                root_short=root_short, graph=graph, ext_intel=ext_intel, old_tree=old_tree,
+                new_tree=new_tree, chain_w=pl["chain_w"], witness_origin=pl["sv"].input_origin,
+                sandbox=sandbox, allow_sandbox_exec=allow_sandbox_exec,
+            )
+            if rec is not None:
+                pl["records"][s_idx] = rec
+            elif job is not None and jmeta is not None:
+                jobs.append(job)
+                job_metas[job.job_id] = jmeta
+    return jobs, job_metas
+
+
+def _execute_wave(
+    hop: int, plans: list[dict[str, Any]], *, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
+    old_tree: dict[str, str], new_tree: dict[str, str], sandbox: OsSandbox, allow_sandbox_exec: bool,
+    limits: Any, snap_state: dict[str, Path | None], stack: ExitStack,
+) -> None:
+    jobs, job_metas = _collect_wave_jobs(
+        hop, plans, graph=graph, ext_intel=ext_intel, old_tree=old_tree,
+        new_tree=new_tree, sandbox=sandbox, allow_sandbox_exec=allow_sandbox_exec,
+    )
+    if not jobs:
+        return
+    if snap_state["path"] is None:
+        td = stack.enter_context(tempfile.TemporaryDirectory(prefix="tracelens_prop_"))
+        snap_state["path"] = write_snapshot_tree(td, old_tree, new_tree)
+    summary = execute_caller_batch_in_sandbox(sandbox, snap_state["path"], jobs, limits=limits)
+    for jid, jmeta in job_metas.items():
+        cs: CallSiteAnalysis = jmeta["cs"]
+        assert cs.caller_input is not None
+        rec = build_sandbox_outcome_record(
+            jmeta["base_args"], arg_mapping_summary=cs.arg_mapping_summary, inversion_status=cs.inversion_status,
+            caller_input=cs.caller_input, witness_origin=jmeta["origin"], payload=summary.results.get(jid),
         )
-    return tuple(reports)
+        pl = plans[jmeta["root_idx"]]
+        pl["records"][jmeta["slot_idx"]] = rec
+        if rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE and rec.tested_caller_input is not None:
+            pl["chain_w"][jmeta["caller_sym"]] = rec.tested_caller_input
+
+
+def propagate_behavioural_impact(
+    repo_root: str, *, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
+    semantic_verdicts: list[SemanticVerdict] | tuple[SemanticVerdict, ...],
+    semantic_metadata: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+    base_rev: str | None = None, head_rev: str | None = None,
+    old_files: dict[str, str] | None = None, new_files: dict[str, str] | None = None,
+    sandbox: OsSandbox | None = None, policy: ExecutionPolicy | None = None,
+) -> tuple[PropagationReport, ...]:
+    """Trace and sandbox-verify how each changed function's behaviour propagates across hop waves."""
+    eff_policy = policy or ExecutionPolicy()
+    allow_sandbox_exec = bool(eff_policy.allow_execution and eff_policy.allow_sandboxed_propagation)
+    sb = sandbox or OsSandbox()
+    old_tree, new_tree = (
+        ({k.replace("\\", "/"): v for k, v in old_files.items()}, {k.replace("\\", "/"): v for k, v in new_files.items()})
+        if (old_files is not None and new_files is not None)
+        else _load_repo_revisions(repo_root, base_rev, head_rev)
+    )
+    plans = _collect_root_plans(graph, ext_intel, semantic_verdicts, semantic_metadata)
+    max_hop = max((len(p) - 1 for pl in plans for _, p, _ in pl["paths"]), default=0)
+    snap_state: dict[str, Path | None] = {"path": None}
+    with ExitStack() as stack:
+        for hop in range(1, max_hop + 1):
+            _execute_wave(
+                hop, plans, graph=graph, ext_intel=ext_intel, old_tree=old_tree, new_tree=new_tree,
+                sandbox=sb, allow_sandbox_exec=allow_sandbox_exec, limits=eff_policy.limits,
+                snap_state=snap_state, stack=stack,
+            )
+    return tuple(
+        PropagationReport(
+            root_symbol=pl["root_q"], root_file=graph.symbols[pl["root_q"]].file,
+            root_lineno=graph.symbols[pl["root_q"]].lineno, root_verdict_status=pl["sv"].status.value,
+            verified_witness=pl["sv"].verified_witness,
+            caller_impacts=tuple(r for r in pl["records"] if r is not None),
+            cycles_detected=ext_intel.call_cycles if ext_intel else (),
+            dynamic_boundaries=ext_intel.dynamic_boundaries if ext_intel else (),
+        )
+        for pl in plans
+    )
