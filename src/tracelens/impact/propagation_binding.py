@@ -12,7 +12,7 @@ from tracelens.semantic.solver import eval_python_ast
 
 @dataclass(frozen=True)
 class CalleeSignature:
-    """Normalized callable signature including parameter kinds and literal defaults."""
+    """Normalized callable signature including parameter kinds, defaults, and enclosing class metadata."""
 
     name: str
     posonly_params: tuple[str, ...] = ()
@@ -23,6 +23,8 @@ class CalleeSignature:
     pure_defaults: dict[str, ast.expr] = field(default_factory=dict)
     opaque_default_params: frozenset[str] = frozenset()
     is_method: bool = False
+    owner_class: str = ""
+    method_kind: str = ""  # "" | "instance" | "classmethod" | "staticmethod"
 
     @property
     def all_positional_slots(self) -> tuple[str, ...]:
@@ -36,7 +38,8 @@ class CalleeSignature:
         defs = tuple((k, ast.dump(v)) for k, v in sorted(self.pure_defaults.items()))
         return (
             self.name, self.posonly_params, self.pos_or_kw_params, self.kwonly_params,
-            self.has_vararg, self.has_kwarg, defs, tuple(sorted(self.opaque_default_params)), self.is_method,
+            self.has_vararg, self.has_kwarg, defs, tuple(sorted(self.opaque_default_params)),
+            self.is_method, self.owner_class, self.method_kind,
         )
 
 
@@ -91,34 +94,66 @@ def _extract_defaults(fn: ast.FunctionDef | ast.AsyncFunctionDef, skip_first: bo
     return pure, frozenset(opaque)
 
 
-def find_fn_node(src: str, func_name: str) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef | None, bool]:
-    """Locate function AST node matching top-level or `Class.method` name."""
+def _method_decorator_kind(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    for dec in fn.decorator_list:
+        dname = dec.id if isinstance(dec, ast.Name) else (dec.attr if isinstance(dec, ast.Attribute) else "")
+        if dname in ("staticmethod", "classmethod"):
+            return dname
+    return "instance"
+
+
+def _find_in_stmts(
+    stmts: list[ast.stmt], target_parts: tuple[str, ...], class_stack: tuple[str, ...],
+) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef | None, str, str]:
+    mem_n = target_parts[-1]
+    want_cls = target_parts[:-1]
+    for node in stmts:
+        if isinstance(node, ast.ClassDef):
+            nxt_stack = (*class_stack, node.name)
+            if want_cls and nxt_stack == want_cls:
+                for item in node.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == mem_n:
+                        return item, ".".join(nxt_stack), _method_decorator_kind(item)
+            sub = _find_in_stmts(node.body, target_parts, nxt_stack)
+            if sub[0] is not None:
+                return sub
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if not want_cls and not class_stack and node.name == mem_n:
+                return node, "", ""
+            if not want_cls and node.body:
+                sub = _find_in_stmts(node.body, target_parts, class_stack)
+                if sub[0] is not None:
+                    return sub
+    return None, "", ""
+
+
+def find_fn_node_with_context(
+    src: str, func_name: str,
+) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef | None, str, str]:
+    """Locate function AST node along with enclosing class name and method kind."""
     try:
         tree = ast.parse(src)
     except SyntaxError:
-        return None, False
-    cls_n, _, mem_n = func_name.rpartition(".") if "." in func_name else ("", "", func_name)
-    for node in ast.walk(tree):
-        if cls_n and isinstance(node, ast.ClassDef) and node.name == cls_n:
-            for item in node.body:
-                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == mem_n:
-                    return item, True
-        elif not cls_n and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == mem_n:
-            in_cls = bool(node.args.posonlyargs[:1] or node.args.args[:1]) and (
-                (node.args.posonlyargs or node.args.args)[0].arg in ("self", "cls")
-            )
-            return node, in_cls
-    return None, False
+        return None, "", ""
+    parts = tuple(func_name.split(".")) if "." in func_name else (func_name,)
+    return _find_in_stmts(tree.body, parts, ())
+
+
+def find_fn_node(src: str, func_name: str) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef | None, bool]:
+    """Locate function AST node matching top-level or `Class.method` name."""
+    fn, owner_cls, _ = find_fn_node_with_context(src, func_name)
+    return fn, bool(owner_cls)
 
 
 def extract_callee_signature(src: str, func_name: str) -> CalleeSignature | None:
-    """Extract normalized CalleeSignature with parameter kinds and pure defaults."""
-    fn, is_method = find_fn_node(src, func_name)
+    """Extract normalized CalleeSignature with enclosing-class method detection and pure defaults."""
+    fn, owner_cls, method_kind = find_fn_node_with_context(src, func_name)
     if fn is None:
         return None
+    is_method = bool(owner_cls)
     posonly = [a.arg for a in fn.args.posonlyargs]
     pos_kw = [a.arg for a in fn.args.args]
-    skip = is_method and bool(posonly or pos_kw) and (posonly + pos_kw)[0] in ("self", "cls")
+    skip = is_method and method_kind in ("instance", "classmethod") and bool(posonly or pos_kw)
     if skip:
         if posonly:
             posonly = posonly[1:]
@@ -129,7 +164,8 @@ def extract_callee_signature(src: str, func_name: str) -> CalleeSignature | None
     return CalleeSignature(
         name=fn.name, posonly_params=tuple(posonly), pos_or_kw_params=tuple(pos_kw),
         kwonly_params=kwonly, has_vararg=fn.args.vararg is not None, has_kwarg=fn.args.kwarg is not None,
-        pure_defaults=pure_defs, opaque_default_params=opaque_defs, is_method=is_method,
+        pure_defaults=pure_defs, opaque_default_params=opaque_defs,
+        is_method=is_method, owner_class=owner_cls, method_kind=method_kind,
     )
 
 
@@ -190,9 +226,14 @@ def bind_call_arguments(
 
 
 def validate_caller_accepts_candidate(caller_sig: CalleeSignature | None, cand: dict[str, Any]) -> tuple[bool, str]:
-    """Verify candidate kwargs invoke `caller_sig` cleanly under worker `fn(**inputs)` semantics."""
+    """Verify candidate kwargs invoke `caller_sig` cleanly under worker dispatch semantics."""
     if caller_sig is None:
         return False, "Caller signature unavailable"
+    if caller_sig.is_method:
+        if caller_sig.method_kind == "instance":
+            return False, f"Unsupported instance method '{caller_sig.owner_class}.{caller_sig.name}' requires receiver construction"
+        if caller_sig.method_kind not in ("classmethod", "staticmethod") or not caller_sig.owner_class:
+            return False, f"Unsupported method '{caller_sig.name}' missing class dispatch metadata"
     if caller_sig.posonly_params or caller_sig.has_vararg or caller_sig.has_kwarg:
         return False, "Caller uses unsupported positional-only or variadic parameters for keyword worker dispatch"
     allowed = set(caller_sig.all_named_params)

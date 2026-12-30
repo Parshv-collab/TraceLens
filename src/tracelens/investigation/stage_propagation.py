@@ -7,6 +7,7 @@ from typing import Any
 from tracelens.contracts import _dataclass_to_dict
 from tracelens.impact.propagation import _load_repo_revisions, propagate_behavioural_impact
 from tracelens.investigation.pipeline import InvestigationContext, register_stage
+from tracelens.investigation.stage_propagation_context import extract_snapshot_runtime_seeds
 from tracelens.sandbox import OsSandbox
 from tracelens.source.graph_extensions import build_extended_graph_intel
 
@@ -29,7 +30,7 @@ def _merge_stage3_snapshots(ctx: InvestigationContext) -> tuple[dict[str, str], 
 
 @register_stage("causal_propagation", order=45)
 def run_propagation_stage(ctx: InvestigationContext) -> None:
-    """Build extended graph intelligence and trace caller propagation via policy-gated OsSandbox."""
+    """Build extended graph intelligence, scope runtime seeds, and trace caller propagation."""
     if ctx.project_graph is None:
         return
     ctx.extended_graph_intel = build_extended_graph_intel(ctx.repo_real, ctx.project_graph)
@@ -37,6 +38,7 @@ def run_propagation_stage(ctx: InvestigationContext) -> None:
         ctx.propagation_reports = []
         return
     old_tree, new_tree = _merge_stage3_snapshots(ctx)
+    new_seeds, old_seeds, seed_conflicts = extract_snapshot_runtime_seeds(ctx, new_tree, old_tree)
     sb = OsSandbox()
     exec_allowed = bool(ctx.effective_policy.allow_execution and ctx.effective_policy.allow_sandboxed_propagation)
     if exec_allowed and not sb.is_available():
@@ -53,5 +55,9 @@ def run_propagation_stage(ctx: InvestigationContext) -> None:
         new_files=new_tree,
         sandbox=sb,
         policy=ctx.effective_policy,
+        runtime_seeds=new_seeds or None,
+        old_runtime_seeds=old_seeds,
+        reverse_renames=ctx.reverse_renames,
+        seed_conflicts=seed_conflicts or None,
     )
     ctx.propagation_reports = [_dataclass_to_dict(r) for r in reports]

@@ -103,9 +103,15 @@ def _extract_propagated_callers(
                 matched.append({
                     "caller_symbol": imp.get("caller_symbol"), "caller_file": imp.get("caller_file"),
                     "hop_distance": imp.get("hop_distance"), "relationship": imp.get("relationship"),
+                    "inversion_status": imp.get("inversion_status"),
+                    "arg_mapping_summary": imp.get("arg_mapping_summary"),
+                    "param_provenance": list(imp.get("param_provenance") or ()),
                     "tested_caller_input": imp.get("tested_caller_input"),
                     "expected_outcome": imp.get("expected_outcome"), "observed_outcome": imp.get("observed_outcome"),
-                    "public_api_confidence": imp.get("public_api_confidence"), "unaffected_scope": imp.get("unaffected_scope"),
+                    "public_api_confidence": imp.get("public_api_confidence"),
+                    "unaffected_scope": imp.get("unaffected_scope"),
+                    "uncertainty": imp.get("uncertainty"),
+                    "inversion_diagnostics": dict(imp.get("inversion_diagnostics") or {}),
                 })
     return matched[:12]
 

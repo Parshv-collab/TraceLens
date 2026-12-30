@@ -12,6 +12,7 @@ from tracelens.impact.propagation_ast import CallSiteAnalysis, analyze_call_site
 from tracelens.impact.propagation_binding import (
     CalleeSignature,
     extract_callee_signature,
+    find_fn_node,
     validate_caller_accepts_candidate,
 )
 from tracelens.impact.propagation_cfg import ForwardingHelper
@@ -47,82 +48,111 @@ class DualCallSiteAnalysis:
     combined: CallSiteAnalysis
 
 
-def _fn_src_slice(src: str, short_name: str) -> str:
-    try:
-        tree = ast.parse(src)
-    except SyntaxError:
+@dataclass(frozen=True)
+class _SnapshotClosure:
+    fwd: dict[str, ForwardingHelper]
+    sig_tuple: tuple[Any, ...]
+    root_aliases: dict[str, str]
+    truncated_helpers: frozenset[str]
+
+
+def _fn_src_slice(src: str, qual_name: str) -> str:
+    fn, _ = find_fn_node(src, qual_name)
+    if fn is None:
         return ""
     lines = src.splitlines()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == short_name:
-            end = getattr(node, "end_lineno", node.lineno) or node.lineno
-            return "\n".join(lines[node.lineno - 1 : end])
-    return ""
+    end = getattr(fn, "end_lineno", fn.lineno) or fn.lineno
+    return "\n".join(lines[fn.lineno - 1 : end])
 
 
-def _resolve_import_target_in_snapshot(mb: ModuleBindings, name: str, idx: RepoEffectIndex, max_hops: int = 3) -> str:
-    cur_mb, cur_name = mb, name
+def _resolve_symbol_in_snapshot(mb: ModuleBindings, cname: str, idx: RepoEffectIndex, max_hops: int = 4) -> str:
+    cur_mb, cur_name = mb, cname
     for _ in range(max_hops):
-        if cur_name in cur_mb.local_fns:
-            return f"{cur_mb.mod_name}:{cur_name}"
-        aliased = cur_mb.aliases.get(cur_name)
+        head, dot, tail = cur_name.partition(".")
+        if not dot and head in cur_mb.local_fns:
+            return f"{cur_mb.mod_name}:{head}"
+        aliased = cur_mb.aliases.get(head)
         if not aliased:
-            return f"{cur_mb.mod_name}:{cur_name}"
-        if "." not in aliased:
-            return aliased
-        tgt_mod, _, tgt_mem = aliased.rpartition(".")
+            if not dot:
+                return f"{cur_mb.mod_name}:{head}"
+            return f"{head}:{tail}" if head in idx.mod_to_file else cname
+        target = f"{aliased}.{tail}" if dot else aliased
+        if "." not in target:
+            return target
+        tgt_mod, _, tgt_mem = target.rpartition(".")
         rel = idx.mod_to_file.get(tgt_mod, "")
         nxt_mb = idx.bindings_for_file(rel) if rel else None
         if nxt_mb is None:
-            return aliased
+            return f"{tgt_mod}:{tgt_mem}" if tgt_mod in idx.mod_to_file else target
         cur_mb, cur_name = nxt_mb, tgt_mem
     return f"{cur_mb.mod_name}:{cur_name}"
 
 
-def _make_forwarding_helper(fn_node: ast.FunctionDef | ast.AsyncFunctionDef, fn_src: str, call_name: str) -> ForwardingHelper:
+def _make_forwarding_helper(
+    fn_node: ast.FunctionDef | ast.AsyncFunctionDef, fn_src: str, sym: str, call_name: str,
+    src_full: str, qual_name: str, aliases: dict[str, str], is_pure: bool,
+) -> ForwardingHelper:
     ret_expr = None
-    if fn_src:
+    if fn_src and is_pure:
         try:
             ret_expr = ast.parse(lift_function(fn_src).expression_src, mode="eval").body
         except (UnsupportedFunctionError, SyntaxError):
             ret_expr = None
-    params = tuple(a.arg for a in (*fn_node.args.posonlyargs, *fn_node.args.args) if a.arg not in ("self", "cls"))
-    return ForwardingHelper(name=call_name, params=params, fn_node=fn_node, return_expr=ret_expr)
+    sig = extract_callee_signature(src_full, qual_name)
+    params = sig.all_named_params if sig is not None else tuple(a.arg for a in (*fn_node.args.posonlyargs, *fn_node.args.args, *fn_node.args.kwonlyargs))
+    return ForwardingHelper(name=call_name, params=params, fn_node=fn_node, return_expr=ret_expr, sig=sig, sym=sym, aliases=aliases, is_pure=is_pure)
+
+
+def _visit_closure_node(
+    sym: str, rel_f: str, depth: int, call_name: str, callee_sym: str,
+    idx: RepoEffectIndex, sources: dict[str, str], max_depth: int, seen: set[str],
+    q: deque[tuple[str, str, int, str]], fwd: dict[str, ForwardingHelper],
+    root_aliases: dict[str, str], truncated: set[str],
+) -> tuple[Any, ...] | None:
+    if sym in seen or (mb := idx.bindings_for_file(rel_f)) is None:
+        return None
+    seen.add(sym)
+    qual = sym.split(":", 1)[1] if ":" in sym else sym
+    src_full = sources.get(rel_f, "")
+    fn_src = _fn_src_slice(src_full, qual)
+    eff_prof = analyze_repo_symbol_effects(sym, sources, index=idx)
+    eff_dig = tuple((f.kind.value, f.label, f.call_chain) for f in eff_prof.findings)
+    is_pure = not eff_prof.has_blocking_sinks and not eff_prof.has_state_mutation and not eff_prof.has_unresolved_dynamic
+    res_map, local_aliases = [], {}
+    if fn_node := find_fn_node(src_full, qual)[0]:
+        for cname in sorted({cn for n in ast.walk(fn_node) if isinstance(n, ast.Call) and (cn := dotted_name(n.func))}):
+            tgt = _resolve_symbol_in_snapshot(mb, cname, idx)
+            res_map.append((cname, tgt))
+            local_aliases[cname] = tgt
+            tmod = tgt.partition(":")[0] if ":" in tgt else ""
+            if ":" in tgt and tgt != callee_sym and (tf := idx.mod_to_file.get(tmod, "")):
+                if depth < max_depth and tgt not in seen:
+                    q.append((tgt, tf, depth + 1, cname.rsplit(".", 1)[-1]))
+                elif depth >= max_depth and tgt not in seen:
+                    truncated.add(tgt)
+        if depth == 0:
+            root_aliases.update(local_aliases)
+        if depth > 0 and sym != callee_sym:
+            fwd[sym] = _make_forwarding_helper(fn_node, fn_src, sym, call_name or qual, src_full, qual, local_aliases, is_pure)
+    return (sym, rel_f, fn_src, tuple(res_map), eff_dig)
 
 
 def _snapshot_closure_info(
-    caller_sym: str, caller_file: str, callee_sym: str, idx: RepoEffectIndex, sources: dict[str, str],
-    *, max_depth: int = 2,
-) -> tuple[dict[str, ForwardingHelper], tuple[Any, ...], str]:
-    """Resolve reachable local/imported helpers, ASTs, target bindings, and P2 effects within one snapshot."""
+    caller_sym: str, caller_file: str, callee_sym: str, idx: RepoEffectIndex, sources: dict[str, str], *, max_depth: int = 2,
+) -> _SnapshotClosure:
+    """Resolve reachable local/imported helpers, ASTs, dotted targets, and P2 effects within one snapshot."""
     fwd: dict[str, ForwardingHelper] = {}
     closure_sig: list[tuple[Any, ...]] = []
+    root_aliases: dict[str, str] = {}
+    truncated: set[str] = set()
     q: deque[tuple[str, str, int, str]] = deque([(caller_sym, caller_file, 0, "")])
     seen: set[str] = set()
     while q:
         sym, rel_f, depth, call_name = q.popleft()
-        if sym in seen or (mb := idx.bindings_for_file(rel_f)) is None:
-            continue
-        seen.add(sym)
-        cshort = sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in sym else sym
-        fn_src = _fn_src_slice(sources.get(rel_f, ""), cshort)
-        eff_prof = analyze_repo_symbol_effects(sym, sources, index=idx)
-        eff_dig = tuple((f.kind.value, f.label, f.call_chain) for f in eff_prof.findings)
-        is_pure = not eff_prof.has_blocking_sinks and not eff_prof.has_state_mutation and not eff_prof.has_unresolved_dynamic
-        res_map: list[tuple[str, str]] = []
-        if fn_node := mb.local_fns.get(cshort):
-            for cname in sorted({cn for n in ast.walk(fn_node) if isinstance(n, ast.Call) and (cn := dotted_name(n.func))}):
-                root_call = cname.split(".", 1)[0]
-                tgt = _resolve_import_target_in_snapshot(mb, root_call, idx)
-                if "." in cname and ":" not in tgt and tgt in idx.mod_to_file:
-                    tgt = f"{tgt}:{cname.split('.', 1)[1]}"
-                res_map.append((cname, tgt))
-                if depth < max_depth and ":" in tgt and tgt != callee_sym and (tf := idx.mod_to_file.get(tgt.partition(":")[0], "")) and tgt not in seen:
-                    q.append((tgt, tf, depth + 1, root_call))
-            if depth > 0 and is_pure and call_name and not fn_node.args.kwonlyargs and not fn_node.args.vararg and not fn_node.args.kwarg:
-                fwd[call_name] = _make_forwarding_helper(fn_node, fn_src, call_name)
-        closure_sig.append((sym, rel_f, fn_src, tuple(res_map), eff_dig))
-    return fwd, tuple(closure_sig), "|".join(str(x) for x in closure_sig)
+        entry = _visit_closure_node(sym, rel_f, depth, call_name, callee_sym, idx, sources, max_depth, seen, q, fwd, root_aliases, truncated)
+        if entry is not None:
+            closure_sig.append(entry)
+    return _SnapshotClosure(fwd, tuple(closure_sig), root_aliases, frozenset(truncated))
 
 
 def _compare_snapshot_closures(
@@ -144,9 +174,7 @@ def _compare_snapshot_closures(
 
 def _target_domain(dom: DomainAssumption | None, target: InversionTargetSpec) -> DomainAssumption:
     base = dom or DomainAssumption()
-    if not target.param_sorts:
-        return base
-    return replace(base, var_types={**base.var_types, **target.param_sorts})
+    return replace(base, var_types={**base.var_types, **target.param_sorts}) if target.param_sorts else base
 
 
 def _diff_closure_entries(old_by: dict[str, tuple[Any, ...]], new_by: dict[str, tuple[Any, ...]], reasons: list[str]) -> None:
@@ -192,44 +220,70 @@ def _merge_independent_dual(
     old_caller_sig: CalleeSignature | None, new_caller_sig: CalleeSignature | None, diff_reasons: list[str],
 ) -> DualCallSiteAnalysis:
     cands = _filter_compatible([("new", cs_new.caller_input, cs_new), ("old", cs_old.caller_input, cs_old)], old_caller_sig, new_caller_sig)
-    diag = "; ".join(dict.fromkeys(diff_reasons))
+    reasons = list(diff_reasons)
+    if old_caller_sig is None and new_caller_sig is not None:
+        reasons.append("caller_missing_in_old")
+    elif new_caller_sig is None and old_caller_sig is not None:
+        reasons.append("caller_missing_in_new")
+    diag = "; ".join(dict.fromkeys(reasons))
     primary = cands[0][2] if cands else cs_new
     exh_unsat = cs_old.exhaustive_unreachable and cs_new.exhaustive_unreachable
     const_miss = cs_old.constant_mismatch and cs_new.constant_mismatch
     inv_st = "cfg_unsat_unreachable" if exh_unsat else (primary.inversion_status if (cands or primary.inversion_status != "cfg_unsat_unreachable") else "cfg_partial_unsat")
-    comb = CallSiteAnalysis(cs_old.has_call_site or cs_new.has_call_site, cs_old.return_used or cs_new.return_used, cs_old.caught_in_try or cs_new.caught_in_try, const_miss, inv_st, cands[0][1] if cands else None, f"{primary.arg_mapping_summary} [shared_rejected:{diag}]", exh_unsat, primary.param_provenance, diag)
+    if old_caller_sig is None and new_caller_sig is not None:
+        inv_st = "caller_only_in_new"
+    elif new_caller_sig is None and old_caller_sig is not None:
+        inv_st = "caller_only_in_old"
+    elif not cands and primary.caller_input is not None:
+        ok_o, r_o = validate_caller_accepts_candidate(old_caller_sig, primary.caller_input)
+        ok_n, r_n = validate_caller_accepts_candidate(new_caller_sig, primary.caller_input)
+        if not (ok_o and ok_n):
+            inv_st = "unsupported_construct" if ("Unsupported" in r_o or "Unsupported" in r_n) else "snapshot_incompatible_caller"
+    comb_diag = {**primary.diagnostics, "shared_diagnostic": diag, "shared_reused": False, "old_inversion_status": cs_old.inversion_status, "new_inversion_status": cs_new.inversion_status, "old_candidate": cs_old.caller_input, "new_candidate": cs_new.caller_input}
+    comb = CallSiteAnalysis(cs_old.has_call_site or cs_new.has_call_site, cs_old.return_used or cs_new.return_used, cs_old.caught_in_try or cs_new.caught_in_try, const_miss, inv_st, cands[0][1] if cands else None, primary.arg_mapping_summary, exh_unsat, primary.param_provenance, diag, diagnostics=comb_diag)
     return DualCallSiteAnalysis(cs_old, cs_new, cands, False, diag, comb)
+
+
+def _build_shared_dual(
+    cs: CallSiteAnalysis, old_sig: CalleeSignature | None, new_sig: CalleeSignature | None, tag: str,
+) -> DualCallSiteAnalysis:
+    cands = _filter_compatible([("shared", cs.caller_input, cs)], old_sig, new_sig)
+    comb = CallSiteAnalysis(cs.has_call_site, cs.return_used, cs.caught_in_try, cs.constant_mismatch, cs.inversion_status, cands[0][1] if cands else None, cs.arg_mapping_summary, cs.exhaustive_unreachable, cs.param_provenance, tag, diagnostics={**cs.diagnostics, "shared_diagnostic": tag, "shared_reused": True})
+    return DualCallSiteAnalysis(cs, cs, cands, True, tag, comb)
 
 
 def analyze_caller_pair(
     *, caller_sym: str, caller_file: str, callee_sym: str, callee_file: str,
-    old_tree: dict[str, str], new_tree: dict[str, str],
-    old_eff: RepoEffectIndex, new_eff: RepoEffectIndex,
+    old_tree: dict[str, str], new_tree: dict[str, str], old_eff: RepoEffectIndex, new_eff: RepoEffectIndex,
     old_target: InversionTargetSpec, new_target: InversionTargetSpec,
-    old_callee_file: str | None = None, dom: DomainAssumption | None = None,
-    runtime_seeds: dict[str, Any] | None = None,
+    old_callee_file: str | None = None, old_caller_file: str | None = None,
+    old_caller_sym: str | None = None, old_callee_sym: str | None = None,
+    dom: DomainAssumption | None = None, runtime_seeds: dict[str, Any] | None = None, old_runtime_seeds: dict[str, Any] | None = None,
 ) -> DualCallSiteAnalysis:
     """Independently analyse `(old, new)` caller snapshots with strict Tier A/B shared-inversion gating."""
-    cshort = caller_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in caller_sym else caller_sym
-    ee_short = callee_sym.split(":", 1)[1].rsplit(".", 1)[-1] if ":" in callee_sym else callee_sym
-    old_src, new_src = old_tree.get(caller_file, ""), new_tree.get(caller_file, "")
-    old_fn, new_fn = _fn_src_slice(old_src, cshort), _fn_src_slice(new_src, cshort)
-    old_csig, new_csig = extract_callee_signature(old_tree.get(old_callee_file or callee_file, ""), ee_short), extract_callee_signature(new_tree.get(callee_file, ""), ee_short)
-    old_caller_sig, new_caller_sig = extract_callee_signature(old_src, cshort), extract_callee_signature(new_src, cshort)
-    if old_fn == new_fn and (old_csig.digest() if old_csig else None) == (new_csig.digest() if new_csig else None) and old_target.digest() == new_target.digest():
-        tier_a = analyze_call_site(new_src, cshort, ee_short, new_csig or (), new_target.witness, allow_tier_b=False, dom=_target_domain(dom, new_target), runtime_seeds=runtime_seeds)
+    o_csym, o_cfile = old_caller_sym or caller_sym, old_caller_file or caller_file
+    o_eesym, o_eefile = old_callee_sym or callee_sym, old_callee_file or callee_file
+    cqual_new, cqual_old = (caller_sym.split(":", 1)[1] if ":" in caller_sym else caller_sym), (o_csym.split(":", 1)[1] if ":" in o_csym else o_csym)
+    ee_short_new = (callee_sym.split(":", 1)[1] if ":" in callee_sym else callee_sym).rsplit(".", 1)[-1]
+    ee_short_old = (o_eesym.split(":", 1)[1] if ":" in o_eesym else o_eesym).rsplit(".", 1)[-1]
+    old_src, new_src = old_tree.get(o_cfile, ""), new_tree.get(caller_file, "")
+    old_fn, new_fn = _fn_src_slice(old_src, cqual_old), _fn_src_slice(new_src, cqual_new)
+    old_csig = extract_callee_signature(old_tree.get(o_eefile, ""), o_eesym.split(":", 1)[1] if ":" in o_eesym else o_eesym)
+    new_csig = extract_callee_signature(new_tree.get(callee_file, ""), callee_sym.split(":", 1)[1] if ":" in callee_sym else callee_sym)
+    old_caller_sig, new_caller_sig = extract_callee_signature(old_src, cqual_old), extract_callee_signature(new_src, cqual_new)
+    o_seeds = old_runtime_seeds if old_runtime_seeds is not None else runtime_seeds
+    if old_fn == new_fn and old_src == new_src and (old_csig.digest() if old_csig else None) == (new_csig.digest() if new_csig else None) and old_target.digest() == new_target.digest() and o_seeds == runtime_seeds:
+        tier_a = analyze_call_site(new_src, cqual_new, ee_short_new, new_csig or (), new_target.witness, allow_tier_b=False, dom=_target_domain(dom, new_target), runtime_seeds=runtime_seeds)
         if _tier_a_is_purely_local(tier_a):
-            cands = _filter_compatible([("shared", tier_a.caller_input, tier_a)], old_caller_sig, new_caller_sig)
-            comb = CallSiteAnalysis(tier_a.has_call_site, tier_a.return_used, tier_a.caught_in_try, tier_a.constant_mismatch, tier_a.inversion_status, cands[0][1] if cands else None, f"{tier_a.arg_mapping_summary} [shared_tier_a_identical]", tier_a.exhaustive_unreachable, tier_a.param_provenance, "shared_tier_a_identical")
-            return DualCallSiteAnalysis(tier_a, tier_a, cands, True, "shared_tier_a_identical", comb)
-    old_fwd, old_cl, _ = _snapshot_closure_info(caller_sym, caller_file, callee_sym, old_eff, old_tree)
-    new_fwd, new_cl, _ = _snapshot_closure_info(caller_sym, caller_file, callee_sym, new_eff, new_tree)
-    diff_reasons = _compare_snapshot_closures(old_fn, new_fn, old_csig, new_csig, old_target, new_target, old_cl, new_cl)
+            return _build_shared_dual(tier_a, old_caller_sig, new_caller_sig, "shared_tier_a_identical")
+    old_cl = _snapshot_closure_info(o_csym, o_cfile, o_eesym, old_eff, old_tree)
+    new_cl = _snapshot_closure_info(caller_sym, caller_file, callee_sym, new_eff, new_tree)
+    diff_reasons = _compare_snapshot_closures(old_fn, new_fn, old_csig, new_csig, old_target, new_target, old_cl.sig_tuple, new_cl.sig_tuple)
+    if o_seeds != runtime_seeds:
+        diff_reasons.append("snapshot_runtime_seeds_differ")
     if not diff_reasons:
-        shared = analyze_call_site(new_src, cshort, ee_short, new_csig or (), new_target.witness, forwarding_helpers=new_fwd, dom=_target_domain(dom, new_target), runtime_seeds=runtime_seeds)
-        cands = _filter_compatible([("shared", shared.caller_input, shared)], old_caller_sig, new_caller_sig)
-        comb = CallSiteAnalysis(shared.has_call_site, shared.return_used, shared.caught_in_try, shared.constant_mismatch, shared.inversion_status, cands[0][1] if cands else None, f"{shared.arg_mapping_summary} [shared_tier_b_closure_identical]", shared.exhaustive_unreachable, shared.param_provenance, "shared_tier_b_closure_identical")
-        return DualCallSiteAnalysis(shared, shared, cands, True, "shared_tier_b_closure_identical", comb)
-    cs_new = analyze_call_site(new_src, cshort, ee_short, new_csig or (), new_target.witness, forwarding_helpers=new_fwd, dom=_target_domain(dom, new_target), runtime_seeds=runtime_seeds)
-    cs_old = analyze_call_site(old_src, cshort, ee_short, old_csig or (), old_target.witness, forwarding_helpers=old_fwd, dom=_target_domain(dom, old_target), runtime_seeds=runtime_seeds)
+        shared = analyze_call_site(new_src, cqual_new, ee_short_new, new_csig or (), new_target.witness, forwarding_helpers=new_cl.fwd, dom=_target_domain(dom, new_target), runtime_seeds=runtime_seeds, caller_aliases=new_cl.root_aliases, callee_sym=callee_sym, truncated_helpers=new_cl.truncated_helpers)
+        return _build_shared_dual(shared, old_caller_sig, new_caller_sig, "shared_tier_b_closure_identical")
+    cs_new = analyze_call_site(new_src, cqual_new, ee_short_new, new_csig or (), new_target.witness, forwarding_helpers=new_cl.fwd, dom=_target_domain(dom, new_target), runtime_seeds=runtime_seeds, caller_aliases=new_cl.root_aliases, callee_sym=callee_sym, truncated_helpers=new_cl.truncated_helpers)
+    cs_old = analyze_call_site(old_src, cqual_old, ee_short_old, old_csig or (), old_target.witness, forwarding_helpers=old_cl.fwd, dom=_target_domain(dom, old_target), runtime_seeds=o_seeds, caller_aliases=old_cl.root_aliases, callee_sym=o_eesym, truncated_helpers=old_cl.truncated_helpers)
     return _merge_independent_dual(cs_old, cs_new, old_caller_sig, new_caller_sig, diff_reasons)

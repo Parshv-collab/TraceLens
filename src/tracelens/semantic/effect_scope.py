@@ -74,6 +74,7 @@ def _dedup_findings(items: list[EffectFinding]) -> tuple[EffectFinding, ...]:
         if key not in seen:
             seen.add(key)
             out.append(f)
+    out.sort(key=lambda f: (f.kind.value, f.label, f.symbol, f.call_chain, f.lineno))
     return tuple(out)
 
 
@@ -240,8 +241,20 @@ def analyze_caller_effects_pair(
     caller_sym: str, old_tree: dict[str, str], new_tree: dict[str, str],
     graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None,
     old_idx: RepoEffectIndex, new_idx: RepoEffectIndex,
+    *, old_graph: ProjectGraph | None = None, old_ext_intel: ExtendedGraphIntel | None = None,
+    old_caller_sym: str | None = None,
 ) -> FunctionEffectProfile:
-    """Analyze both old and new revision snapshots for a single caller symbol."""
+    """Analyze both old and new revision snapshots independently using each snapshot's own graph."""
+    o_sym = old_caller_sym or caller_sym
     p_new = analyze_repo_symbol_effects(caller_sym, new_tree, graph=graph, ext_intel=ext_intel, index=new_idx)
-    p_old = analyze_repo_symbol_effects(caller_sym, old_tree, graph=graph, ext_intel=ext_intel, index=old_idx)
+    if old_graph is not None:
+        eff_og, eff_oext = old_graph, old_ext_intel
+    elif old_tree == new_tree:
+        eff_og, eff_oext = graph, ext_intel
+    else:
+        from tracelens.source.graph import build_project_graph
+        from tracelens.source.graph_extensions import build_extended_graph_intel
+        eff_og = build_project_graph(".", files=old_tree)
+        eff_oext = build_extended_graph_intel(".", eff_og, files=old_tree)
+    p_old = analyze_repo_symbol_effects(o_sym, old_tree, graph=eff_og, ext_intel=eff_oext, index=old_idx)
     return merge_effect_profiles(p_new, p_old)

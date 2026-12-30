@@ -500,6 +500,7 @@ class CallerImpactRecord:
     public_api_confidence: str = "none"
     uncertainty: str = ""
     param_provenance: tuple[ParamProvenance, ...] = ()
+    inversion_diagnostics: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return _dataclass_to_dict(self)

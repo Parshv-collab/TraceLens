@@ -106,38 +106,45 @@ def enrich_group_evidence_ids(
     return tuple(enriched)
 
 
+def _record_one_impact(
+    c: dict[str, Any], consequences: list[str], symptoms: list[dict[str, Any]], uncertainties: list[str],
+) -> None:
+    rel, csym = str(c.get("relationship", "")), str(c.get("caller_symbol", ""))
+    provs = [p for p in (c.get("param_provenance") or ()) if isinstance(p, dict)]
+    non_uniq = sorted({str(p.get("source")) for p in provs if not p.get("is_unique")})
+    qual_note = f" [{'+'.join(non_uniq)}]" if non_uniq else (" [unique]" if provs else "")
+    if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE.value:
+        consequences.append(f"Demonstrated divergence in {csym} (hop {c.get('hop_distance')}){qual_note}: {c.get('expected_outcome')} -> {c.get('observed_outcome')}")
+        symptoms.append({"kind": "caller_divergence", "caller": csym, "file": c.get("caller_file"), "input": c.get("tested_caller_input"), "param_provenance": provs})
+    elif rel == CallerRelationshipKind.ACTUAL_INVOCATION.value:
+        consequences.append(f"Invoked & absorbed in {csym}{qual_note}; {c.get('unaffected_scope')}")
+    elif rel == CallerRelationshipKind.POSSIBLE_INVOCATION.value:
+        consequences.append(f"Potential call site {csym} ({c.get('inversion_status')})")
+    elif rel == CallerRelationshipKind.STATIC_REFERENCE.value:
+        consequences.append(f"Static reference in {csym}")
+    for u_txt in (c.get("uncertainty"), c.get("unaffected_scope")):
+        if u_txt and str(u_txt) not in uncertainties:
+            uncertainties.append(str(u_txt))
+    diag = c.get("inversion_diagnostics") or {}
+    if isinstance(diag, dict) and diag.get("budget_exhausted"):
+        b_msg = f"Solver query/path budget exhausted on {csym}"
+        if b_msg not in uncertainties:
+            uncertainties.append(b_msg)
+
+
 def _summarize_impacts(
-    rep_d: dict[str, Any],
-    root_file: str,
-    root_sym: str,
-    verdict_status: str,
-    mut_gaps: list[dict[str, Any]],
+    rep_d: dict[str, Any], root_file: str, root_sym: str, verdict_status: str, mut_gaps: list[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]], list[str], list[dict[str, Any]], list[str]]:
     impacts = [dict(c) for c in (rep_d.get("caller_impacts") or ()) if isinstance(c, dict)]
     modules = sorted({str(c.get("caller_file")) for c in impacts if c.get("caller_file")})
     pub_apis = [c for c in impacts if c.get("public_api_confidence") in ("high", "medium")]
     consequences: list[str] = []
-    symptoms: list[dict[str, Any]] = [{
-        "kind": "root_semantic_verdict", "symbol": root_sym, "file": root_file,
-        "status": verdict_status, "witness": rep_d.get("verified_witness"),
-    }]
+    symptoms: list[dict[str, Any]] = [{"kind": "root_semantic_verdict", "symbol": root_sym, "file": root_file, "status": verdict_status, "witness": rep_d.get("verified_witness")}]
     uncertainties: list[str] = [f"Call cycle detected: {' -> '.join(cy)}" for cy in (rep_d.get("cycles_detected") or ())]
     if rep_d.get("dynamic_boundaries"):
         uncertainties.append(f"{len(rep_d['dynamic_boundaries'])} dynamic dispatch/reflection boundary site(s) limit static reach.")
     for c in impacts:
-        rel, csym = str(c.get("relationship", "")), str(c.get("caller_symbol", ""))
-        if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE.value:
-            consequences.append(f"Demonstrated divergence in {csym} (hop {c.get('hop_distance')}): {c.get('expected_outcome')} -> {c.get('observed_outcome')}")
-            symptoms.append({"kind": "caller_divergence", "caller": csym, "file": c.get("caller_file"), "input": c.get("tested_caller_input")})
-        elif rel == CallerRelationshipKind.ACTUAL_INVOCATION.value:
-            consequences.append(f"Invoked & absorbed in {csym}; {c.get('unaffected_scope')}")
-        elif rel == CallerRelationshipKind.POSSIBLE_INVOCATION.value:
-            consequences.append(f"Potential call site {csym} ({c.get('inversion_status')})")
-        elif rel == CallerRelationshipKind.STATIC_REFERENCE.value:
-            consequences.append(f"Static reference in {csym}")
-        for u_txt in (c.get("uncertainty"), c.get("unaffected_scope")):
-            if u_txt and str(u_txt) not in uncertainties:
-                uncertainties.append(str(u_txt))
+        _record_one_impact(c, consequences, symptoms, uncertainties)
     for gap in mut_gaps:
         symptoms.append({"kind": "surviving_mutant", "file": gap.get("file"), "lineno": gap.get("lineno"), "witness": gap.get("verified_witness")})
     return impacts, modules, pub_apis, consequences, symptoms, uncertainties

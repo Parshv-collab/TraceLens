@@ -23,6 +23,12 @@ class CallerBatchJob:
     caller_short: str
     trace_targets: tuple[str, ...]
     inputs: dict[str, Any]
+    old_caller_file: str | None = None
+    old_caller_short: str | None = None
+    owner_class: str = ""
+    old_owner_class: str = ""
+    method_kind: str = ""
+    old_method_kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,7 +95,13 @@ def _run_batch_chunk(
             {
                 "job_id": j.job_id,
                 "mod_name": mod_name_from_file(j.caller_file),
+                "old_mod_name": mod_name_from_file(j.old_caller_file or j.caller_file),
                 "caller_short": j.caller_short,
+                "old_caller_short": j.old_caller_short or j.caller_short,
+                "owner_class": j.owner_class,
+                "old_owner_class": j.old_owner_class or j.owner_class,
+                "method_kind": j.method_kind,
+                "old_method_kind": j.old_method_kind or j.method_kind,
                 "trace_targets": list(j.trace_targets),
                 "inputs": j.inputs,
             }

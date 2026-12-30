@@ -189,50 +189,72 @@ def _apply_effect_caveats(
     return rel, epistemic, scope, " ".join(notes)
 
 
+def _dispatch_error_record(
+    base_args: dict[str, Any], cmp: OutcomeComparison, common: dict[str, Any],
+) -> CallerImpactRecord:
+    return CallerImpactRecord(
+        **base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION, propagation_status=PropagationEpistemic.UNSUPPORTED,
+        expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display,
+        uncertainty=f"Caller dispatch/setup failed ({cmp.expected_display} | {cmp.observed_display}); callee reachability unverified.",
+        **{**common, "input_origin": InputOrigin.UNEXECUTABLE},
+    )
+
+
 def build_sandbox_outcome_record(
     base_args: dict[str, Any], *, arg_mapping_summary: str, inversion_status: str,
     caller_input: dict[str, Any], witness_origin: InputOrigin | None, payload: dict[str, Any] | None,
     effect_profile: FunctionEffectProfile | None = None,
-    param_provenance: tuple[ParamProvenance, ...] = (),
+    param_provenance: tuple[ParamProvenance, ...] = (), inversion_diagnostics: dict[str, Any] | None = None,
 ) -> CallerImpactRecord:
     """Convert raw batched worker payload for one job into a typed CallerImpactRecord."""
-    origin = witness_origin or InputOrigin.STATISTICALLY_INFERRED
-    common = {"arg_mapping_summary": arg_mapping_summary, "inversion_status": inversion_status, "tested_caller_input": caller_input, "input_origin": origin, "param_provenance": param_provenance}
+    common = {"arg_mapping_summary": arg_mapping_summary, "inversion_status": inversion_status, "tested_caller_input": caller_input, "input_origin": witness_origin or InputOrigin.STATISTICALLY_INFERRED, "param_provenance": param_provenance, "inversion_diagnostics": dict(inversion_diagnostics or {})}
     if payload is None or payload.get("worker_error"):
         err_msg = str((payload or {}).get("worker_error") or "Caller sandboxed replay failed or timed out.")
         return CallerImpactRecord(**base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION, propagation_status=PropagationEpistemic.UNKNOWN, uncertainty=err_msg, **common)
     r_old, r_new = payload["old"], payload["new"]
-    invoked = bool(r_old.get("invoked") or r_new.get("invoked"))
     cmp = compare_isolated_outcomes(r_old, r_new)
+    if r_old.get("dispatch_error") or r_new.get("dispatch_error"):
+        return _dispatch_error_record(base_args, cmp, common)
+    invoked = bool(r_old.get("invoked") or r_new.get("invoked"))
     if not cmp.comparable:
         rel = CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION
-        return CallerImpactRecord(
-            **base_args, relationship=rel, propagation_status=PropagationEpistemic.UNKNOWN,
-            expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=cmp.reason, **common,
-        )
-    rel = (
-        CallerRelationshipKind.DEMONSTRATED_DIVERGENCE if (cmp.diverged and invoked)
-        else (CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION)
-    )
-    scope = None if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE else (
-        f"absorbed_on_tested_caller_input:{json.dumps(caller_input)} (individual tested input only; not universal unaffectedness)"
-        if invoked else f"callee_not_invoked_on_tested_input:{json.dumps(caller_input)} (branch not reached on tested input)"
-    )
+        return CallerImpactRecord(**base_args, relationship=rel, propagation_status=PropagationEpistemic.UNKNOWN, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=cmp.reason, **common)
+    rel = CallerRelationshipKind.DEMONSTRATED_DIVERGENCE if (cmp.diverged and invoked) else (CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION)
+    scope = None if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE else (f"absorbed_on_tested_caller_input:{json.dumps(caller_input)} (individual tested input only; not universal unaffectedness)" if invoked else f"callee_not_invoked_on_tested_input:{json.dumps(caller_input)} (branch not reached on tested input)")
     rel, epistemic, scope, unc = _apply_effect_caveats(rel, PropagationEpistemic.EXPERIMENTALLY_OBSERVED, scope, cmp.diverged and invoked, effect_profile)
-    return CallerImpactRecord(
-        **base_args, relationship=rel, propagation_status=epistemic,
-        unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=unc, **common,
-    )
+    return CallerImpactRecord(**base_args, relationship=rel, propagation_status=epistemic, unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=unc, **common)
+
+
+def _record_priority_key(rec: CallerImpactRecord) -> tuple[int, str]:
+    if rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE:
+        rank = 0
+    elif rec.propagation_status in (PropagationEpistemic.UNKNOWN, PropagationEpistemic.UNSUPPORTED):
+        rank = 1
+    elif rec.relationship == CallerRelationshipKind.ACTUAL_INVOCATION:
+        rank = 2
+    else:
+        rank = 3
+    return rank, json.dumps(rec.tested_caller_input or {}, sort_keys=True)
 
 
 def merge_dual_sandbox_records(records: list[CallerImpactRecord]) -> CallerImpactRecord:
-    """Select decisive diverged/unknown record across dual `(old, new)` probes when both execute."""
-    if len(records) == 1:
-        return records[0]
-    for rec in records:
-        if rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE:
-            return rec
-    for rec in records:
-        if rec.propagation_status == PropagationEpistemic.UNKNOWN:
-            return rec
-    return records[0]
+    """Deterministically merge dual `(old, new)` probes while retaining probe summaries."""
+    ordered = sorted(records, key=_record_priority_key)
+    best = ordered[0]
+    if len(ordered) == 1:
+        return best
+    probes = [
+        {"input": r.tested_caller_input, "relationship": r.relationship.value, "status": r.propagation_status.value, "expected": r.expected_outcome, "observed": r.observed_outcome, "scope": r.unaffected_scope}
+        for r in ordered
+    ]
+    diag = {**best.inversion_diagnostics, "dual_probes": probes}
+    return CallerImpactRecord(
+        caller_symbol=best.caller_symbol, caller_file=best.caller_file, caller_lineno=best.caller_lineno,
+        hop_distance=best.hop_distance, call_path=best.call_path, relationship=best.relationship,
+        propagation_status=best.propagation_status, unaffected_scope=best.unaffected_scope,
+        arg_mapping_summary=best.arg_mapping_summary, inversion_status=best.inversion_status,
+        tested_caller_input=best.tested_caller_input, input_origin=best.input_origin,
+        expected_outcome=best.expected_outcome, observed_outcome=best.observed_outcome,
+        public_api_evidence=best.public_api_evidence, public_api_confidence=best.public_api_confidence,
+        uncertainty=best.uncertainty, param_provenance=best.param_provenance, inversion_diagnostics=diag,
+    )

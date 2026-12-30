@@ -84,7 +84,19 @@ def _encode_exc(exc):
             arg_encs.append(sub['data'])
     return {'exc_type': exc_type, 'exc_short': cls.__qualname__, 'args_serializable': args_ok, 'exc_args': arg_encs}
 
-def _run_child_side(snap_root, job_work_dir, job, per_side_timeout, max_mem_mb, max_out_bytes):
+def _resolve_target_callable(mod, owner_cls, fn_name, method_kind):
+    if method_kind == 'instance':
+        raise TypeError(f'Unsupported instance method {owner_cls}.{fn_name}')
+    obj = mod
+    if owner_cls:
+        for part in owner_cls.split('.'):
+            obj = getattr(obj, part)
+    fn = getattr(obj, fn_name)
+    if not callable(fn):
+        raise TypeError(f'Resolved target {fn_name} is not callable')
+    return fn
+
+def _run_child_side(snap_root, job_work_dir, job, per_side_timeout, max_mem_mb, max_out_bytes, side_name='new'):
     os.setpgid(0, 0)
     devnull = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2):
@@ -122,10 +134,20 @@ def _run_child_side(snap_root, job_work_dir, job, per_side_timeout, max_mem_mb, 
     def _prof(frame, event, _arg):
         if event == 'call' and frame.f_code.co_name in targets:
             invoked['hit'] = True
+    mod_n = job.get('old_mod_name', job['mod_name']) if side_name == 'old' else job['mod_name']
+    fn_n = job.get('old_caller_short', job['caller_short']) if side_name == 'old' else job['caller_short']
+    cls_n = job.get('old_owner_class', job.get('owner_class', '')) if side_name == 'old' else job.get('owner_class', '')
+    m_kind = job.get('old_method_kind', job.get('method_kind', '')) if side_name == 'old' else job.get('method_kind', '')
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            mod = importlib.import_module(job['mod_name'])
-            fn = getattr(mod, job['caller_short'])
+            mod = importlib.import_module(mod_n)
+            fn = _resolve_target_callable(mod, cls_n, fn_n, m_kind)
+    except BaseException as exc:
+        out = {'ok': False, 'dispatch_error': True, 'invoked': False, **_encode_exc(exc)}
+        raw = json.dumps(out, separators=(',', ':')).encode('utf-8') + b'\n'
+        return raw if len(raw) <= max_out_bytes else json.dumps({'ok': False, 'dispatch_error': True, 'invoked': False, 'overflow': True}).encode('utf-8') + b'\n'
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             sys.setprofile(_prof)
             try:
                 res = fn(**copy.deepcopy(job['inputs']))
@@ -156,7 +178,7 @@ def _exec_isolated_side(idx, side_name, snap_root, job, cfg):
         os.close(r_fd)
         raw = b''
         try:
-            raw = _run_child_side(snap_root, work_sub, job, cfg['per_side_timeout_s'], cfg['max_memory_mb'], cfg['max_output_bytes'])
+            raw = _run_child_side(snap_root, work_sub, job, cfg['per_side_timeout_s'], cfg['max_memory_mb'], cfg['max_output_bytes'], side_name)
         except BaseException:
             os._exit(2)
         view = memoryview(raw)

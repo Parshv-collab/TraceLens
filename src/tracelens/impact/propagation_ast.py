@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import ast
-from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from tracelens.contracts import DomainAssumption, ParamProvenance
+from tracelens.impact.propagation_bfs import collect_reverse_paths
 from tracelens.impact.propagation_binding import (
     BoundCallResult,
     CalleeSignature,
@@ -17,10 +17,9 @@ from tracelens.impact.propagation_binding import (
     signature_from_param_tuple,
 )
 from tracelens.impact.propagation_cfg import ForwardingHelper, extract_caller_call_paths
+from tracelens.impact.propagation_cfg_models import SolverPathStatus
 from tracelens.impact.propagation_z3 import solve_caller_cfg_paths
-from tracelens.source.git_scope import is_test_file
-from tracelens.source.graph import ProjectGraph
-from tracelens.source.graph_extensions import ExtendedGraphIntel
+from tracelens.impact.propagation_z3_seeds import value_matches_var_type
 
 __all__ = [
     "CallSiteAnalysis",
@@ -29,7 +28,11 @@ __all__ = [
     "collect_reverse_paths",
 ]
 
-_API_CONF_RANK: dict[str, int] = {"high": 3, "medium": 2, "low": 1, "none": 0}
+_CONTROL_OR_DEFERRED_NODES = (
+    ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.IfExp, ast.BoolOp,
+    ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp,
+    ast.NamedExpr, ast.Match, ast.With, ast.AsyncWith, ast.Assert,
+)
 
 
 @dataclass(frozen=True)
@@ -46,17 +49,7 @@ class CallSiteAnalysis:
     exhaustive_unreachable: bool = False
     param_provenance: tuple[ParamProvenance, ...] = ()
     shared_diagnostic: str = ""
-
-
-def _parse_fn_node(caller_src: str, caller_short: str) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
-    try:
-        tree = ast.parse(caller_src)
-    except SyntaxError:
-        return None
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == caller_short:
-            return node
-    return None
+    diagnostics: dict[str, Any] = field(default_factory=dict)
 
 
 def _const_val(node: ast.AST) -> tuple[bool, Any]:
@@ -123,7 +116,9 @@ def _find_matching_calls(fn_node: ast.AST, callee_short: str) -> list[ast.Call]:
 
 def _has_control_or_assign(fn_node: ast.FunctionDef | ast.AsyncFunctionDef, call: ast.Call) -> bool:
     for node in ast.walk(fn_node):
-        if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try)):
+        if isinstance(node, _CONTROL_OR_DEFERRED_NODES):
+            return True
+        if isinstance(node, ast.Call) and node is not call:
             return True
     arg_names = {n.id for a in (*call.args, *(k.value for k in call.keywords)) for n in ast.walk(a) if isinstance(n, ast.Name)}
     for st in fn_node.body:
@@ -166,42 +161,62 @@ def _invert_witness_args(
     return inverted, top_st, False, "; ".join(summaries), tuple(provs)
 
 
-def _try_tier_a(
-    fn_node: ast.FunctionDef | ast.AsyncFunctionDef, calls: list[ast.Call],
-    callee_sig: CalleeSignature, witness: dict[str, Any], ret_used: bool, caught_in_try: bool,
-    allow_tier_b: bool, runtime_seeds: dict[str, Any] | None,
-) -> CallSiteAnalysis | None:
-    if allow_tier_b and (len(calls) != 1 or _has_control_or_assign(fn_node, calls[0])):
-        return None
-    caller_sig = extract_callee_signature(ast.unparse(fn_node), fn_node.name)
-    if caller_sig and (caller_sig.posonly_params or caller_sig.has_vararg or caller_sig.has_kwarg):
-        return CallSiteAnalysis(True, ret_used, caught_in_try, False, "unsupported_construct", None, "Caller signature uses positional-only or variadics")
-    caller_params = list(caller_sig.all_named_params) if caller_sig else [a.arg for a in (*fn_node.args.posonlyargs, *fn_node.args.args, *fn_node.args.kwonlyargs) if a.arg not in ("self", "cls")]
-    binding = bind_call_arguments(calls[0], callee_sig, set(witness))
-    inv, top_st, const_miss, summary, provs = _invert_witness_args(binding, witness, set(caller_params))
-    if inv is None:
-        if allow_tier_b and not (const_miss and not _has_control_or_assign(fn_node, calls[0]) and len(calls) == 1):
-            return None
-        return CallSiteAnalysis(True, ret_used, caught_in_try, const_miss, top_st, None, summary)
+def _complete_tier_a_params(
+    caller_sig: CalleeSignature, caller_params: list[str], inv: dict[str, Any], provs: tuple[ParamProvenance, ...],
+    runtime_seeds: dict[str, Any] | None, dom: DomainAssumption | None,
+) -> tuple[dict[str, Any] | None, tuple[ParamProvenance, ...], str]:
     full = dict(inv)
     full_provs = list(provs)
+    eff_dom = dom or DomainAssumption()
+    for p, val in full.items():
+        if not value_matches_var_type(val, eff_dom.var_types.get(p)):
+            return None, (), f"Inverted value {val!r} violates DomainAssumption var_types for '{p}'"
+    from tracelens.semantic.solver import eval_python_ast
     for p in caller_params:
         if p in full:
             continue
         if runtime_seeds and p in runtime_seeds:
+            if not value_matches_var_type(runtime_seeds[p], eff_dom.var_types.get(p)):
+                return None, (), f"Runtime seed for '{p}' violates DomainAssumption"
             full[p] = runtime_seeds[p]
             full_provs.append(ParamProvenance(p, "runtime_seeded", repr(runtime_seeds[p]), False))
-        elif caller_sig and p in caller_sig.pure_defaults:
-            from tracelens.semantic.solver import eval_python_ast
+        elif p in caller_sig.pure_defaults:
             ok_d, dv = eval_python_ast(ast.Expression(body=caller_sig.pure_defaults[p]), {})
-            if ok_d:
+            if ok_d and value_matches_var_type(dv, eff_dom.var_types.get(p)):
                 full[p] = dv
                 full_provs.append(ParamProvenance(p, "declared_default", repr(dv), True))
                 continue
-            return None if allow_tier_b else CallSiteAnalysis(True, ret_used, caught_in_try, False, "ambiguous_not_inverted", None, f"Unusable default for '{p}'")
+            return None, (), f"Unusable default for '{p}'"
         else:
-            return None if allow_tier_b else CallSiteAnalysis(True, ret_used, caught_in_try, False, "ambiguous_not_inverted", None, f"Required caller parameter(s) unconstrained: ['{p}']")
-    return CallSiteAnalysis(True, ret_used, caught_in_try, False, top_st, full, summary, False, tuple(sorted(full_provs, key=lambda x: x.param)))
+            return None, (), f"Required caller parameter(s) unconstrained: ['{p}']"
+    return full, tuple(sorted(full_provs, key=lambda x: x.param)), ""
+
+
+def _try_tier_a(
+    caller_src: str, caller_short: str, fn_node: ast.FunctionDef | ast.AsyncFunctionDef, calls: list[ast.Call],
+    callee_sig: CalleeSignature, witness: dict[str, Any], ret_used: bool, caught_in_try: bool,
+    allow_tier_b: bool, runtime_seeds: dict[str, Any] | None, dom: DomainAssumption | None,
+) -> CallSiteAnalysis | None:
+    if allow_tier_b and (len(calls) != 1 or _has_control_or_assign(fn_node, calls[0])):
+        return None
+    if len(calls) != 1 or _has_control_or_assign(fn_node, calls[0]):
+        return None
+    caller_sig = extract_callee_signature(caller_src, caller_short)
+    if caller_sig is None:
+        return None
+    if caller_sig.posonly_params or caller_sig.has_vararg or caller_sig.has_kwarg or (caller_sig.is_method and caller_sig.method_kind == "instance"):
+        return CallSiteAnalysis(True, ret_used, caught_in_try, False, "unsupported_construct", None, "Caller signature uses positional-only, variadics, or instance method receiver")
+    caller_params = list(caller_sig.all_named_params)
+    binding = bind_call_arguments(calls[0], callee_sig, set(witness))
+    inv, top_st, const_miss, summary, provs = _invert_witness_args(binding, witness, set(caller_params))
+    if inv is None:
+        if allow_tier_b and not const_miss:
+            return None
+        return CallSiteAnalysis(True, ret_used, caught_in_try, const_miss, top_st, None, summary)
+    full, full_provs, err_msg = _complete_tier_a_params(caller_sig, caller_params, inv, provs, runtime_seeds, dom)
+    if full is None:
+        return None if allow_tier_b else CallSiteAnalysis(True, ret_used, caught_in_try, False, "ambiguous_not_inverted", None, err_msg)
+    return CallSiteAnalysis(True, ret_used, caught_in_try, False, top_st, full, summary, False, full_provs)
 
 
 def analyze_call_site(
@@ -210,78 +225,36 @@ def analyze_call_site(
     *, allow_tier_b: bool = True, forwarding_helpers: dict[str, ForwardingHelper] | None = None,
     dom: DomainAssumption | None = None, assumptions: DomainAssumption | None = None,
     runtime_seeds: dict[str, Any] | None = None, has_unresolved_dynamic: bool = False,
+    caller_aliases: dict[str, str] | None = None, callee_sym: str | None = None,
+    truncated_helpers: frozenset[str] = frozenset(),
 ) -> CallSiteAnalysis:
     """Analyze caller->callee site via fast Tier A syntax check with Tier B CFG/Z3 fallback."""
     eff_dom = dom or assumptions
-    fn_node = _parse_fn_node(caller_src, caller_short)
-    if fn_node is None:
+    caller_sig_chk = extract_callee_signature(caller_src, caller_short)
+    from tracelens.impact.propagation_binding import find_fn_node
+    fn_node, _ = find_fn_node(caller_src, caller_short)
+    if fn_node is None or caller_sig_chk is None:
         return CallSiteAnalysis(False, True, False, False, "not_attempted", None, "Caller AST unavailable")
     calls = _find_matching_calls(fn_node, callee_short)
     ret_used, caught_in_try = _collect_try_and_bare_calls(fn_node, callee_short)
-    if not calls and not (allow_tier_b and forwarding_helpers):
+    has_closure = bool(forwarding_helpers or caller_aliases or truncated_helpers)
+    if not calls and not (allow_tier_b and has_closure):
         return CallSiteAnalysis(False, False, False, False, "not_attempted", None, "No syntactic call site (reference/indirect)")
     if not witness:
         return CallSiteAnalysis(bool(calls), ret_used, caught_in_try, False, "not_attempted", None, "Syntactic call site present without witness")
     csig = callee_params if isinstance(callee_params, CalleeSignature) else signature_from_param_tuple(callee_short, tuple(callee_params))
-    if calls and (tier_a := _try_tier_a(fn_node, calls, csig, witness, ret_used, caught_in_try, allow_tier_b, runtime_seeds)) is not None:
+    if calls and (tier_a := _try_tier_a(caller_src, caller_short, fn_node, calls, csig, witness, ret_used, caught_in_try, allow_tier_b, runtime_seeds, eff_dom)) is not None:
         return tier_a
     if not allow_tier_b:
         return CallSiteAnalysis(bool(calls), ret_used, caught_in_try, False, "ambiguous_not_inverted", None, "Tier A unable to invert")
     max_iters = min(eff_dom.max_loop_iterations, 4) if eff_dom is not None else 4
-    cfg = extract_caller_call_paths(caller_src, caller_short, callee_short, csig, set(witness), forwarding_helpers=forwarding_helpers, dom=eff_dom, max_loop_iters=max_iters)
-    if cfg is None or (not cfg.call_sites and not calls and not forwarding_helpers):
-        return CallSiteAnalysis(bool(calls), ret_used, caught_in_try, False, "not_attempted" if not calls else "ambiguous_not_inverted", None, "No reachable call site found in CFG")
+    cfg = extract_caller_call_paths(
+        caller_src, caller_short, callee_short, csig, set(witness), forwarding_helpers=forwarding_helpers,
+        dom=eff_dom, max_loop_iters=max_iters, callee_sym=callee_sym, caller_aliases=caller_aliases, truncated_helpers=truncated_helpers,
+    )
+    if cfg is None or (not cfg.call_sites and not cfg.has_opaque_paths and not cfg.has_deferred_calls and not calls and cfg.dead_bypassed_calls == 0):
+        return CallSiteAnalysis(bool(calls), ret_used, caught_in_try, False, "not_attempted", None, "No reachable call site found in CFG")
     out = solve_caller_cfg_paths(caller_src, caller_short, cfg, witness, dom=eff_dom, runtime_seeds=runtime_seeds, has_unresolved_dynamic=has_unresolved_dynamic)
-    return CallSiteAnalysis(True, ret_used or bool(forwarding_helpers), out.caught_in_try or caught_in_try, False, out.inversion_status, out.caller_input, out.summary, out.exhaustive_unreachable, out.param_provenance)
-
-
-def _build_reverse_edges(graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None) -> dict[str, list[tuple[str, str]]]:
-    rev_edges: dict[str, list[tuple[str, str]]] = {}
-    for caller, callee, kind in graph.call_edges:
-        if caller in graph.symbols and callee in graph.symbols and caller != callee:
-            rev_edges.setdefault(callee, []).append((caller, f"call:{kind}"))
-    if ext_intel is not None:
-        for dec_fn, decorator in ext_intel.decorator_edges:
-            rev_edges.setdefault(decorator, []).append((dec_fn, "decorator"))
-        for owner, cb, cb_kind in ext_intel.callback_edges:
-            rev_edges.setdefault(cb, []).append((owner, cb_kind))
-    return rev_edges
-
-
-def _static_import_refs(root_sym: str, graph: ProjectGraph, caller_files: set[str]) -> list[tuple[str, tuple[str, ...], str]]:
-    root_file = graph.symbols[root_sym].file if root_sym in graph.symbols else ""
-    root_mod = next((q for q, s in graph.symbols.items() if s.kind == "module" and s.file == root_file), None)
-    refs: list[tuple[str, tuple[str, ...], str]] = []
-    for mod_q, imps in sorted(graph.imports.items()):
-        m_info = graph.symbols.get(mod_q)
-        if m_info is None or is_test_file(m_info.file) or m_info.file in caller_files:
-            continue
-        if root_sym in imps or (root_mod and root_mod in imps):
-            refs.append((mod_q, (root_sym, mod_q), "static_import_ref"))
-    return refs
-
-
-def collect_reverse_paths(
-    root_sym: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, max_hops: int = 4,
-) -> list[tuple[str, tuple[str, ...], str]]:
-    """Return prioritized [(caller_sym, (root -> ... -> caller), rel_hint)] via cycle-safe reverse BFS."""
-    rev_edges = _build_reverse_edges(graph, ext_intel)
-    seen: set[str] = {root_sym}
-    q: deque[tuple[str, tuple[str, ...]]] = deque([(root_sym, (root_sym,))])
-    out: list[tuple[str, tuple[str, ...], str]] = []
-    while q:
-        cur, path = q.popleft()
-        if len(path) - 1 >= max_hops:
-            continue
-        for nxt, hint in sorted(rev_edges.get(cur, ())):
-            if nxt in seen or is_test_file(graph.symbols[nxt].file):
-                continue
-            seen.add(nxt)
-            new_path = (*path, nxt)
-            if graph.symbols[nxt].kind in ("function", "method", "module"):
-                out.append((nxt, new_path, hint))
-            q.append((nxt, new_path))
-    api_sigs = (ext_intel.public_api_signals or {}) if ext_intel else {}
-    out.sort(key=lambda item: (len(item[1]) - 1, -_API_CONF_RANK.get(api_sigs[item[0]].confidence if item[0] in api_sigs else "none", 0), item[0]))
-    caller_files = {graph.symbols[s].file for s in seen if s in graph.symbols}
-    return [*out, *_static_import_refs(root_sym, graph, caller_files)]
+    has_site = bool(calls or cfg.call_sites) and out.status != SolverPathStatus.UNKNOWN
+    diag_dict = {"solver_status": out.status.value, "unresolved_reasons": list(cfg.unresolved_reasons), "diagnostics": list(out.diagnostics), "budget_exhausted": out.budget_exhausted, "has_deferred_calls": cfg.has_deferred_calls, "incomplete_helper_expansion": cfg.incomplete_helper_expansion}
+    return CallSiteAnalysis(has_site, ret_used or bool(cfg.call_sites), out.caught_in_try or caught_in_try, False, out.inversion_status, out.caller_input, out.summary, out.exhaustive_unreachable, out.param_provenance, diagnostics=diag_dict)
