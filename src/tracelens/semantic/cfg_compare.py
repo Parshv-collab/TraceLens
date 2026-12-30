@@ -76,9 +76,12 @@ def _check_static_and_defaults(d_old: LiftedCfgDetails, d_new: LiftedCfgDetails,
         return _mk_verdict(meta, VerdictStatus.UNSUPPORTED, f"Function decorators differ: {d_old.extracted.dec_names} vs {d_new.extracted.dec_names}")
     if d_old.extracted.defaults != d_new.extracted.defaults:
         req_params = [p for p, d1, d2 in zip(d_old.extracted.params, d_old.extracted.defaults, d_new.extracted.defaults) if d1 is None or d2 is None]
-        v = _verify_candidate(meta, {p: 0 for p in req_params}, "cfg-default-replay")
-        if v.status == VerdictStatus.DIFFERENT:
-            return v
+        for probe_val in (0, 1, -1, 2, None):
+            v = _verify_candidate(meta, {p: probe_val for p in req_params}, "cfg-default-replay")
+            if v.status == VerdictStatus.DIFFERENT:
+                return v
+            if not req_params:
+                break
         return _mk_verdict(meta, VerdictStatus.UNSUPPORTED, f"Default parameter values differ: {d_old.extracted.defaults} vs {d_new.extracted.defaults}")
     if not meta.bounded_cap and not d_old.has_implicit_try_catch and not d_new.has_implicit_try_catch:
         if d_old.plan.paths == d_new.plan.paths and len(d_old.plan.paths) > 0:

@@ -85,22 +85,46 @@ def _has_fallthrough(node: ast.AST) -> bool:
     return any(isinstance(n, ast.Name) and n.id == _FALLTHROUGH_ID for n in ast.walk(node))
 
 
+def _has_load(node: ast.AST, target_id: str) -> bool:
+    return any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(node))
+
+
+def _stmt_outcome_for_target(st: ast.stmt, target_id: str) -> str:
+    """Return 'read', 'killed', or 'pass' for how `st` treats `target_id`."""
+    if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name) and st.targets[0].id == target_id:
+        return "read" if _has_load(st.value, target_id) else "killed"
+    if isinstance(st, ast.AnnAssign) and isinstance(st.target, ast.Name) and st.target.id == target_id and st.value is not None:
+        return "read" if _has_load(st.value, target_id) else "killed"
+    if isinstance(st, ast.If):
+        if _has_load(st.test, target_id):
+            return "read"
+        b_res = _block_outcome_for_target(st.body, target_id)
+        e_res = _block_outcome_for_target(st.orelse, target_id)
+        if b_res == "read" or e_res == "read":
+            return "read"
+        if b_res == "killed" and e_res == "killed":
+            return "killed"
+        return "pass"
+    return "read" if _has_load(st, target_id) else "pass"
+
+
+def _block_outcome_for_target(stmts: list[ast.stmt], target_id: str) -> str:
+    for st in stmts:
+        res = _stmt_outcome_for_target(st, target_id)
+        if res != "pass":
+            return res
+    return "pass"
+
+
 def _ensure_raising_rhs_live(target_id: str, rhs: ast.expr, rem_stmts: list[ast.stmt]) -> None:
     """Raise UnsupportedFunctionError if a potentially-raising RHS is unused or overwritten."""
     if not _expr_may_raise(rhs):
         return
-    for rem_st in rem_stmts:
-        if isinstance(rem_st, ast.Assign) and len(rem_st.targets) == 1 and isinstance(rem_st.targets[0], ast.Name) and rem_st.targets[0].id == target_id:
-            if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(rem_st.value)):
-                return
-            raise UnsupportedFunctionError(f"Overwritten potentially-raising assignment to '{target_id}' cannot be dropped.")
-        if isinstance(rem_st, ast.AnnAssign) and isinstance(rem_st.target, ast.Name) and rem_st.target.id == target_id and rem_st.value is not None:
-            if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(rem_st.value)):
-                return
-            raise UnsupportedFunctionError(f"Overwritten potentially-raising assignment to '{target_id}' cannot be dropped.")
-        if any(isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id == target_id for n in ast.walk(rem_st)):
-            return
-    raise UnsupportedFunctionError(f"Unused potentially-raising assignment to '{target_id}' cannot be dropped.")
+    if _block_outcome_for_target(rem_stmts, target_id) == "read":
+        return
+    raise UnsupportedFunctionError(
+        f"Unused or overwritten potentially-raising assignment to '{target_id}' cannot be dropped."
+    )
 
 
 def _lift_stmts(
@@ -217,44 +241,55 @@ def lift_function(func_src: str) -> LiftedFunction:
     return LiftedFunction(name=fn.name, params=params, defaults=defaults, expression_src=ast.unparse(ret_expr))
 
 
+def _tier2_fallback_if_enabled(
+    func_old_src: str,
+    func_new_src: str,
+    verdict: SemanticVerdict,
+    dom: DomainAssumption,
+    allow_sandbox_fallback: bool,
+    sandbox: object | None,
+) -> SemanticVerdict:
+    if not allow_sandbox_fallback or verdict.status != VerdictStatus.UNSUPPORTED:
+        return verdict
+    from tracelens.semantic.diff_runner import compare_callables_sandboxed, infer_primary_callable_name
+
+    fn_name = infer_primary_callable_name(func_new_src) or infer_primary_callable_name(func_old_src)
+    if not fn_name:
+        return verdict
+    return compare_callables_sandboxed(func_old_src, func_new_src, func_name=fn_name, assumptions=dom, sandbox=sandbox)  # type: ignore[arg-type]
+
+
 def compare_functions(
     func_old_src: str,
     func_new_src: str,
     assumptions: DomainAssumption | None = None,
+    *,
+    allow_sandbox_fallback: bool = False,
+    sandbox: object | None = None,
 ) -> SemanticVerdict:
-    """Compare two Python functions/methods via pure lifting with CFG fallback."""
+    """Compare two Python functions/methods via pure lifting with CFG & optional sandboxed Tier 2 fallback."""
     dom = assumptions or DomainAssumption()
     try:
-        l_old = lift_function(func_old_src)
-        l_new = lift_function(func_new_src)
+        l_old, l_new = lift_function(func_old_src), lift_function(func_new_src)
     except UnsupportedFunctionError:
-        return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
+        verdict = compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
+        return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)
 
+    is_method_sig = (l_old.params and l_old.params[0] in ("self", "cls")) or (l_new.params and l_new.params[0] in ("self", "cls"))
+    if (l_old.params != l_new.params and is_method_sig) or l_old.defaults != l_new.defaults or (l_old.params and l_old.params[0] in ("self", "cls")):
+        verdict = compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
+        return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)
     if l_old.params != l_new.params:
-        if (l_old.params and l_old.params[0] in ("self", "cls")) or (
-            l_new.params and l_new.params[0] in ("self", "cls")
-        ):
-            return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
         st = VerdictStatus.UNSUPPORTED
-        return SemanticVerdict(
-            expr_old=l_old.expression_src,
-            expr_new=l_new.expression_src,
-            status=st,
+        verdict = SemanticVerdict(
+            expr_old=l_old.expression_src, expr_new=l_new.expression_src, status=st,
             reason=f"Parameter signatures differ: {l_old.params} vs {l_new.params}",
-            assumptions=dom,
-            domain_summary=format_domain_summary(dom),
-            exceptions_modelled=dom.allow_exceptions,
-            evidence_id=make_semantic_evidence_id(l_old.expression_src, l_new.expression_src, st),
+            assumptions=dom, domain_summary=format_domain_summary(dom),
+            exceptions_modelled=dom.allow_exceptions, evidence_id=make_semantic_evidence_id(l_old.expression_src, l_new.expression_src, st),
         )
-
-    if l_old.defaults != l_new.defaults:
-        # Delegate default-parameter divergence verification to CFG/replay or report UNSUPPORTED/DIFFERENT.
-        return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
-
-    if l_old.params and l_old.params[0] in ("self", "cls"):
-        return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
+        return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)
 
     verdict = compare_expressions(l_old.expression_src, l_new.expression_src, assumptions=dom)
     if verdict.status == VerdictStatus.UNSUPPORTED:
-        return compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
-    return verdict
+        verdict = compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
+    return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)

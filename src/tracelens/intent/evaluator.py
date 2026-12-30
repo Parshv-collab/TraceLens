@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import json
 import subprocess
-import sys
 from typing import Any
 
 from tracelens.contracts import (
@@ -51,12 +50,12 @@ def _values_equal(a: Any, b: Any) -> bool:
     return a == b
 
 
-def _check_postcondition(
+def _check_postcondition_status(
     postcondition_expr: str,
     inputs: dict[str, Any],
     result_repr: str | None,
-) -> tuple[bool, str]:
-    """Evaluate a pure postcondition expression against `result` and `inputs` in subprocess."""
+) -> tuple[bool, bool, str]:
+    """Evaluate a pure postcondition in subprocess, returning (evaluated_ok, passed, msg)."""
     script = (
         "import ast, builtins, json, sys\n"
         "def decode_val(obj):\n"
@@ -96,7 +95,7 @@ def _check_postcondition(
             }
         )
     except (TypeError, ValueError) as exc:
-        return False, f"Invalid postcondition inputs: {exc}"
+        return False, False, f"Invalid postcondition inputs: {exc}"
 
     lim = ResourceLimits(timeout_s=3.0, max_memory_mb=128)
     from tracelens._frozen import python_script_cmd
@@ -112,19 +111,29 @@ def _check_postcondition(
             check=False,
         )
     except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
-        return False, f"Postcondition evaluation error: {exc}"
+        return False, False, f"Postcondition evaluation error: {exc}"
 
     if proc.returncode != 0:
-        return False, "Postcondition evaluation failed in subprocess."
+        return False, False, "Postcondition evaluation failed in subprocess."
     try:
         data = json.loads(proc.stdout.strip())
     except (json.JSONDecodeError, ValueError) as exc:
-        return False, f"Malformed postcondition output: {exc}"
+        return False, False, f"Malformed postcondition output: {exc}"
     if not isinstance(data, dict):
-        return False, "Malformed postcondition output: expected JSON object."
+        return False, False, "Malformed postcondition output: expected JSON object."
     if not data.get("ok"):
-        return False, str(data.get("err", "error"))
-    return bool(data["val"]), "ok"
+        return False, False, str(data.get("err", "error"))
+    return True, bool(data["val"]), "ok"
+
+
+def _check_postcondition(
+    postcondition_expr: str,
+    inputs: dict[str, Any],
+    result_repr: str | None,
+) -> tuple[bool, str]:
+    """Backward-compatible wrapper returning (passed, msg)."""
+    eval_ok, passed, msg = _check_postcondition_status(postcondition_expr, inputs, result_repr)
+    return (passed if eval_ok else False), msg
 
 
 def _matches_req(req: IntentRequirement, file_path: str | None, symbol: str) -> bool:
@@ -228,12 +237,16 @@ def evaluate_intent(
                         if v.replay_outcome.new_exception is not None:
                             violated.append(f"{r.req_id}: new implementation raised {v.replay_outcome.new_exception}.")
                         else:
-                            ok, msg = _check_postcondition(
+                            eval_ok, passed, msg = _check_postcondition_status(
                                 r.postcondition_expr,
                                 v.verified_witness,
                                 v.replay_outcome.new_value_repr,
                             )
-                            if ok:
+                            if not eval_ok:
+                                unverified_notes.append(
+                                    f"{r.req_id}: postcondition '{r.postcondition_expr}' could not be evaluated ({msg})."
+                                )
+                            elif passed:
                                 satisfied.append(f"{r.req_id}: postcondition '{r.postcondition_expr}' satisfied on witness.")
                             else:
                                 violated.append(f"{r.req_id}: postcondition '{r.postcondition_expr}' violated ({msg}).")

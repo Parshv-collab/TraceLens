@@ -83,6 +83,16 @@ class IntentClassification(str, Enum):
     INCONCLUSIVE = "INCONCLUSIVE"
 
 
+class InputOrigin(str, Enum):
+    """Provenance and authoritativeness of a generated or observed input."""
+
+    EXPLICIT_CONTRACT = "explicit_contract"
+    RUNTIME_OBSERVED = "runtime_observed"
+    TYPE_ANNOTATION = "type_annotation"
+    STATISTICALLY_INFERRED = "statistically_inferred"
+    UNEXECUTABLE = "unexecutable"
+
+
 CAPSULE_SCHEMA_VERSION = "1.0.0"
 
 
@@ -205,6 +215,9 @@ class SemanticVerdict:
     path_count: int = 0
     exceptions_modelled: bool = False
     evidence_id: str | None = None
+    input_origin: InputOrigin | None = None
+    analysis_tier: str = "tier1_static"
+    contract_violated: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = _dataclass_to_dict(self)
@@ -709,6 +722,13 @@ def _semantic_verdict_from_dict(raw: Any) -> SemanticVerdict:
         raise ValueError("SemanticVerdict payload must be a dict")
     st_raw = raw.get("status", VerdictStatus.UNKNOWN.value)
     status = st_raw if isinstance(st_raw, VerdictStatus) else VerdictStatus(str(st_raw))
+    io_raw = raw.get("input_origin")
+    input_origin = (
+        io_raw
+        if isinstance(io_raw, InputOrigin)
+        else (InputOrigin(str(io_raw)) if io_raw is not None else None)
+    )
+    cv_raw = raw.get("contract_violated")
     return SemanticVerdict(
         expr_old=str(raw.get("expr_old", "")),
         expr_new=str(raw.get("expr_new", "")),
@@ -726,6 +746,9 @@ def _semantic_verdict_from_dict(raw: Any) -> SemanticVerdict:
         path_count=int(raw.get("path_count", 0) or 0),
         exceptions_modelled=bool(raw.get("exceptions_modelled", False)),
         evidence_id=raw.get("evidence_id"),
+        input_origin=input_origin,
+        analysis_tier=str(raw.get("analysis_tier", "tier1_static")),
+        contract_violated=bool(cv_raw) if cv_raw is not None else None,
     )
 
 
