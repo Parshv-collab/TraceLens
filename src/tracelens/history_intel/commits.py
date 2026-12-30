@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import re
 import textwrap
+from dataclasses import dataclass
 from typing import Any
 
 from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus
+from tracelens.sandbox import OsSandbox
 from tracelens.security import validate_git_ref, validate_rel_path
+from tracelens.semantic.diff_runner import compare_callables_sandboxed
 from tracelens.semantic.engine import compare_expressions
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.source.ast_diff import diff_ast_sources, diff_source_trees
@@ -218,12 +220,15 @@ def analyze_commit_diff(
     head_rev: str = "HEAD",
     src: str = ".",
     assumptions: DomainAssumption | None = None,
+    *,
+    allow_sandbox_fallback: bool = False,
 ) -> dict[str, Any]:
     """Compare changed Python files between base_rev and head_rev using Area A + Area B."""
     validate_git_ref(base_rev)
     validate_git_ref(head_rev)
     if src != ".":
         validate_rel_path(src)
+    tier2_sandbox = OsSandbox() if allow_sandbox_fallback else None
 
     head_meta = _safe_commit_metadata(repo_root, head_rev)
     base_meta = _safe_commit_metadata(repo_root, base_rev)
@@ -332,6 +337,15 @@ def analyze_commit_diff(
             )
 
             verdict = compare_functions(old_fn_src, new_fn_src, assumptions=assumptions)
+            if (
+                verdict.status == VerdictStatus.UNSUPPORTED
+                and tier2_sandbox is not None
+                and edit.symbol_old == edit.symbol_new
+                and "." not in edit.symbol_new
+            ):
+                verdict = compare_callables_sandboxed(
+                    old_src, new_src, func_name=edit.symbol_new, assumptions=assumptions, sandbox=tier2_sandbox
+                )
             if verdict.status != VerdictStatus.UNSUPPORTED:
                 handled_old_syms.add(edit.symbol_old)
                 handled_new_syms.add(edit.symbol_new)

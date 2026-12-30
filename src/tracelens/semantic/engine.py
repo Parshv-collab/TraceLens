@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 
-from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus
+from tracelens.contracts import DomainAssumption, InputOrigin, SemanticVerdict, VerdictStatus
 from tracelens.security import sha256_text
 from tracelens.semantic.grammar import (
     ExpressionSyntaxError,
@@ -39,6 +39,15 @@ def format_domain_summary(dom: DomainAssumption, extra: str = "") -> str:
 def make_semantic_evidence_id(expr_old: str, expr_new: str, status: VerdictStatus) -> str:
     """Generate a deterministic evidence ID for a semantic verdict."""
     return f"EV-B-{sha256_text(f'{expr_old}|{expr_new}|{status.value}')[:12]}"
+
+
+def infer_witness_origin(dom: DomainAssumption, witness: dict[str, object] | None) -> InputOrigin:
+    """Classify witness input provenance from declared DomainAssumption."""
+    if not witness:
+        return InputOrigin.STATISTICALLY_INFERRED
+    if dom.var_types and all(k in dom.var_types for k in witness):
+        return InputOrigin.TYPE_ANNOTATION
+    return InputOrigin.STATISTICALLY_INFERRED
 
 
 def compare_expressions(
@@ -204,6 +213,7 @@ def compare_expressions(
                 path_count=1,
                 exceptions_modelled=dom.allow_exceptions,
                 evidence_id=make_semantic_evidence_id(val_old.source, val_new.source, st),
+                input_origin=infer_witness_origin(dom, solve_res.candidate),
             )
         st = VerdictStatus.UNKNOWN
         return SemanticVerdict(

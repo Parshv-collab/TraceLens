@@ -297,9 +297,15 @@ def render_html_report(
         meta_row = f'<div class="meta-pills">{"".join(extra_parts)}</div>'
 
         witness_html = ""
-        if f.semantic_verdict and f.semantic_verdict.verified_witness is not None:
-            w_clean = policy.redact_structure(f.semantic_verdict.verified_witness)
-            witness_html = f'<div class="witness">Verified witness: <code>{_esc(repr(w_clean))}</code></div>'
+        if f.semantic_verdict is not None:
+            sv = f.semantic_verdict
+            orig_lbl = sv.input_origin.value if sv.input_origin is not None else "unspecified"
+            extra_parts.append(f'<span class="pill">Tier: {_esc(sv.analysis_tier)}</span>')
+            extra_parts.append(f'<span class="pill">Origin: {_esc(orig_lbl)}</span>')
+            meta_row = f'<div class="meta-pills">{"".join(extra_parts)}</div>'
+            if sv.verified_witness is not None:
+                w_clean = policy.redact_structure(sv.verified_witness)
+                witness_html = f'<div class="witness">Verified witness: <code>{_esc(repr(w_clean))}</code></div>'
 
         unc_html = ""
         if f.uncertainty_reasons:

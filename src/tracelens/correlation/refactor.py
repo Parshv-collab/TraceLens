@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import textwrap
+from dataclasses import dataclass
 from typing import Any, Sequence
 
 from tracelens.contracts import (
@@ -20,6 +20,8 @@ from tracelens.correlation.graph import (
     _symbols_match,
 )
 from tracelens.runtime.domain_miner import mine_project_domains
+from tracelens.sandbox import OsSandbox
+from tracelens.semantic.diff_runner import compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.source.git_scope import changed_lines, get_file_at_revision
 
@@ -94,6 +96,7 @@ def verify_refactor(
     """Compare changed functions and class methods across base_rev..head_rev."""
     changes = changed_lines(repo_root, base=base_rev, src=src, head=head_rev, include_deletions=True)
     mined = mine_project_domains(repo_root) if use_mined_domains else {}
+    sb = OsSandbox()
     items: list[RefactorVerificationItem] = []
 
     runtime_refs = _parse_runtime_comparison_refs(runtime_comparison) if runtime_comparison else []
@@ -121,6 +124,8 @@ def verify_refactor(
                 or mined.get(f"{norm_rel}:{bare_fn}")
             )
             verdict = compare_functions(old_fns[fn_name][2], new_fn_src, assumptions=dom)
+            if verdict.status == VerdictStatus.UNSUPPORTED and "." not in fn_name:
+                verdict = compare_callables_sandboxed(old_src, new_src, func_name=fn_name, assumptions=dom, sandbox=sb)
             uncertainty: list[str] = []
 
             if verdict.status == VerdictStatus.DIFFERENT:

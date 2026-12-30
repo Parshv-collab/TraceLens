@@ -11,11 +11,18 @@ import sys
 import tempfile
 from typing import Any
 
-from tracelens.contracts import CAPSULE_SCHEMA_VERSION, InvestigationResult, ReplayOutcome, _serialize_value
+from tracelens.contracts import (
+    CAPSULE_SCHEMA_VERSION,
+    InvestigationResult,
+    ReplayOutcome,
+    VerdictStatus,
+    _serialize_value,
+)
 from tracelens.correlation.graph import redact_preserving_schema
 from tracelens.path_guards import validate_no_control_chars as _validate_no_control_chars
 from tracelens.path_guards import validate_no_escaping_symlinks
 from tracelens.security import RedactionPolicy, ResourceLimits, make_posix_rlimit_preexec, sha256_json
+from tracelens.semantic.diff_runner import compare_callables_sandboxed, infer_primary_callable_name
 from tracelens.semantic.replay import replay_function_in_subprocess, replay_in_subprocess
 
 
@@ -144,6 +151,33 @@ def verify_capsule(capsule_path: str) -> dict[str, Any]:
     }
 
 
+def _tier2_capsule_replay(v: dict[str, Any], expr_old: str, expr_new: str, witness: dict[str, Any]) -> tuple[bool, ReplayOutcome]:
+    cands: list[str] = []
+    try:
+        mod = ast.parse(expr_new)
+        wkeys = set(witness.keys())
+        for n in mod.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                params = {a.arg for a in (*n.args.posonlyargs, *n.args.args, *n.args.kwonlyargs)}
+                if wkeys.issubset(params):
+                    cands.append(n.name)
+    except SyntaxError:
+        pass
+    if not cands and (pri := infer_primary_callable_name(expr_new)):
+        cands = [pri]
+    ro_old = v.get("replay_outcome") or {}
+    expected_old, expected_new = ro_old.get("old_value_repr"), ro_old.get("new_value_repr")
+    last_out = ReplayOutcome(inputs=dict(witness), diverged=False, error="Tier 2 callable could not be replayed.")
+    for fname in reversed(cands):
+        tv = compare_callables_sandboxed(expr_old, expr_new, func_name=fname, contract_inputs=[witness])
+        if tv.status == VerdictStatus.DIFFERENT and tv.replay_outcome is not None:
+            ro = tv.replay_outcome
+            if (expected_old is None or ro.old_value_repr == expected_old) and (expected_new is None or ro.new_value_repr == expected_new):
+                return True, ro
+            last_out = ro
+    return bool(last_out.diverged and last_out.error is None), last_out
+
+
 def replay_capsule(
     capsule_path: str,
     authorize_exec: bool = False,
@@ -172,6 +206,20 @@ def replay_capsule(
         if v.get("status") == "DIFFERENT" and isinstance(witness, dict):
             expr_old = v["expr_old"]
             expr_new = v["expr_new"]
+            if v.get("analysis_tier") == "tier2_sandboxed_diff":
+                confirmed, outcome = _tier2_capsule_replay(v, expr_old, expr_new, witness)
+                if not confirmed:
+                    all_witnesses_confirmed = False
+                witness_checks.append(
+                    {
+                        "expr_old": expr_old,
+                        "expr_new": expr_new,
+                        "witness": witness,
+                        "confirmed_divergent": confirmed,
+                        "replay_outcome": outcome.to_dict(),
+                    }
+                )
+                continue
             kind_old, name_old, is_meth_old = _inspect_callable_source(expr_old)
             kind_new, name_new, is_meth_new = _inspect_callable_source(expr_new)
 

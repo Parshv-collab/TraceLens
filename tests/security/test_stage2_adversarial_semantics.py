@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
+import re
+import subprocess
+import zlib
 
 import pytest
 
+from tracelens.capsule.capsule import export_capsule, replay_capsule
 from tracelens.contracts import (
     ChangeIntentContract,
     InputOrigin,
@@ -14,8 +19,14 @@ from tracelens.contracts import (
     ReplayOutcome,
     SemanticVerdict,
     VerdictStatus,
+    investigation_result_from_dict,
 )
+from tracelens.correlation.refactor import verify_refactor
 from tracelens.intent.evaluator import evaluate_intent
+from tracelens.investigate import run_investigation
+from tracelens.reporting.html_report import render_html_report
+from tracelens.reporting.pdf_report import render_pdf_report
+from tracelens.reporting.sarif import render_sarif
 from tracelens.sandbox import OsSandbox
 from tracelens.semantic.cfg import compare_functions_cfg
 from tracelens.semantic.diff_runner import compare_callables_sandboxed
@@ -217,3 +228,96 @@ def test_compare_functions_tier2_fallback_gating() -> None:
     t2_broken = compare_functions(async_a, async_b, allow_sandbox_fallback=True, sandbox=broken_sb)
     assert t2_broken.status == VerdictStatus.UNSUPPORTED
     assert t2_broken.input_origin == InputOrigin.UNEXECUTABLE
+
+
+def test_tier2_reachable_through_investigation_pipeline_and_provenance_in_reports(tmp_path: pathlib.Path) -> None:
+    """Verify Tier 2 is reached inside run_investigation & provenance survives JSON/PDF/HTML/SARIF/capsule."""
+    sb = OsSandbox()
+    if not sb.is_available():
+        pytest.skip("Bubblewrap (bwrap) unavailable on this host")
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "async_mod.py").write_text(
+        "def double_out(fn):\n"
+        "    return lambda x: fn(x) * 2\n\n"
+        "async def helper(x: int) -> int:\n"
+        "    return x + 1\n\n"
+        "@double_out\n"
+        "def decorated_calc(x: int) -> int:\n"
+        "    return x + 1\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "a@b.c"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "a"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-m", "v1"], cwd=repo, check=True, capture_output=True)
+
+    (repo / "async_mod.py").write_text(
+        "def double_out(fn):\n"
+        "    return lambda x: fn(x) * 2\n\n"
+        "async def helper(x: int) -> int:\n"
+        "    return x + 2\n\n"
+        "@double_out\n"
+        "def decorated_calc(x: int) -> int:\n"
+        "    return x + 3\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "commit", "-am", "v2"], cwd=repo, check=True, capture_output=True)
+
+    # 1. verify_refactor reaches Tier 2 on both async def and custom-decorated callable
+    ref_items = verify_refactor(str(repo), base_rev="HEAD~1", head_rev="HEAD")
+    ref_by_name = {i.function_name: i for i in ref_items}
+    assert ref_by_name["helper"].verdict.status == VerdictStatus.DIFFERENT
+    assert ref_by_name["helper"].verdict.analysis_tier == "tier2_sandboxed_diff"
+    assert ref_by_name["decorated_calc"].verdict.status == VerdictStatus.DIFFERENT
+    assert ref_by_name["decorated_calc"].verdict.analysis_tier == "tier2_sandboxed_diff"
+
+    # 2. run_investigation reaches Tier 2 and preserves provenance across roundtrip & reports
+    inv = run_investigation(str(repo), base_rev="HEAD~1", head_rev="HEAD", read_only=True)
+    assert any(sv.analysis_tier == "tier2_sandboxed_diff" and sv.status == VerdictStatus.DIFFERENT for sv in inv.semantic_verdicts)
+
+    rehydrated = investigation_result_from_dict(json.loads(json.dumps(inv.to_dict())))
+    assert rehydrated.to_dict() == inv.to_dict()
+
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    pdf_path = out_dir / "report.pdf"
+    cap_path = out_dir / "inv.tlcapsule.json"
+
+    render_pdf_report(inv.correlated_report, str(pdf_path), investigation=inv)
+    html_str = render_html_report(inv.correlated_report, investigation=inv)
+    sarif_obj = render_sarif(inv.correlated_report, investigation=inv)
+    export_capsule(inv, str(cap_path), base_rev="HEAD~1", head_rev="HEAD")
+
+    assert "tier2_sandboxed_diff" in html_str
+    assert "type_annotation" in html_str
+    sarif_props = [r.get("properties", {}) for r in sarif_obj["runs"][0]["results"]]
+    assert any(p.get("analysisTier") == "tier2_sandboxed_diff" and p.get("inputOrigin") == "type_annotation" for p in sarif_props)
+
+    raw_pdf = pdf_path.read_bytes()
+    pdf_streams = [
+        zlib.decompress(m.group(1)).decode("latin-1", errors="replace")
+        for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_pdf, re.DOTALL)
+    ]
+    pdf_text = "\n".join(pdf_streams)
+    assert "tier2_sandboxed_diff" in pdf_text
+    assert "type_annotation" in pdf_text
+
+    replay_res = replay_capsule(str(cap_path))
+    assert replay_res["integrity_ok"] is True
+    assert replay_res["all_witnesses_confirmed"] is True
+    cap_obj = json.loads(cap_path.read_text(encoding="utf-8"))
+    cap_verdicts = cap_obj["semantic_verdicts"]
+    assert any(sv.get("analysis_tier") == "tier2_sandboxed_diff" and sv.get("input_origin") == "type_annotation" for sv in cap_verdicts)
+
+
+def test_pre_stage2_stored_investigation_backward_compatibility() -> None:
+    """Stored pre-Stage-2 investigation JSON (lacking input_origin/analysis_tier) deserializes cleanly."""
+    v2_sample = pathlib.Path("docs/validation/artifacts_v2/orderflow_v2.json")
+    raw = json.loads(v2_sample.read_text(encoding="utf-8"))
+    restored = investigation_result_from_dict(raw)
+    assert restored.investigation_id == raw["investigation_id"]
+    assert all(sv.analysis_tier == "tier1_static" for sv in restored.semantic_verdicts)
+    assert all(sv.input_origin is None for sv in restored.semantic_verdicts)

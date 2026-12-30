@@ -306,10 +306,17 @@ def render_pdf_report(
             pdf.set_font("Helvetica", "", 9)
             pdf.set_text_color(51, 65, 85)
             write_block(5, f"  {f.summary}")
-            if f.semantic_verdict and f.semantic_verdict.verified_witness is not None:
-                w_clean = policy.redact_structure(f.semantic_verdict.verified_witness)
-                pdf.set_font("Courier", "", 8)
-                write_block(5, f"  Verified witness: {w_clean!r}")
+            if f.semantic_verdict is not None:
+                sv = f.semantic_verdict
+                orig_lbl = sv.input_origin.value if sv.input_origin is not None else "unspecified"
+                write_block(
+                    4.5,
+                    f"  Analysis Tier: {sv.analysis_tier} | Input Provenance: {orig_lbl}",
+                )
+                if sv.verified_witness is not None:
+                    w_clean = policy.redact_structure(sv.verified_witness)
+                    pdf.set_font("Courier", "", 8)
+                    write_block(5, f"  Verified witness: {w_clean!r}")
             if f.uncertainty_reasons:
                 pdf.set_font("Helvetica", "I", 8.5)
                 write_block(4.5, f"  Uncertainty: {'; '.join(f.uncertainty_reasons)}")

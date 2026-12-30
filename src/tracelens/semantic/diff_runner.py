@@ -15,9 +15,14 @@ from tracelens.semantic.effect_guard import detect_external_side_effect_sinks
 from tracelens.semantic.engine import format_domain_summary, make_semantic_evidence_id
 
 _TIER2_WORKER_SCRIPT = r"""
-import asyncio, copy, inspect, itertools, json, sys
+import asyncio, contextlib, copy, inspect, io, itertools, json, sys
 sys.path.insert(0, '/sandbox/snap')
-import mod_old, mod_new
+try:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        import mod_old, mod_new
+except BaseException as imp_exc:
+    print(json.dumps({'error': f'Module import failed in isolated snapshot: {type(imp_exc).__name__}: {imp_exc}'}))
+    sys.exit(0)
 
 cfg = json.loads(sys.argv[1])
 fname = cfg['func_name']
@@ -32,11 +37,12 @@ def _invoke(fn, pos_names, kwonly_names, sample):
     pos_args = [copy.deepcopy(sample[p]) for p in pos_names if p in sample]
     kw_args = {k: copy.deepcopy(sample[k]) for k in kwonly_names if k in sample}
     try:
-        res = fn(*pos_args, **kw_args)
-        if inspect.iscoroutine(res):
-            res = asyncio.run(res)
-        elif inspect.isgenerator(res):
-            res = list(itertools.islice(res, max_items))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            res = fn(*pos_args, **kw_args)
+            if inspect.iscoroutine(res):
+                res = asyncio.run(res)
+            elif inspect.isgenerator(res):
+                res = list(itertools.islice(res, max_items))
         return {'ok': True, 'repr': repr(res), 'type': type(res).__name__, 'val': res}
     except BaseException as exc:
         return {'ok': False, 'exc': f'{type(exc).__name__}: {exc}'}

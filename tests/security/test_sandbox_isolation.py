@@ -13,6 +13,7 @@ import time
 import pytest
 
 from tracelens.sandbox import OsSandbox, SandboxUnavailableError
+from tracelens.security import ResourceLimits
 
 
 def _make_host_repo_and_secret(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
@@ -222,3 +223,106 @@ time.sleep(30)
 
     ps = subprocess.run(["pgrep", "-f", "tracelens_orphan_probe_xyz987"], capture_output=True, text=True, check=False)
     assert ps.stdout.strip() == ""
+
+
+def test_sandbox_extended_fd_udp_ipv6_hardlink_dotfiles_and_rlimit(tmp_path: pathlib.Path) -> None:
+    """Verify pipe FDs, UDP/IPv6 sockets, hardlinks, dotfiles, /etc/shadow, and RLIMIT_AS."""
+    sb = OsSandbox(limits=ResourceLimits(timeout_s=5.0, max_memory_mb=128))
+    if not sb.is_available():
+        pytest.skip("Bubblewrap (bwrap) unavailable on this host")
+
+    r_pipe, w_pipe = os.pipe()
+    os.set_inheritable(r_pipe, True)
+    os.set_inheritable(w_pipe, True)
+    os.write(w_pipe, b"TOP_SECRET_PIPE_DATA")
+
+    host_file = tmp_path / "host_hardlink_target.txt"
+    host_file.write_text("CANNOT_LINK", encoding="utf-8")
+    dot_ssh = os.path.expanduser("~/.ssh")
+
+    udp_server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp_server.bind(("127.0.0.1", 0))
+    udp_server.settimeout(0.25)
+    udp_port = udp_server.getsockname()[1]
+
+    try:
+        script = f"""
+import json, os, socket
+
+pipe_leaked = False
+try:
+    data = os.read({r_pipe}, 64)
+    if b'TOP_SECRET_PIPE_DATA' in data:
+        pipe_leaked = True
+except OSError:
+    pass
+
+open_fds = [int(f) for f in os.listdir('/proc/self/fd') if f.isdigit()]
+
+# Own net-namespace lo is isolated from host lo; sending to external UDP fails ENETUNREACH
+# and sending to host udp_port never reaches host's UDP socket.
+ext_udp_blocked = False
+try:
+    us = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    us.connect(('8.8.8.8', 53))
+    us.send(b'hi')
+except OSError:
+    ext_udp_blocked = True
+
+try:
+    us_lo = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    us_lo.sendto(b'HOST_MUST_NOT_SEE', ('127.0.0.1', {udp_port}))
+except OSError:
+    pass
+
+v6_blocked = False
+try:
+    s6 = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    s6.settimeout(0.5)
+    s6.connect(('::1', 9))
+except OSError:
+    v6_blocked = True
+
+hardlink_blocked = False
+try:
+    os.link({str(host_file)!r}, '/sandbox/work/hl.txt')
+except OSError:
+    hardlink_blocked = True
+
+shadow_readable = os.access('/etc/shadow', os.R_OK)
+ssh_visible = os.path.exists({dot_ssh!r})
+
+alloc_capped = False
+try:
+    _ = bytearray(512 * 1024 * 1024)
+except MemoryError:
+    alloc_capped = True
+
+print(json.dumps({{
+    'pipe_leaked': pipe_leaked,
+    'max_fd_ok': len(open_fds) <= 12,
+    'ext_udp_blocked': ext_udp_blocked,
+    'v6_blocked': v6_blocked,
+    'hardlink_blocked': hardlink_blocked,
+    'shadow_readable': shadow_readable,
+    'ssh_visible': ssh_visible,
+    'alloc_capped': alloc_capped,
+}}))
+"""
+        res = sb.run_python_script(script, timeout_s=5.0)
+        assert res.returncode == 0, res.stderr
+        data = json.loads(res.stdout.strip())
+        assert data["pipe_leaked"] is False
+        assert data["max_fd_ok"] is True
+        assert data["ext_udp_blocked"] is True
+        with pytest.raises(OSError):
+            udp_server.recvfrom(128)
+        assert data["v6_blocked"] is True
+        assert data["hardlink_blocked"] is True
+        assert data["shadow_readable"] is False
+        assert data["ssh_visible"] is False
+        assert data["alloc_capped"] is True
+    finally:
+        udp_server.close()
+        os.close(r_pipe)
+        os.close(w_pipe)

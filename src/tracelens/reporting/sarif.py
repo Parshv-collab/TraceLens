@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from tracelens.contracts import (
+    PLATFORM_VERSION,
     CorrelatedReport,
     EvidenceKind,
     InvestigationResult,
-    PLATFORM_VERSION,
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
@@ -147,6 +147,16 @@ def render_sarif(
         clean_unc = [policy.redact_text(u) for u in f.uncertainty_reasons]
         epi_val = f.epistemic_status.value if f.epistemic_status is not None else None
 
+        sv_props: dict[str, Any] = {}
+        if f.semantic_verdict is not None:
+            sv_props["analysisTier"] = f.semantic_verdict.analysis_tier
+            sv_props["inputOrigin"] = (
+                f.semantic_verdict.input_origin.value
+                if f.semantic_verdict.input_origin is not None
+                else None
+            )
+            sv_props["contractViolated"] = f.semantic_verdict.contract_violated
+
         res_obj: dict[str, Any] = {
             "ruleId": rule_id,
             "level": lvl,
@@ -159,6 +169,7 @@ def render_sarif(
                 "confidence": f.confidence,
                 "uncertaintyReasons": clean_unc,
                 "relatedEvidenceIds": list(f.related_evidence_ids),
+                **sv_props,
             },
         }
         if loc:

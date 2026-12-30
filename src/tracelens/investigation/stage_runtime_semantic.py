@@ -16,6 +16,8 @@ from tracelens.runtime.compare import compare_runs
 from tracelens.runtime.domain_miner import mine_domain_assumptions
 from tracelens.runtime.history import execution_record_from_dict, load_runs, save_run
 from tracelens.runtime.tracer import run_traced
+from tracelens.sandbox import OsSandbox
+from tracelens.semantic.diff_runner import compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.source.ast_diff import diff_ast_sources
 from tracelens.source.git_scope import get_file_at_revision, is_test_file
@@ -90,6 +92,7 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
     if ctx.hist is None:
         return
     head_sha = (ctx.hist.get("head_metadata") or {}).get("sha")
+    sb = OsSandbox()
     for ed in ctx.hist.get("expression_diffs", ()):
         fpath = str(ed.get("file", ""))
         sym_new = ed.get("symbol_new") or ed.get("symbol_old")
@@ -105,6 +108,14 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
             sym_old = ed.get("symbol_old") or sym_new
             if sym_old in o_calls and sym_new in n_calls:
                 refined = compare_functions(o_calls[sym_old][2], n_calls[sym_new][2], assumptions=mined_dom)
+                if (
+                    refined.status == VerdictStatus.UNSUPPORTED
+                    and sym_old == sym_new
+                    and "." not in str(sym_new)
+                ):
+                    refined = compare_callables_sandboxed(
+                        o_file_src, n_file_src, func_name=str(sym_new), assumptions=mined_dom, sandbox=sb
+                    )
                 if verdict.status in (VerdictStatus.UNKNOWN, VerdictStatus.UNSUPPORTED) and refined.status in (
                     VerdictStatus.EQUIVALENT,
                     VerdictStatus.DIFFERENT,
@@ -117,6 +128,7 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
 
 
 def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
+    sb = OsSandbox()
     for rel_p in sorted(ctx.changed_map):
         old_p = ctx.reverse_renames.get(rel_p, rel_p)
         o_txt, n_txt = ctx.old_tree_files.get(old_p), ctx.new_tree_files.get(rel_p)
@@ -131,6 +143,14 @@ def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
                 continue
             dom = lookup_mined_domain(ctx.mined_domains, rel_p, edit.symbol_new)
             verdict = compare_functions(o_calls[edit.symbol_old][2], n_calls[edit.symbol_new][2], assumptions=dom)
+            if (
+                verdict.status == VerdictStatus.UNSUPPORTED
+                and edit.symbol_old == edit.symbol_new
+                and "." not in edit.symbol_new
+            ):
+                verdict = compare_callables_sandboxed(
+                    o_txt, n_txt, func_name=edit.symbol_new, assumptions=dom, sandbox=sb
+                )
             ln_new = n_calls[edit.symbol_new][0]
             ctx.semantic_verdicts.append(verdict)
             ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": ln_new})
@@ -205,7 +225,12 @@ def run_semantic_history_stage(ctx: InvestigationContext) -> None:
     diff_fn = ctx.hooks.get("analyze_commit_diff", analyze_commit_diff)
     if ctx.is_git and ctx.base_rev != ctx.head_rev:
         try:
-            ctx.hist = diff_fn(ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src)
+            if diff_fn is analyze_commit_diff:
+                ctx.hist = diff_fn(
+                    ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src, allow_sandbox_fallback=True
+                )
+            else:
+                ctx.hist = diff_fn(ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src)
         except RuntimeError as exc:
             ctx.extra_limitations.append(f"Historical commit diff failed ({exc}).")
             ctx.hist = None

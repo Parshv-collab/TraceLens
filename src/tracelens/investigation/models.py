@@ -13,6 +13,7 @@ from tracelens.contracts import (
     EpistemicStatus,
     EvidenceEdge,
     EvidenceNode,
+    InputOrigin,
     ReplayOutcome,
     SemanticVerdict,
     TimelineEntry,
@@ -67,6 +68,12 @@ def semantic_verdict_from_dict(raw: dict[str, Any]) -> SemanticVerdict:
             error=ro_raw.get("error"),
         )
 
+    io_raw = raw.get("input_origin")
+    try:
+        input_origin = io_raw if isinstance(io_raw, InputOrigin) else (InputOrigin(str(io_raw)) if io_raw is not None else None)
+    except ValueError:
+        input_origin = None
+    cv_raw = raw.get("contract_violated")
     return SemanticVerdict(
         expr_old=str(raw.get("expr_old", "")),
         expr_new=str(raw.get("expr_new", "")),
@@ -84,6 +91,9 @@ def semantic_verdict_from_dict(raw: dict[str, Any]) -> SemanticVerdict:
         path_count=int(raw.get("path_count", 0) or 0),
         exceptions_modelled=bool(raw.get("exceptions_modelled", False)),
         evidence_id=raw.get("evidence_id"),
+        input_origin=input_origin,
+        analysis_tier=str(raw.get("analysis_tier", "tier1_static")),
+        contract_violated=bool(cv_raw) if cv_raw is not None else None,
     )
 
 

@@ -13,7 +13,7 @@ from tracelens.semantic.cfg_eval import eval_func_ast
 from tracelens.semantic.cfg_lifter import lift_function_cfg_detailed
 from tracelens.semantic.cfg_models import LiftedCfgDetails
 from tracelens.semantic.cfg_z3 import try_z3_cfg_solve
-from tracelens.semantic.engine import format_domain_summary, make_semantic_evidence_id
+from tracelens.semantic.engine import format_domain_summary, infer_witness_origin, make_semantic_evidence_id
 from tracelens.semantic.grammar import (
     ExpressionSyntaxError,
     UnsupportedConstructError,
@@ -49,6 +49,7 @@ def _mk_verdict(
         verified_witness=witness, replay_outcome=replay, domain_summary=meta.dom_summary,
         path_count=meta.path_count, exceptions_modelled=meta.exc_modelled,
         evidence_id=make_semantic_evidence_id(meta.old_src, meta.new_src, status),
+        input_origin=infer_witness_origin(meta.dom, witness) if status == VerdictStatus.DIFFERENT else None,
     )
 
 
