@@ -119,7 +119,10 @@ def _record_one_impact(
     elif rel == CallerRelationshipKind.ACTUAL_INVOCATION.value:
         consequences.append(f"Invoked & absorbed in {csym}{qual_note}; {c.get('unaffected_scope')}")
     elif rel == CallerRelationshipKind.POSSIBLE_INVOCATION.value:
-        consequences.append(f"Potential call site {csym} ({c.get('inversion_status')})")
+        if str(c.get("propagation_status", "")) == PropagationEpistemic.PROVEN.value:
+            consequences.append(f"Formally proved unreachable in {csym}: {c.get('unaffected_scope')}")
+        else:
+            consequences.append(f"Potential call site {csym} ({c.get('inversion_status')})")
     elif rel == CallerRelationshipKind.STATIC_REFERENCE.value:
         consequences.append(f"Static reference in {csym}")
     for u_txt in (c.get("uncertainty"), c.get("unaffected_scope")):
@@ -227,18 +230,25 @@ def _append_prop_findings(
         rep = raw_rep if isinstance(raw_rep, dict) else (raw_rep.to_dict() if isinstance(raw_rep, PropagationReport) else _as_dict(raw_rep))
         rsym = str(rep.get("root_symbol") or "")
         for c_idx, imp in enumerate(rep.get("caller_impacts") or ()):
-            if str(imp.get("propagation_status", "")) != PropagationEpistemic.EXPERIMENTALLY_OBSERVED.value:
+            pstat = str(imp.get("propagation_status", ""))
+            if pstat not in (PropagationEpistemic.EXPERIMENTALLY_OBSERVED.value, PropagationEpistemic.PROVEN.value):
                 continue
             pid = _ev_id("F", {"kind": "caller_propagation", "r_idx": r_idx, "c_idx": c_idx, "root": rsym, "caller": imp.get("caller_symbol")})
             node = node_by_id.get(pid)
             if node is None:
                 continue
             rel = str(imp.get("relationship", ""))
+            ev_kind = EvidenceKind.SOLVER_RESULT if pstat == PropagationEpistemic.PROVEN.value else EvidenceKind.VERIFIED_OBSERVATION
+            sum_txt = (
+                f"{rsym} -> {imp.get('caller_symbol')}: {imp.get('unaffected_scope')}"
+                if pstat == PropagationEpistemic.PROVEN.value
+                else f"{rsym} -> {imp.get('caller_symbol')}: {imp.get('expected_outcome')} vs {imp.get('observed_outcome')}"
+            )
             out.append(
                 CorrelatedFinding(
-                    finding_id=next_id_fn("PROP"), evidence_kind=EvidenceKind.VERIFIED_OBSERVATION,
+                    finding_id=next_id_fn("PROP"), evidence_kind=ev_kind,
                     title=f"Caller propagation ({rel}): {imp.get('caller_symbol', '?')}",
-                    summary=policy.redact_text(f"{rsym} -> {imp.get('caller_symbol')}: {imp.get('expected_outcome')} vs {imp.get('observed_outcome')}"),
+                    summary=policy.redact_text(sum_txt),
                     file=imp.get("caller_file"), lineno=imp.get("caller_lineno"), details=redact_preserving_schema(imp, policy),
                     evidence_id=pid, epistemic_status=node.epistemic_status,
                     confidence=node.confidence, uncertainty_reasons=node.uncertainty, related_evidence_ids=adj_fn(pid),

@@ -29,6 +29,8 @@ def _epistemic_for_impact(imp: dict[str, Any]) -> tuple[EpistemicStatus, str, tu
         unc.append(str(imp["unaffected_scope"]))
     if imp.get("uncertainty"):
         unc.append(str(imp["uncertainty"]))
+    if pstat == PropagationEpistemic.PROVEN.value:
+        return EpistemicStatus.SOLVER_DERIVED, "high", tuple(unc or ["Scoped formal proof within modelled domain only."])
     if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE.value and pstat == PropagationEpistemic.EXPERIMENTALLY_OBSERVED.value:
         return EpistemicStatus.INDEPENDENTLY_VERIFIED, "high", tuple(unc)
     if rel == CallerRelationshipKind.ACTUAL_INVOCATION.value and pstat == PropagationEpistemic.EXPERIMENTALLY_OBSERVED.value:

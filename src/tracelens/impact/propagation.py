@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -56,16 +55,16 @@ def _blocked_rec(
 def _static_or_blocked_record(
     base_args: dict[str, Any], dual: DualCallSiteAnalysis, sandbox: OsSandbox,
     eff_prof: FunctionEffectProfile, active_witness: dict[str, Any] | None, *,
-    allow_sandbox_exec: bool, extra_diag: dict[str, Any] | None = None,
+    allow_sandbox_exec: bool, extra_diag: dict[str, Any] | None = None, proof_ctx: dict[str, Any] | None = None,
 ) -> CallerImpactRecord | None:
     cs = dual.combined
-    if cs.constant_mismatch and not cs.caught_in_try:
-        return _blocked_rec(base_args, cs, PropagationEpistemic.INFERRED, scope=f"constant_call_args_unreachable_for_witness:{json.dumps(active_witness)} (static check only; other paths untested)", extra_diag=extra_diag)
     if eff_prof.has_blocking_sinks:
         sink_desc = eff_prof.format_chains(set(BLOCKING_EFFECT_KINDS))
         return _blocked_rec(base_args, cs, PropagationEpistemic.UNSUPPORTED, origin=InputOrigin.UNEXECUTABLE, unc=f"External/import/dynamic side-effect sink detected ({sink_desc}); caller execution skipped.", extra_diag=extra_diag)
-    if cs.exhaustive_unreachable and not cs.caught_in_try:
-        return _blocked_rec(base_args, cs, PropagationEpistemic.INFERRED, scope=f"all_modeled_call_sites_unreachable_for_witness:{json.dumps(active_witness)} (exhaustive static CFG/Z3 check; deferred to P4)", extra_diag=extra_diag)
+    if (cs.exhaustive_unreachable or cs.constant_mismatch) and not cs.caught_in_try and not dual.candidates:
+        from tracelens.impact.propagation_proof import evaluate_p4_blocked_gate
+        epi, scope, unc, diag = evaluate_p4_blocked_gate(dual, eff_prof, active_witness, extra_diag, proof_ctx)
+        return _blocked_rec(base_args, cs, epi, scope=scope, unc=unc, extra_diag=diag)
     if not dual.candidates:
         if cs.inversion_status == "unsupported_construct":
             return _blocked_rec(base_args, cs, PropagationEpistemic.UNSUPPORTED, origin=InputOrigin.UNEXECUTABLE, unc=f"Caller invocation unsupported ({cs.arg_mapping_summary}).", extra_diag=extra_diag)
@@ -167,7 +166,9 @@ def _prepare_wave_slot(
     old_tree, new_tree = slot_ctx["old_tree"], slot_ctx["new_tree"]
     eff_prof = analyze_caller_effects_pair(caller_sym, old_tree, new_tree, graph, ext_intel, slot_ctx["old_eff"], slot_ctx["new_eff"], old_graph=slot_ctx["old_graph"], old_ext_intel=slot_ctx["old_ext_intel"], old_caller_sym=old_csym)
     dual = analyze_caller_pair(caller_sym=caller_sym, caller_file=c_info.file, callee_sym=callee_sym, callee_file=callee_file, old_tree=old_tree, new_tree=new_tree, old_eff=slot_ctx["old_eff"], new_eff=slot_ctx["new_eff"], old_target=old_t, new_target=new_t, old_callee_file=old_efile, old_caller_file=old_cfile, old_caller_sym=old_csym, old_callee_sym=old_eesym, dom=dom, runtime_seeds=c_new_seeds, old_runtime_seeds=c_old_seeds)
-    blocked = _static_or_blocked_record(base_args, dual, slot_ctx["sandbox"], eff_prof, slot_ctx["chain_w"].get(callee_sym), allow_sandbox_exec=allow_sandbox_exec, extra_diag=extra_d)
+    from tracelens.impact.propagation_proof import make_proof_ctx
+    proof_ctx = make_proof_ctx(slot_ctx, dom, old_tree, new_tree, old_cfile, c_info.file, old_efile, callee_file, old_csym, caller_sym, old_eesym, callee_sym)
+    blocked = _static_or_blocked_record(base_args, dual, slot_ctx["sandbox"], eff_prof, slot_ctx["chain_w"].get(callee_sym), allow_sandbox_exec=allow_sandbox_exec, extra_diag=extra_d, proof_ctx=proof_ctx)
     if blocked is not None:
         return blocked, [], []
     jobs, metas = _build_slot_jobs(root_idx, slot_idx, dual, c_info.file, caller_qual, caller_short, old_cfile, callee_short, root_short, old_tree, new_tree, base_args, caller_sym, slot_ctx, eff_prof, extra_d)
@@ -265,6 +266,7 @@ def _resolve_snapshot_context(
         "old_tree": old_tree, "new_tree": new_tree, "old_eff": RepoEffectIndex(old_tree), "new_eff": RepoEffectIndex(new_tree),
         "sandbox": sandbox or OsSandbox(), "reverse_renames": rev_ren, "runtime_seeds": runtime_seeds,
         "old_runtime_seeds": old_runtime_seeds, "seed_conflicts": seed_conflicts,
+        "base_rev": base_rev, "head_rev": head_rev,
     }
 
 
