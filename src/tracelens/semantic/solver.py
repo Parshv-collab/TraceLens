@@ -287,6 +287,10 @@ def candidate_values_for_var(
     return ([None, *vals], False, True) if (vtype is None and has_none) else (vals, False, True)
 
 
+Z3_SUPPORTED_BINOPS = (ast.Add, ast.Sub, ast.Mult)
+Z3_SUPPORTED_UNARYOPS = (ast.Not, ast.UAdd, ast.USub)
+
+
 def ast_to_z3(
     node: ast.AST,
     z3_vars: dict[str, Any],
@@ -310,6 +314,8 @@ def ast_to_z3(
             raise ValueError(f"Unknown Z3 var {node.id}")
         return z3_vars[node.id]
     if isinstance(node, ast.UnaryOp):
+        if not isinstance(node.op, Z3_SUPPORTED_UNARYOPS):
+            raise ValueError(f"Unsupported unary operator for Z3: {type(node.op).__name__}")
         inner = ast_to_z3(node.operand, z3_vars, z3, ctx=ctx)
         if isinstance(node.op, ast.Not):
             if z3.is_bool(inner):
@@ -320,7 +326,9 @@ def ast_to_z3(
         if z3.is_string(inner):
             raise ValueError("Unary +/- on str")
         i_int = z3.If(inner, 1, 0) if z3.is_bool(inner) else inner
-        return i_int if isinstance(node.op, ast.UAdd) else -i_int
+        if isinstance(node.op, ast.UAdd):
+            return i_int
+        return -i_int
     if isinstance(node, ast.BinOp):
         l, r = ast_to_z3(node.left, z3_vars, z3, ctx=ctx), ast_to_z3(node.right, z3_vars, z3, ctx=ctx)
         if isinstance(node.op, ast.Add) and z3.is_string(l) and z3.is_string(r):
@@ -348,8 +356,8 @@ def ast_to_z3(
                 raise ValueError("String mult bound too large for Z3")
         if z3.is_string(l) or z3.is_string(r):
             raise ValueError("Mixed or unsupported str BinOp for Z3")
-        if isinstance(node.op, (ast.FloorDiv, ast.Mod)):
-            raise ValueError("FloorDiv/Mod deferred from Z3")
+        if not isinstance(node.op, Z3_SUPPORTED_BINOPS):
+            raise ValueError(f"Unsupported binary operator for Z3: {type(node.op).__name__}")
         li = z3.If(l, 1, 0) if z3.is_bool(l) else l
         ri = z3.If(r, 1, 0) if z3.is_bool(r) else r
         if isinstance(node.op, ast.Add):
@@ -462,7 +470,9 @@ def ast_to_z3(
             return li >= ri
         if isinstance(op, ast.Eq):
             return li == ri
-        return li != ri
+        if isinstance(op, ast.NotEq):
+            return li != ri
+        raise ValueError(f"Unsupported compare operator for Z3: {type(op).__name__}")
     raise ValueError("Unsupported for Z3")
 
 

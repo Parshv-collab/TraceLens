@@ -214,6 +214,7 @@ def build_proof_certificate(
     *, revisions: dict[str, Any], identities: dict[str, Any], call_sites: list[dict[str, Any]],
     assumptions: dict[str, Any], semantic_exprs: dict[str, Any], obligations: list[dict[str, Any]],
     exclusions: list[str], proven: bool, max_queries: int, alt_cand: dict[str, Any] | None,
+    site_sorts: dict[str, dict[str, str]] | None = None, max_loop_iters: int = 4, max_paths: int = 16,
 ) -> dict[str, Any]:
     """Assemble an auditable P4 proof certificate dictionary."""
     return {
@@ -228,6 +229,8 @@ def build_proof_certificate(
         "solver_config": {
             "engine": "z3", "version": z3_version_string(), "timeout_ms": 500,
             "fresh_context": True, "max_queries": max_queries,
+            "max_loop_iters": max_loop_iters, "max_paths": max_paths,
+            "site_sorts": site_sorts or {},
         },
         "obligations": obligations,
         "exclusions": list(dict.fromkeys(exclusions)),

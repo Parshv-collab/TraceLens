@@ -71,9 +71,18 @@ def test_p4_proven_when_full_divergence_predicate_unsat_and_auditable_cert(tmp_p
     assert cert["source_identities"]["old_caller_sym"] == "wrap:guard_only"
     assert cert["source_identities"]["new_caller_sym"] == "wrap:guard_only"
     assert len(cert["call_sites"]) == 2
+    assert len(cert["source_identities"]["old_caller_sha256"]) == 64
+    assert len(cert["source_identities"]["new_caller_sha256"]) == 64
+    assert len(cert["source_identities"]["old_callee_sha256"]) == 64
+    assert len(cert["source_identities"]["new_callee_sha256"]) == 64
+    assert cert["source_identities"]["old_callee_file"] == "core.py"
+    assert cert["source_identities"]["new_callee_file"] == "core.py"
     assert cert["assumptions"]["var_types"] == {"a": "int", "x": "int"}
     assert cert["semantic_expressions"]["expr_old"] == "x + 1 if x >= 10 else x"
-    assert cert["solver_config"]["engine"] == "z3" and cert["solver_config"]["fresh_context"] is True
+    sc = cert["solver_config"]
+    assert sc["engine"] == "z3" and sc["fresh_context"] is True
+    assert sc["max_loop_iters"] == 4 and sc["max_paths"] == 16
+    assert sc["site_sorts"]["old"]["a"] == "int" and sc["site_sorts"]["new"]["a"] == "int"
     assert "complete_caller_equivalence_not_claimed" in cert["exclusions"]
     assert all(o["discharged"] for o in cert["obligations"])
 
@@ -251,3 +260,124 @@ def test_p4_sandbox_multi_probe_remains_experimentally_observed(tmp_path: Path) 
     rec = by_sym["wrap:f"]
     assert rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE
     assert rec.propagation_status == PropagationEpistemic.EXPERIMENTALLY_OBSERVED
+
+
+@pytest.mark.parametrize(
+    "op_label,expr_old,expr_new,witness",
+    [
+        ("div", "(x + 1) / 2", "(x + 1) * 2", {"x": 1}),
+        ("pow", "1 + (x ** 2)", "1 + (x * 2)", {"x": -1}),
+        ("bitand", "(x & 1) + 0", "(x * 1) + 0", {"x": 2}),
+        ("bitor", "x | 1", "x * 1", {"x": 2}),
+        ("bitxor", "x ^ 2", "x * 2", {"x": 1}),
+        ("lshift", "x << 1", "x * 1", {"x": 2}),
+        ("rshift", "x >> 1", "x * 1", {"x": 2}),
+        ("matmul", "x @ 2", "x * 2", {"x": 2}),
+        ("invert", "~x", "-x", {"x": 0}),
+    ],
+)
+def test_p4_rejects_all_unsupported_z3_operators_and_ast_to_z3_direct(
+    tmp_path: Path, op_label: str, expr_old: str, expr_new: str, witness: dict[str, int],
+) -> None:
+    """Unsupported operators must never fall through to * or - in ast_to_z3 or P4."""
+    import ast
+
+    from tracelens.semantic.solver import ast_to_z3
+
+    z3 = pytest.importorskip("z3")
+    with pytest.raises(ValueError, match="Unsupported"):
+        ast_to_z3(ast.parse(expr_old, mode="eval").body, {"x": z3.Int("x")}, z3)
+
+    old_files = {
+        "core.py": "def callee(x: int) -> int:\n    return 0\n",
+        "wrap.py": "from core import callee\ndef f(a: int) -> int:\n    return callee(5)\n",
+    }
+    new_files = {**old_files, "core.py": "def callee(x: int) -> int:\n    return 1\n"}
+    verdict = SemanticVerdict(
+        expr_old=expr_old, expr_new=expr_new, status=VerdictStatus.DIFFERENT,
+        reason=op_label, assumptions=DomainAssumption(var_types={"a": "int", "x": "int"}),
+        verified_witness=witness,
+    )
+    rec = _run_prop(tmp_path, old_files, new_files, verdict)["wrap:f"]
+    assert rec.propagation_status != PropagationEpistemic.PROVEN
+
+
+def test_p4_rejects_unsupported_operator_only_on_one_side_or_nested(tmp_path: Path) -> None:
+    old_files = {
+        "core.py": "def callee(x: int) -> int:\n    return x + 1\n",
+        "wrap.py": "from core import callee\ndef f(a: int) -> int:\n    return callee(5)\n",
+    }
+    new_files = {**old_files, "core.py": "def callee(x: int) -> int:\n    return (x + 1) ** 2\n"}
+    verdict = SemanticVerdict(
+        expr_old="x + 1", expr_new="(x + 1) ** 2", status=VerdictStatus.DIFFERENT,
+        reason="nested pow in new", assumptions=DomainAssumption(var_types={"a": "int", "x": "int"}),
+        verified_witness={"x": 2},
+    )
+    rec = _run_prop(tmp_path, old_files, new_files, verdict)["wrap:f"]
+    assert rec.propagation_status != PropagationEpistemic.PROVEN
+
+
+@pytest.mark.parametrize(
+    "caller_def",
+    [
+        "def f(a: int, dv: int = callee(10)) -> int:\n    if a < 10:\n        return callee(a)\n    return dv\n",
+        "def f(a: int, *, dv: int = callee(10)) -> int:\n    if a < 10:\n        return callee(a)\n    return dv\n",
+        "def dec(x):\n    return lambda fn: fn\n@dec(callee(10))\ndef f(a: int) -> int:\n    if a < 10:\n        return callee(a)\n    return 0\n",
+    ],
+)
+def test_p4_refuses_proven_on_default_arg_and_decorator_calls(tmp_path: Path, caller_def: str) -> None:
+    old_files = {
+        "core.py": "def callee(x: int) -> int:\n    return x + 1 if x >= 10 else x\n",
+        "wrap.py": f"from core import callee\n{caller_def}",
+    }
+    new_files = {**old_files, "core.py": "def callee(x: int) -> int:\n    return x + 2 if x >= 10 else x\n"}
+    verdict = SemanticVerdict(
+        expr_old="x + 1 if x >= 10 else x", expr_new="x + 2 if x >= 10 else x",
+        status=VerdictStatus.DIFFERENT, reason="def/dec",
+        assumptions=DomainAssumption(var_types={"a": "int", "x": "int"}),
+        verified_witness={"x": 10},
+    )
+    rec = _run_prop(tmp_path, old_files, new_files, verdict)["wrap:f"]
+    assert rec.propagation_status != PropagationEpistemic.PROVEN
+
+
+def test_p4_refuses_proven_on_annotation_only_caller_parameter(tmp_path: Path) -> None:
+    old_files = {
+        "core.py": "def callee(x: int) -> int:\n    return x + 1 if x >= 10 else x\n",
+        "wrap.py": "from core import callee\ndef f(a: int) -> int:\n    if a < 10:\n        return callee(a)\n    return 0\n",
+    }
+    new_files = {**old_files, "core.py": "def callee(x: int) -> int:\n    return x + 2 if x >= 10 else x\n"}
+    # Deliberately omit `a` from DomainAssumption.var_types
+    verdict = SemanticVerdict(
+        expr_old="x + 1 if x >= 10 else x", expr_new="x + 2 if x >= 10 else x",
+        status=VerdictStatus.DIFFERENT, reason="annotation only",
+        assumptions=DomainAssumption(var_types={"x": "int"}),
+        verified_witness={"x": 10},
+    )
+    rec = _run_prop(tmp_path, old_files, new_files, verdict)["wrap:f"]
+    assert rec.propagation_status == PropagationEpistemic.INFERRED
+    cert = rec.inversion_diagnostics["proof_certificate"]
+    assert cert["proven"] is False
+    assert any("annotation_only_domain_not_enforced:a:int" in ex for ex in cert["exclusions"])
+
+
+def test_p4_refuses_proven_when_one_of_multiple_call_sites_is_reachable(tmp_path: Path) -> None:
+    old_files = {
+        "core.py": "def callee(x: int) -> int:\n    return x + 1 if x >= 10 else x\n",
+        "wrap.py": (
+            "from core import callee\n"
+            "def f(a: int) -> int:\n"
+            "    if a < 10:\n        return callee(a)\n"
+            "    if a >= 20:\n        return callee(a)\n"
+            "    return 0\n"
+        ),
+    }
+    new_files = {**old_files, "core.py": "def callee(x: int) -> int:\n    return x + 2 if x >= 10 else x\n"}
+    verdict = SemanticVerdict(
+        expr_old="x + 1 if x >= 10 else x", expr_new="x + 2 if x >= 10 else x",
+        status=VerdictStatus.DIFFERENT, reason="multi site",
+        assumptions=DomainAssumption(var_types={"a": "int", "x": "int"}),
+        verified_witness={"x": 10},
+    )
+    rec = _run_prop(tmp_path, old_files, new_files, verdict)["wrap:f"]
+    assert rec.propagation_status != PropagationEpistemic.PROVEN

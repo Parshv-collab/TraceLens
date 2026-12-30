@@ -37,7 +37,7 @@ class ProofEvaluationResult:
 
 
 def _sha256_text(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()[:16]
+    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
 
 def _check_cfg_completeness(
@@ -141,8 +141,9 @@ def _check_domain_obligation(
         if p in dom.var_types:
             continue
         if p in ann_map:
-            param_sources[p] = f"python_annotation:{ann_map[p]}"
-            extra_exclusions.append("caller_parameter_types_from_annotations_assumed_enforced")
+            param_sources[p] = f"python_annotation_unenforced:{ann_map[p]}"
+            extra_exclusions.append("caller_parameter_types_from_annotations_not_enforced_at_runtime")
+            issues.append(f"annotation_only_domain_not_enforced:{p}:{ann_map[p]}")
         else:
             issues.append(f"unconstrained_domain_for_param:{p}")
     ob = {"obligation_id": "domain_assumption_explicit", "side": "both", "kind": "domain_explicitness", "discharged": not issues, "z3_status": "n/a", "detail": "explicit_domain" if not issues else "; ".join(issues)}
@@ -201,6 +202,31 @@ def _finalize_proof_result(
     return ProofEvaluationResult(PropagationEpistemic.INFERRED, scope, f"Formal proof refused ({failed_txt}).", cert, None)
 
 
+def _assemble_proof_cert(
+    *, base_rev: str | None, head_rev: str | None, old_caller_file: str, new_caller_file: str,
+    old_caller_sym: str, new_caller_sym: str, old_src: str, new_src: str,
+    old_callee_file: str, new_callee_file: str, old_callee_sym: str, new_callee_sym: str,
+    old_callee_src: str, new_callee_src: str, ctx: dict[str, Any], dom: DomainAssumption,
+    param_sources: dict[str, str], sv: SemanticVerdict, obligations: list[dict[str, Any]],
+    exclusions: list[str], proven: bool, max_queries: int, alt_cand: dict[str, Any] | None,
+    site_sorts: dict[str, dict[str, str]],
+) -> dict[str, Any]:
+    identities = {
+        "old_caller_file": old_caller_file, "old_caller_sym": old_caller_sym, "old_caller_sha256": _sha256_text(old_src),
+        "new_caller_file": new_caller_file, "new_caller_sym": new_caller_sym, "new_caller_sha256": _sha256_text(new_src),
+        "old_callee_file": old_callee_file or old_callee_sym.split(":", 1)[0], "old_callee_sym": old_callee_sym, "old_callee_sha256": _sha256_text(old_callee_src),
+        "new_callee_file": new_callee_file or new_callee_sym.split(":", 1)[0], "new_callee_sym": new_callee_sym, "new_callee_sha256": _sha256_text(new_callee_src),
+    }
+    return build_proof_certificate(
+        revisions={"base_rev": base_rev, "head_rev": head_rev}, identities=identities,
+        call_sites=[*serialize_proof_sites("old", ctx["old_cfg"]), *serialize_proof_sites("new", ctx["new_cfg"])],
+        assumptions={"modelled_domain": dom.modelled_domain, "var_types": dict(dom.var_types), "int_bounds": dom.int_bounds, "allow_str_container": dom.allow_str_container, "parameter_sources": param_sources},
+        semantic_exprs={"expr_old": sv.expr_old, "expr_new": sv.expr_new, "normalized_old": sv.normalized_old, "normalized_new": sv.normalized_new},
+        obligations=obligations, exclusions=exclusions, proven=proven, max_queries=max_queries, alt_cand=alt_cand,
+        site_sorts=site_sorts, max_loop_iters=4, max_paths=16,
+    )
+
+
 def evaluate_unreachability_proof(
     *, sv: SemanticVerdict, dual: DualCallSiteAnalysis, eff_prof: FunctionEffectProfile,
     active_witness: dict[str, Any] | None, dom: DomainAssumption,
@@ -208,6 +234,7 @@ def evaluate_unreachability_proof(
     old_caller_file: str, new_caller_file: str, old_callee_sym: str, new_callee_sym: str,
     old_callee_src: str, new_callee_src: str, old_tree: dict[str, str], new_tree: dict[str, str],
     old_eff: RepoEffectIndex, new_eff: RepoEffectIndex,
+    old_callee_file: str = "", new_callee_file: str = "",
     base_rev: str | None = None, head_rev: str | None = None, max_queries: int = 8,
 ) -> ProofEvaluationResult:
     """Evaluate formal P4 proof obligations before emitting PropagationEpistemic.PROVEN."""
@@ -222,23 +249,15 @@ def evaluate_unreachability_proof(
     obligations.append(dom_ob)
     eo_ast, en_ast, expr_err = parse_semantic_expressions((sv.normalized_old or sv.expr_old or "").strip(), (sv.normalized_new or sv.expr_new or "").strip())
     obligations.append({"obligation_id": "callee_semantic_expressions", "side": "both", "kind": "callee_z3_model", "discharged": not expr_err, "z3_status": "n/a", "detail": "valid_z3_expressions" if not expr_err else expr_err})
-    alt_cand: dict[str, Any] | None = None
+    alt_cand, site_sorts = None, {}
     if ctx["dual_ok"] and ctx["old_cfg"] and ctx["new_cfg"] and eo_ast is not None and en_ast is not None:
-        o_obs, o_alt, _ = check_cfg_divergence_obligations(side="old", cfg=ctx["old_cfg"], fn=ctx["old_fn"], caller_sig=ctx["old_sig"], old_expr=eo_ast, new_expr=en_ast, old_callee_sig=ctx["old_csig"], new_callee_sig=ctx["new_csig"], dom=dom)
-        n_obs, n_alt, _ = check_cfg_divergence_obligations(side="new", cfg=ctx["new_cfg"], fn=ctx["new_fn"], caller_sig=ctx["new_sig"], old_expr=eo_ast, new_expr=en_ast, old_callee_sig=ctx["old_csig"], new_callee_sig=ctx["new_csig"], dom=dom)
+        o_obs, o_alt, o_sorts = check_cfg_divergence_obligations(side="old", cfg=ctx["old_cfg"], fn=ctx["old_fn"], caller_sig=ctx["old_sig"], old_expr=eo_ast, new_expr=en_ast, old_callee_sig=ctx["old_csig"], new_callee_sig=ctx["new_csig"], dom=dom)
+        n_obs, n_alt, n_sorts = check_cfg_divergence_obligations(side="new", cfg=ctx["new_cfg"], fn=ctx["new_fn"], caller_sig=ctx["new_sig"], old_expr=eo_ast, new_expr=en_ast, old_callee_sig=ctx["old_csig"], new_callee_sig=ctx["new_csig"], dom=dom)
         obligations.extend([*o_obs, *n_obs])
-        alt_cand = n_alt or o_alt
-    has_site_ob = any(o["kind"] in ("site_divergence_unsat", "dead_branch_unreachable") for o in obligations)
-    proven = ctx["dual_ok"] and has_site_ob and all(o["discharged"] for o in obligations)
+        site_sorts, alt_cand = {"old": o_sorts, "new": n_sorts}, (n_alt or o_alt)
+    proven = ctx["dual_ok"] and any(o["kind"] in ("site_divergence_unsat", "dead_branch_unreachable") for o in obligations) and all(o["discharged"] for o in obligations)
     exclusions = ["complete_caller_equivalence_not_claimed", "modeled_domain_assumptions_only", *dom_exclusions] + ([f"failed:{o['obligation_id']}:{o['detail']}" for o in obligations if not o["discharged"]] if not proven else [])
-    cert = build_proof_certificate(
-        revisions={"base_rev": base_rev, "head_rev": head_rev},
-        identities={"old_caller_file": old_caller_file, "old_caller_sym": old_caller_sym, "old_caller_sha256": _sha256_text(old_src), "new_caller_file": new_caller_file, "new_caller_sym": new_caller_sym, "new_caller_sha256": _sha256_text(new_src), "old_callee_sym": old_callee_sym, "new_callee_sym": new_callee_sym},
-        call_sites=[*serialize_proof_sites("old", ctx["old_cfg"]), *serialize_proof_sites("new", ctx["new_cfg"])],
-        assumptions={"modelled_domain": dom.modelled_domain, "var_types": dict(dom.var_types), "int_bounds": dom.int_bounds, "allow_str_container": dom.allow_str_container, "parameter_sources": param_sources},
-        semantic_exprs={"expr_old": sv.expr_old, "expr_new": sv.expr_new, "normalized_old": sv.normalized_old, "normalized_new": sv.normalized_new},
-        obligations=obligations, exclusions=exclusions, proven=proven, max_queries=max_queries, alt_cand=alt_cand,
-    )
+    cert = _assemble_proof_cert(base_rev=base_rev, head_rev=head_rev, old_caller_file=old_caller_file, new_caller_file=new_caller_file, old_caller_sym=old_caller_sym, new_caller_sym=new_caller_sym, old_src=old_src, new_src=new_src, old_callee_file=old_callee_file, new_callee_file=new_callee_file, old_callee_sym=old_callee_sym, new_callee_sym=new_callee_sym, old_callee_src=old_callee_src, new_callee_src=new_callee_src, ctx=ctx, dom=dom, param_sources=param_sources, sv=sv, obligations=obligations, exclusions=exclusions, proven=proven, max_queries=max_queries, alt_cand=alt_cand, site_sorts=site_sorts)
     return _finalize_proof_result(proven, alt_cand, active_witness, dom, obligations, cert, constant_mismatch=dual.combined.constant_mismatch)
 
 
@@ -251,7 +270,7 @@ def make_proof_ctx(
     return {
         "sv": slot_ctx["sv"], "dom": dom, "old_src": old_tree.get(old_cfile, ""), "new_src": new_tree.get(new_cfile, ""),
         "old_caller_sym": old_csym, "new_caller_sym": new_csym, "old_caller_file": old_cfile, "new_caller_file": new_cfile,
-        "old_callee_sym": old_eesym, "new_callee_sym": new_eesym, "old_callee_src": old_tree.get(old_efile, ""), "new_callee_src": new_tree.get(new_efile, ""),
+        "old_callee_sym": old_eesym, "new_callee_sym": new_eesym, "old_callee_file": old_efile, "new_callee_file": new_efile, "old_callee_src": old_tree.get(old_efile, ""), "new_callee_src": new_tree.get(new_efile, ""),
         "old_tree": old_tree, "new_tree": new_tree, "old_eff": slot_ctx["old_eff"], "new_eff": slot_ctx["new_eff"],
         "base_rev": slot_ctx.get("base_rev"), "head_rev": slot_ctx.get("head_rev"),
     }

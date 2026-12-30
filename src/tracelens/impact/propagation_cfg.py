@@ -240,6 +240,10 @@ def extract_caller_call_paths(
     sig = extract_callee_signature(src, caller_short)
     params = list(sig.all_named_params) if sig is not None else [a.arg for a in (*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs)]
     walker = _CallerCfgWalker(callee_short, callee_sig, witness_keys, forwarding_helpers or {}, dom or DomainAssumption(), max_loop_iters, max_paths, callee_sym=callee_sym, root_aliases=caller_aliases, truncated_helpers=truncated_helpers)
+    def_exprs = [*fn.args.defaults, *(d for d in fn.args.kw_defaults if d is not None), *fn.decorator_list]
+    if any(isinstance(sub, ast.Call) for expr in def_exprs for sub in ast.walk(expr)):
+        walker.has_opaque_paths = True
+        walker.reasons.append("definition_time_call_in_default_or_decorator")
     walker.walk(fn.body, [_PathState(None, {p: ast.Name(id=p, ctx=ast.Load()) for p in params})])
     clean_complete = (
         (walker.target_calls_seen > 0 or walker.dead_bypassed_calls > 0)

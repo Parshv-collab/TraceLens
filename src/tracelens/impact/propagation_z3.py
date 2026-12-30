@@ -28,14 +28,21 @@ from tracelens.impact.propagation_z3_seeds import (
     z3_val,
 )
 from tracelens.semantic.normalize import normalize_expression
-from tracelens.semantic.solver import ast_to_z3, eval_python_ast
+from tracelens.semantic.solver import (
+    Z3_SUPPORTED_BINOPS,
+    Z3_SUPPORTED_UNARYOPS,
+    ast_to_z3,
+    eval_python_ast,
+)
 
 
 def _has_z3_unsafe_nodes(expr: ast.AST | None) -> bool:
     if expr is None:
         return False
     for n in ast.walk(expr):
-        if isinstance(n, (ast.FloorDiv, ast.Mod)):
+        if isinstance(n, ast.BinOp) and not isinstance(n.op, Z3_SUPPORTED_BINOPS):
+            return True
+        if isinstance(n, ast.UnaryOp) and not isinstance(n.op, Z3_SUPPORTED_UNARYOPS):
             return True
         if isinstance(n, ast.Constant) and (n.value is None or isinstance(n.value, float)):
             return True
