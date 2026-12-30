@@ -12,6 +12,7 @@ from tracelens.contracts import (
     CallerImpactRecord,
     CallerRelationshipKind,
     InputOrigin,
+    ParamProvenance,
     PropagationEpistemic,
 )
 from tracelens.semantic.effect_rules import EffectKind, FunctionEffectProfile
@@ -192,10 +193,11 @@ def build_sandbox_outcome_record(
     base_args: dict[str, Any], *, arg_mapping_summary: str, inversion_status: str,
     caller_input: dict[str, Any], witness_origin: InputOrigin | None, payload: dict[str, Any] | None,
     effect_profile: FunctionEffectProfile | None = None,
+    param_provenance: tuple[ParamProvenance, ...] = (),
 ) -> CallerImpactRecord:
     """Convert raw batched worker payload for one job into a typed CallerImpactRecord."""
     origin = witness_origin or InputOrigin.STATISTICALLY_INFERRED
-    common = {"arg_mapping_summary": arg_mapping_summary, "inversion_status": inversion_status, "tested_caller_input": caller_input, "input_origin": origin}
+    common = {"arg_mapping_summary": arg_mapping_summary, "inversion_status": inversion_status, "tested_caller_input": caller_input, "input_origin": origin, "param_provenance": param_provenance}
     if payload is None or payload.get("worker_error"):
         err_msg = str((payload or {}).get("worker_error") or "Caller sandboxed replay failed or timed out.")
         return CallerImpactRecord(**base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION, propagation_status=PropagationEpistemic.UNKNOWN, uncertainty=err_msg, **common)
@@ -221,3 +223,16 @@ def build_sandbox_outcome_record(
         **base_args, relationship=rel, propagation_status=epistemic,
         unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=unc, **common,
     )
+
+
+def merge_dual_sandbox_records(records: list[CallerImpactRecord]) -> CallerImpactRecord:
+    """Select decisive diverged/unknown record across dual `(old, new)` probes when both execute."""
+    if len(records) == 1:
+        return records[0]
+    for rec in records:
+        if rec.relationship == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE:
+            return rec
+    for rec in records:
+        if rec.propagation_status == PropagationEpistemic.UNKNOWN:
+            return rec
+    return records[0]

@@ -466,6 +466,19 @@ class InvestigationResult:
 
 
 @dataclass(frozen=True)
+class ParamProvenance:
+    """Justification source for one parameter in an inverted caller witness."""
+
+    param: str
+    source: str  # uniquely_determined | guard_constrained | runtime_seeded | declared_default
+    value_repr: str
+    is_unique: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
 class CallerImpactRecord:
     """Propagated impact assessment for one upstream caller or symbol."""
 
@@ -486,6 +499,7 @@ class CallerImpactRecord:
     public_api_evidence: tuple[str, ...] = ()
     public_api_confidence: str = "none"
     uncertainty: str = ""
+    param_provenance: tuple[ParamProvenance, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return _dataclass_to_dict(self)
