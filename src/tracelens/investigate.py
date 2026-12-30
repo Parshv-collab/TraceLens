@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tracelens.investigation.stage_correlation  # noqa: F401
 import tracelens.investigation.stage_mutation_synth  # noqa: F401
+import tracelens.investigation.stage_propagation  # noqa: F401
 import tracelens.investigation.stage_runtime_semantic  # noqa: F401
 import tracelens.investigation.stage_source  # noqa: F401
 from tracelens.contracts import ChangeIntentContract, InvestigationResult

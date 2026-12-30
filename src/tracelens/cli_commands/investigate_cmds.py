@@ -37,6 +37,25 @@ def _cfg_investigate(p: argparse.ArgumentParser) -> None:
     p.add_argument("--json", action="store_true")
 
 
+def _print_root_cause_groups(inv_dict: dict[str, Any]) -> None:
+    groups = inv_dict.get("root_cause_groups") or ()
+    if not groups:
+        return
+    print(f"Root-Cause Groups ({len(groups)}):")
+    for g in groups:
+        sev = str(g.get("severity") or "medium").upper()
+        reg_cls = str(g.get("regression_classification") or "unclassified")
+        print(f"  [{g.get('group_id')}] [{sev}] {g.get('root_symbol')} (classification={reg_cls})")
+        for c in (g.get("affected_callers") or ())[:6]:
+            rel = c.get("relationship")
+            line = f"      -> {c.get('caller_symbol')} [{rel}]"
+            if c.get("expected_outcome") or c.get("observed_outcome"):
+                line += f": {c.get('expected_outcome')} -> {c.get('observed_outcome')}"
+            elif c.get("unaffected_scope"):
+                line += f": {c.get('unaffected_scope')}"
+            print(line)
+
+
 def _print_investigation_summary(inv_dict: dict[str, Any], args: argparse.Namespace) -> None:
     report = inv_dict["correlated_report"]
     findings = report["findings"]
@@ -52,6 +71,7 @@ def _print_investigation_summary(inv_dict: dict[str, Any], args: argparse.Namesp
             print(f"Classifications: {summary_str}")
     if inv_dict.get("intent_assessments"):
         print(f"Intent Assessments: {len(inv_dict['intent_assessments'])}")
+    _print_root_cause_groups(inv_dict)
     print("-" * 72)
     for finding in findings:
         f_file, f_line = finding.get("file"), finding.get("lineno")

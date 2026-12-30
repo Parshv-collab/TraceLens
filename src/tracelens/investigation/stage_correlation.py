@@ -10,6 +10,7 @@ from tracelens.contracts import INVESTIGATION_SCHEMA_VERSION, InvestigationResul
 from tracelens.correlation.correlator import build_correlated_report
 from tracelens.correlation.graph import _norm_file, redact_preserving_schema
 from tracelens.correlation.refactor import RefactorVerificationItem, verify_refactor
+from tracelens.correlation.root_cause import build_root_cause_groups, enrich_group_evidence_ids
 from tracelens.dependencies.analyzer import analyze_dependencies
 from tracelens.drift.monitor import detect_behavioural_drift
 from tracelens.flakiness.analyzer import analyze_flakiness
@@ -113,11 +114,11 @@ def _assemble_result(
     nodes, edges, contradictions, timeline = nodes_edges_from_graph_dict(correlated_report.evidence_graph)
     meta = _build_metadata_dicts(ctx, correlated_report, predictive_impact_obj)
     inv_id = f"INV-{sha256_json({'repo': ctx.repo_real, 'base': ctx.base_rev, 'head': ctx.head_rev, 'findings': [f.to_dict() for f in correlated_report.findings], 'summary_metrics': correlated_report.summary_metrics, 'classifications': classification_summary, 'intent_assessments': intent_assessments_tuple})[:12]}"
+    prop_dicts = tuple(redact_preserving_schema(p, ctx.redaction) for p in ctx.propagation_reports)
+    raw_groups = tuple(redact_preserving_schema(g.to_dict() if hasattr(g, "to_dict") else g, ctx.redaction) for g in ctx.root_cause_groups)
     reproducers = build_cross_boundary_reproducers(
-        semantic_verdicts=ctx.semantic_verdicts,
-        impact_analysis=meta["impact_dict"],
-        dependency_report=dep_dict,
-        history_summary=meta["history_summary"],
+        semantic_verdicts=ctx.semantic_verdicts, impact_analysis=meta["impact_dict"], dependency_report=dep_dict,
+        history_summary=meta["history_summary"], propagation_reports=prop_dicts, semantic_metadata=ctx.semantic_metadata,
     )
     return InvestigationResult(
         investigation_id=inv_id, report_sha256=correlated_report.report_sha256,
@@ -131,6 +132,7 @@ def _assemble_result(
         classification_summary=classification_summary, limitations=meta["combined_limitations"],
         intent_assessments=intent_assessments_tuple, drift_report=drift_dict,
         flakiness_report=flak_dict, dependency_report=dep_dict, reproducers=reproducers,
+        propagation_reports=prop_dicts, root_cause_groups=enrich_group_evidence_ids(raw_groups, nodes),
         schema_version=INVESTIGATION_SCHEMA_VERSION,
     )
 
@@ -159,9 +161,34 @@ def _compute_intent_and_refactors(ctx: InvestigationContext) -> tuple[list[Refac
     return refactor_items, intent_tuple
 
 
+def _build_classification_and_groups(
+    ctx: InvestigationContext,
+    intent_tuple: tuple[dict[str, Any], ...],
+) -> dict[str, Any]:
+    changed_tests_files = [p for p in (ctx.hist.get("all_changed_files", ()) if ctx.hist else ()) if is_test_file(p)]
+    cls_summary = redact_preserving_schema(
+        compute_classification_summary(
+            semantic_verdicts=ctx.semantic_verdicts, semantic_metadata=ctx.semantic_metadata,
+            mutation_results=ctx.mutation_results, runtime_records=ctx.runtime_records,
+            runtime_comparison=ctx.runtime_comparison, line_map=ctx.line_map, imp_lines=ctx.imp_lines,
+            baseline_tests_failed=ctx.baseline_tests_failed, changed_tests_files=changed_tests_files,
+            impact=ctx.impact, project_graph=ctx.project_graph,
+        ),
+        ctx.redaction,
+    )
+    groups = build_root_cause_groups(
+        propagation_reports=ctx.propagation_reports,
+        classification_summary=cls_summary,
+        intent_assessments=intent_tuple,
+        policy=ctx.redaction,
+    )
+    ctx.root_cause_groups = [g.to_dict() for g in groups]
+    return cls_summary
+
+
 @register_stage("correlation_and_capsule", order=50)
 def run_correlation_stage(ctx: InvestigationContext) -> None:
-    """Execute Department F: correlation, C1-C4, classification, result assembly, and capsule."""
+    """Execute Department F: correlation, C1-C4, Stage 3 grouping, and Capsule Export."""
     refactor_items, intent_tuple = _compute_intent_and_refactors(ctx)
     pred_impact = compute_predictive_impact(
         ctx.repo_real, base_rev=ctx.base_rev, head_rev=ctx.head_rev, src=ctx.rel_src,
@@ -170,6 +197,7 @@ def run_correlation_stage(ctx: InvestigationContext) -> None:
         semantic_verdicts=ctx.semantic_verdicts, semantic_metadata=ctx.semantic_metadata, max_commits=ctx.max_commits,
     )
     drift_obj, drift_dict, flak_obj, flak_dict, dep_obj, dep_dict = _run_c2_c3_c4(ctx)
+    classification_summary = _build_classification_and_groups(ctx, intent_tuple)
     correlated_report = build_correlated_report(
         ctx.repo_real, source_change=ctx.source_change, semantic_verdicts=ctx.semantic_verdicts or None,
         semantic_metadata=ctx.semantic_metadata or None, runtime_comparison=ctx.runtime_comparison,
@@ -179,17 +207,7 @@ def run_correlation_stage(ctx: InvestigationContext) -> None:
         bisect_result=ctx.bisect_results[0] if ctx.bisect_results else None, refactor_items=refactor_items or None,
         intent_assessments=intent_tuple or None, predictive_impact=pred_impact,
         drift_report=drift_obj, flakiness_report=flak_obj, dependency_report=dep_obj,
-    )
-    changed_tests_files = [p for p in (ctx.hist.get("all_changed_files", ()) if ctx.hist else ()) if is_test_file(p)]
-    classification_summary = redact_preserving_schema(
-        compute_classification_summary(
-            semantic_verdicts=ctx.semantic_verdicts, semantic_metadata=ctx.semantic_metadata,
-            mutation_results=ctx.mutation_results, runtime_records=ctx.runtime_records,
-            runtime_comparison=ctx.runtime_comparison, line_map=ctx.line_map, imp_lines=ctx.imp_lines,
-            baseline_tests_failed=ctx.baseline_tests_failed, changed_tests_files=changed_tests_files,
-            impact=ctx.impact, project_graph=ctx.project_graph,
-        ),
-        ctx.redaction,
+        propagation_reports=ctx.propagation_reports or None, root_cause_groups=ctx.root_cause_groups or None,
     )
     ctx.result = _assemble_result(
         ctx, correlated_report=correlated_report, classification_summary=classification_summary,

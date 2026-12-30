@@ -13,6 +13,7 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.stage3_sections import extract_stage3_views, write_stage3_pdf_section
 from tracelens.security import RedactionPolicy
 from tracelens.synthesis.test_synth import SynthesizedTest
 
@@ -281,6 +282,10 @@ def render_pdf_report(
                 f"  {e.get('source_id')} -[{e.get('relation')}]-> {e.get('target_id')} : {e.get('justification')}",
             )
         pdf.ln(3)
+
+    # Root-Cause Groups & Causal Propagation (Stage 3)
+    stage3_groups = extract_stage3_views(graph_nodes, investigation, policy)
+    write_stage3_pdf_section(pdf, write_block, stage3_groups, policy)
 
     # Correlated Evidence Findings
     pdf.set_font("Helvetica", "B", 12)

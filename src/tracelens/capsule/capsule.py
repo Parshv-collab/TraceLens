@@ -101,6 +101,8 @@ def export_capsule(
         "synthesized_tests": list(investigation.synthesized_tests),
         "history_summary": investigation.history_summary,
         "intent_assessments": list(investigation.intent_assessments),
+        "propagation_reports": list(getattr(investigation, "propagation_reports", ())),
+        "root_cause_groups": list(getattr(investigation, "root_cause_groups", ())),
         "evidence_graph": {
             "nodes": [n.to_dict() for n in investigation.nodes],
             "edges": [e.to_dict() for e in investigation.edges],
@@ -338,5 +340,6 @@ def replay_capsule(
         "all_witnesses_confirmed": all_witnesses_confirmed,
         "witness_checks": witness_checks,
         "synthesized_test_replays": synth_results,
+        "root_cause_groups_count": len(cap.get("root_cause_groups") or ()),
         "authorization_granted": authorize_exec,
     }

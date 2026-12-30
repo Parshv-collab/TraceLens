@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import difflib
 import json
-from typing import Any
+from typing import Any, Sequence
 
 
 def _extract_impacted_callers(impact_analysis: dict[str, Any], func_name: str) -> list[str]:
@@ -84,48 +84,81 @@ def _build_patch_suggestion(file_path: str, expr_old: str, expr_new: str) -> str
     return "\n".join(diff_lines)
 
 
+def _extract_propagated_callers(
+    propagation_reports: Sequence[Any] | None,
+    file_path: str,
+    func_name: str,
+) -> list[dict[str, Any]]:
+    """Extract Stage 3 caller propagation evidence linked to a changed root symbol."""
+    matched: list[dict[str, Any]] = []
+    short_fn = func_name.split(":")[-1].split(".")[-1]
+    for raw_rep in propagation_reports or ():
+        rep = raw_rep if isinstance(raw_rep, dict) else (raw_rep.to_dict() if hasattr(raw_rep, "to_dict") else {})
+        rfile = str(rep.get("root_file") or "")
+        rsym = str(rep.get("root_symbol") or "")
+        if rfile != file_path and not (rsym == func_name or rsym.endswith(f":{short_fn}") or rsym.endswith(f".{short_fn}")):
+            continue
+        for imp in rep.get("caller_impacts") or ():
+            if isinstance(imp, dict) and imp.get("relationship") in ("experimentally_demonstrated_divergence", "actual_invocation"):
+                matched.append({
+                    "caller_symbol": imp.get("caller_symbol"), "caller_file": imp.get("caller_file"),
+                    "hop_distance": imp.get("hop_distance"), "relationship": imp.get("relationship"),
+                    "tested_caller_input": imp.get("tested_caller_input"),
+                    "expected_outcome": imp.get("expected_outcome"), "observed_outcome": imp.get("observed_outcome"),
+                    "public_api_confidence": imp.get("public_api_confidence"), "unaffected_scope": imp.get("unaffected_scope"),
+                })
+    return matched[:12]
+
+
+def _build_single_reproducer(
+    idx: int, vdict: dict[str, Any], meta: dict[str, Any], *,
+    impact_analysis: dict[str, Any], propagation_reports: Sequence[Any] | None, dep_changes: list[str], origin: Any,
+) -> dict[str, Any] | None:
+    if str(vdict.get("status", "")).upper() != "DIFFERENT":
+        return None
+    witness = vdict.get("verified_witness")
+    if not isinstance(witness, dict) or not witness:
+        return None
+    file_path = str(vdict.get("file") or meta.get("file") or "module.py")
+    func_name = str(vdict.get("function") or meta.get("symbol") or "target_fn")
+    replay = vdict.get("replay_outcome") or {}
+    callers = _extract_impacted_callers(impact_analysis, func_name)
+    prop_callers = _extract_propagated_callers(propagation_reports, file_path, func_name)
+    for pc in prop_callers:
+        if isinstance(csym := pc.get("caller_symbol"), str) and csym not in callers:
+            callers.append(csym)
+    return {
+        "id": f"REPRO-{idx:04d}", "file": file_path, "function": func_name, "verified_witness": witness,
+        "old_outcome": replay.get("old_value_repr") or replay.get("old_exception"),
+        "new_outcome": replay.get("new_value_repr") or replay.get("new_exception"),
+        "impacted_callers": callers, "propagated_callers": prop_callers, "dependency_changes": dep_changes,
+        "origin_commit": origin, "repro_script": _build_repro_script(file_path, func_name, witness, replay),
+        "patch_suggestion": _build_patch_suggestion(file_path, str(vdict.get("expr_old") or ""), str(vdict.get("expr_new") or "")),
+    }
+
+
 def build_cross_boundary_reproducers(
     *,
     semantic_verdicts: list[Any] | tuple[Any, ...],
     impact_analysis: dict[str, Any],
     dependency_report: dict[str, Any] | None = None,
     history_summary: dict[str, Any] | None = None,
+    propagation_reports: Sequence[Any] | None = None,
+    semantic_metadata: Sequence[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Synthesize minimal reproducers and patch suggestions for verified divergences."""
     reproducers: list[dict[str, Any]] = []
     bisect_items = (history_summary or {}).get("bisect_results") or []
+    origin = bisect_items[0].get("first_bad_commit") if bisect_items and isinstance(bisect_items[0], dict) else None
     dep_changes = _extract_dep_changes(dependency_report)
-
+    meta_list = list(semantic_metadata or ())
     for idx, verdict in enumerate(semantic_verdicts, start=1):
         vdict = verdict.to_dict() if hasattr(verdict, "to_dict") else dict(verdict)
-        if str(vdict.get("status", "")).upper() != "DIFFERENT":
-            continue
-        witness = vdict.get("verified_witness")
-        if not isinstance(witness, dict) or not witness:
-            continue
-        file_path = str(vdict.get("file") or "module.py")
-        func_name = str(vdict.get("function") or "target_fn")
-        replay = vdict.get("replay_outcome") or {}
-        callers = _extract_impacted_callers(impact_analysis, func_name)
-        origin = bisect_items[0].get("first_bad_commit") if bisect_items and isinstance(bisect_items[0], dict) else None
-
-        reproducers.append(
-            {
-                "id": f"REPRO-{idx:04d}",
-                "file": file_path,
-                "function": func_name,
-                "verified_witness": witness,
-                "old_outcome": replay.get("old_value_repr") or replay.get("old_exception"),
-                "new_outcome": replay.get("new_value_repr") or replay.get("new_exception"),
-                "impacted_callers": callers,
-                "dependency_changes": dep_changes,
-                "origin_commit": origin,
-                "repro_script": _build_repro_script(file_path, func_name, witness, replay),
-                "patch_suggestion": _build_patch_suggestion(
-                    file_path,
-                    str(vdict.get("expr_old") or ""),
-                    str(vdict.get("expr_new") or ""),
-                ),
-            }
+        meta = meta_list[idx - 1] if (idx - 1) < len(meta_list) and isinstance(meta_list[idx - 1], dict) else {}
+        item = _build_single_reproducer(
+            idx, vdict, meta, impact_analysis=impact_analysis,
+            propagation_reports=propagation_reports, dep_changes=dep_changes, origin=origin,
         )
+        if item is not None:
+            reproducers.append(item)
     return tuple(reproducers)

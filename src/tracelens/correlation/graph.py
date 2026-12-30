@@ -8,6 +8,7 @@ import tracelens.correlation.pass_depts_abc  # noqa: F401
 import tracelens.correlation.pass_depts_def  # noqa: F401
 import tracelens.correlation.pass_edges  # noqa: F401
 import tracelens.correlation.pass_stage2  # noqa: F401
+import tracelens.correlation.pass_stage3  # noqa: F401
 from tracelens.contracts import MutationResult, SourceChangeSet
 from tracelens.correlation.contradictions import detect_contradictions
 from tracelens.correlation.graph_models import EvidenceGraph, GraphBuildContext
@@ -72,7 +73,8 @@ def build_evidence_graph(
     evolution_timelines: Sequence[Any] | None = None, bisect_result: Any = None,
     refactor_items: Sequence[Any] | None = None, intent_assessments: Sequence[Any] | None = None,
     predictive_impact: Any = None, drift_report: Any = None, flakiness_report: Any = None,
-    dependency_report: Any = None,
+    dependency_report: Any = None, propagation_reports: Sequence[Any] | None = None,
+    root_cause_groups: Sequence[Any] | None = None,
 ) -> EvidenceGraph:
     """Construct a typed, provenance-justified EvidenceGraph across Departments A–F."""
     ctx = GraphBuildContext(
@@ -82,5 +84,6 @@ def build_evidence_graph(
         historical_analysis=historical_analysis, evolution_timelines=evolution_timelines, bisect_result=bisect_result,
         refactor_items=refactor_items, intent_assessments=intent_assessments, predictive_impact=predictive_impact,
         drift_report=drift_report, flakiness_report=flakiness_report, dependency_report=dependency_report,
+        propagation_reports=propagation_reports, root_cause_groups=root_cause_groups,
     )
     return _finalize_evidence_graph(ctx)

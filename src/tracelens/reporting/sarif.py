@@ -12,6 +12,7 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.stage3_sections import stage3_sarif_props
 from tracelens.security import RedactionPolicy
 
 _RULE_DEFINITIONS: dict[str, dict[str, Any]] = {
@@ -55,6 +56,18 @@ _RULE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "name": "IntentAwareRegressionClassification",
         "shortDescription": "Intent-aware regression or requirement conflict finding.",
         "fullDescription": "Reports behavioural divergences that violate a Change-Intent Contract or reveal conflicting contract requirements.",
+        "level": "warning",
+    },
+    "RCG": {
+        "name": "CausalRootCauseGroup",
+        "shortDescription": "Grouped root-cause and downstream caller propagation finding.",
+        "fullDescription": "Unites propagated caller impacts, affected modules, public APIs, and separated regression classification for a root change.",
+        "level": "warning",
+    },
+    "PROP": {
+        "name": "CallerBehaviouralPropagation",
+        "shortDescription": "Sandboxed caller propagation observation.",
+        "fullDescription": "Reports whether an upstream caller experimentally diverges or absorbs a changed function witness inside OsSandbox.",
         "level": "warning",
     },
 }
@@ -170,6 +183,7 @@ def render_sarif(
                 "uncertaintyReasons": clean_unc,
                 "relatedEvidenceIds": list(f.related_evidence_ids),
                 **sv_props,
+                **stage3_sarif_props(f, policy),
             },
         }
         if loc:

@@ -93,6 +93,25 @@ class InputOrigin(str, Enum):
     UNEXECUTABLE = "unexecutable"
 
 
+class CallerRelationshipKind(str, Enum):
+    """Distinguishes static refs, possible calls, actual calls, and causal divergence."""
+
+    STATIC_REFERENCE = "static_reference"
+    POSSIBLE_INVOCATION = "possible_invocation"
+    ACTUAL_INVOCATION = "actual_invocation"
+    DEMONSTRATED_DIVERGENCE = "experimentally_demonstrated_divergence"
+
+
+class PropagationEpistemic(str, Enum):
+    """Honest epistemic status for caller impact propagation."""
+
+    PROVEN = "proven"
+    EXPERIMENTALLY_OBSERVED = "experimentally_observed"
+    INFERRED = "inferred"
+    UNKNOWN = "unknown"
+    UNSUPPORTED = "unsupported"
+
+
 CAPSULE_SCHEMA_VERSION = "1.0.0"
 
 
@@ -438,7 +457,78 @@ class InvestigationResult:
     flakiness_report: dict[str, Any] | None = None
     dependency_report: dict[str, Any] | None = None
     reproducers: tuple[dict[str, Any], ...] = ()
+    propagation_reports: tuple[dict[str, Any], ...] = ()
+    root_cause_groups: tuple[dict[str, Any], ...] = ()
     schema_version: str = INVESTIGATION_SCHEMA_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class CallerImpactRecord:
+    """Propagated impact assessment for one upstream caller or symbol."""
+
+    caller_symbol: str
+    caller_file: str
+    caller_lineno: int
+    hop_distance: int
+    call_path: tuple[str, ...]
+    relationship: CallerRelationshipKind
+    propagation_status: PropagationEpistemic
+    unaffected_scope: str | None = None
+    arg_mapping_summary: str = ""
+    inversion_status: str = "not_attempted"
+    tested_caller_input: dict[str, Any] | None = None
+    input_origin: InputOrigin | None = None
+    expected_outcome: str | None = None
+    observed_outcome: str | None = None
+    public_api_evidence: tuple[str, ...] = ()
+    public_api_confidence: str = "none"
+    uncertainty: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class PropagationReport:
+    """Causal propagation findings rooted at a single changed symbol."""
+
+    root_symbol: str
+    root_file: str
+    root_lineno: int
+    root_verdict_status: str
+    verified_witness: dict[str, Any] | None = None
+    caller_impacts: tuple[CallerImpactRecord, ...] = ()
+    cycles_detected: tuple[tuple[str, ...], ...] = ()
+    dynamic_boundaries: tuple[dict[str, str], ...] = ()
+    limitations: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+@dataclass(frozen=True)
+class RootCauseGroup:
+    """Coherent root-cause group uniting downstream callers and signals for one root change."""
+
+    group_id: str
+    root_symbol: str
+    root_file: str
+    root_lineno: int
+    what_changed: str
+    severity: str
+    severity_reason: str
+    regression_classification: str = "unclassified"
+    affected_callers: tuple[dict[str, Any], ...] = ()
+    affected_modules: tuple[str, ...] = ()
+    public_apis_impacted: tuple[dict[str, Any], ...] = ()
+    downstream_consequences: tuple[str, ...] = ()
+    symptoms: tuple[dict[str, Any], ...] = ()
+    evidence_ids: tuple[str, ...] = ()
+    uncertainties: tuple[str, ...] = ()
+    recommendation: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return _dataclass_to_dict(self)
@@ -1057,5 +1147,7 @@ def investigation_result_from_dict(data: dict[str, Any]) -> InvestigationResult:
         flakiness_report=dict(flakiness_rep) if isinstance(flakiness_rep, dict) else flakiness_rep,
         dependency_report=dict(dependency_rep) if isinstance(dependency_rep, dict) else dependency_rep,
         reproducers=tuple(dict(r) for r in (data.get("reproducers") or ()) if isinstance(r, dict)),
+        propagation_reports=tuple(dict(p) for p in (data.get("propagation_reports") or ()) if isinstance(p, dict)),
+        root_cause_groups=tuple(dict(g) for g in (data.get("root_cause_groups") or ()) if isinstance(g, dict)),
         schema_version=str(data.get("schema_version", INVESTIGATION_SCHEMA_VERSION)),
     )

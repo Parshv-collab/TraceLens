@@ -87,6 +87,7 @@ class InvestigationContext:
     tree_diff: dict[str, Any] = field(default_factory=lambda: {"file_diffs": {}, "cross_file_moves": [], "edits": []})
     source_change: Any = None
     project_graph: Any = None
+    extended_graph_intel: Any = None
     impact: Any = None
 
     # Stage C outputs
@@ -102,6 +103,8 @@ class InvestigationContext:
     callable_sources_for_synth: list[tuple[str, str | None, int, str | None, str | None, SemanticVerdict]] = field(default_factory=list)
     evolution_timelines: list[Any] = field(default_factory=list)
     bisect_results: list[Any] = field(default_factory=list)
+    propagation_reports: list[Any] = field(default_factory=list)
+    root_cause_groups: list[Any] = field(default_factory=list)
 
     # Stage D + Synth outputs
     mutation_results: list[MutationResult] = field(default_factory=list)

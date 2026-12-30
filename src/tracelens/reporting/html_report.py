@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import is_dataclass
 import html
 import json
 import math
+from dataclasses import is_dataclass
 from typing import Any, Sequence
 
 from tracelens.contracts import (
@@ -16,6 +16,7 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.stage3_sections import extract_stage3_views, render_stage3_html_section
 from tracelens.security import RedactionPolicy
 from tracelens.synthesis.test_synth import SynthesizedTest
 
@@ -263,6 +264,10 @@ def render_html_report(
     if tests_input is not None:
         killed_n = sum(1 for t in norm_tests if t.get("verified_kills_mutant"))
         cards.append(("Auto-Tests Verified", f"{killed_n}/{len(norm_tests)}", "#f472b6"))
+    stage3_groups = extract_stage3_views(graph_nodes, investigation, policy)
+    if stage3_groups:
+        cards.append(("Root-Cause Groups", str(len(stage3_groups)), "#f59e0b"))
+    stage3_html = render_stage3_html_section(stage3_groups, policy)
 
     cards_html = "".join(
         f'<div class="card"><div class="c-val" style="color:{col}">{_esc(val)}</div>'
@@ -466,7 +471,7 @@ def render_html_report(
             f"</tr></thead><tbody>{''.join(i_rows)}</tbody></table></div>"
         )
 
-    lim_html = "".join(f"<li>{_esc(policy.redact_text(l))}</li>" for l in report.limitations)
+    lim_html = "".join(f"<li>{_esc(policy.redact_text(lim))}</li>" for lim in report.limitations)
     prov = report.provenance
 
     epi_buttons = "".join(
@@ -485,6 +490,7 @@ def render_html_report(
             "edge_count": len(graph_edges),
             "contradiction_count": len(contradictions_list),
             "timeline_count": len(timeline_list),
+            "root_cause_group_count": len(stage3_groups),
             "finding_titles": [policy.redact_text(f.title) for f in report.findings],
         }
     )
@@ -550,6 +556,7 @@ def render_html_report(
   {integrity_badge_html}
   <div class="grid">{cards_html}</div>
   {intent_html}
+  {stage3_html}
   {call_graph_html}
   {contra_html}
   {prov_graph_html}

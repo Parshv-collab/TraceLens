@@ -30,6 +30,7 @@ from tracelens.correlation.graph import (
     redact_preserving_schema,
 )
 from tracelens.correlation.integrity import verify_evidence_integrity
+from tracelens.correlation.root_cause import build_stage3_findings
 from tracelens.mutation.runner import compute_mutation_score
 from tracelens.security import RedactionPolicy, build_provenance, sha256_json
 
@@ -92,6 +93,8 @@ def build_correlated_report(
     drift_report: Any = None,
     flakiness_report: Any = None,
     dependency_report: Any = None,
+    propagation_reports: Sequence[Any] | None = None,
+    root_cause_groups: Sequence[Any] | None = None,
 ) -> CorrelatedReport:
     """Correlate outputs across Departments A–E into an integrity-hashed CorrelatedReport."""
     policy = RedactionPolicy()
@@ -141,6 +144,16 @@ def build_correlated_report(
         if mutation_results is not None
         else None
     )
+    clean_propagation = (
+        [redact_preserving_schema(p if isinstance(p, dict) else _as_dict(p), policy) for p in propagation_reports]
+        if propagation_reports is not None
+        else None
+    )
+    clean_root_groups = (
+        [redact_preserving_schema(g if isinstance(g, dict) else _as_dict(g), policy) for g in root_cause_groups]
+        if root_cause_groups is not None
+        else None
+    )
 
     graph = build_evidence_graph(
         source_change=source_change,
@@ -160,6 +173,8 @@ def build_correlated_report(
         drift_report=clean_drift,
         flakiness_report=clean_flakiness,
         dependency_report=clean_dependency,
+        propagation_reports=clean_propagation,
+        root_cause_groups=clean_root_groups,
     )
 
     # Index nodes and adjacency for related_evidence_ids
@@ -449,6 +464,17 @@ def build_correlated_report(
                 )
             )
 
+    findings.extend(
+        build_stage3_findings(
+            propagation_reports=clean_propagation,
+            root_cause_groups=clean_root_groups,
+            node_by_id=node_by_id,
+            adj_fn=_related,
+            next_id_fn=next_id,
+            policy=policy,
+        )
+    )
+
     # --- Department F: Contradiction findings ---
     for c in graph.contradictions:
         findings.append(
@@ -497,6 +523,12 @@ def build_correlated_report(
                 else 0
             ),
             "dependency_risk_count": len(clean_dependency.get("findings") or ()) if clean_dependency else 0,
+            "propagation_report_count": len(clean_propagation) if clean_propagation else 0,
+            "demonstrated_caller_divergences": sum(
+                1 for pr in (clean_propagation or ()) for ci in (pr.get("caller_impacts") or ())
+                if isinstance(ci, dict) and ci.get("relationship") == "experimentally_demonstrated_divergence"
+            ),
+            "root_cause_group_count": len(clean_root_groups) if clean_root_groups else 0,
         }
     )
     limitations = (
