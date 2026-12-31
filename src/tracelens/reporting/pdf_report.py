@@ -13,7 +13,11 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
-from tracelens.reporting.stage3_sections import extract_stage3_views, write_stage3_pdf_section
+from tracelens.reporting.stage3_sections import (
+    collect_all_limitations,
+    extract_stage3_views,
+    write_stage3_pdf_section,
+)
 from tracelens.security import RedactionPolicy
 from tracelens.synthesis.test_synth import SynthesizedTest
 
@@ -351,7 +355,7 @@ def render_pdf_report(
     write_block(7, "Explicit Limitations & Security Scope")
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(71, 85, 105)
-    for lim in report.limitations:
+    for lim in collect_all_limitations(report, investigation):
         write_block(5, f"- {lim}")
 
     pdf.output(output_path)

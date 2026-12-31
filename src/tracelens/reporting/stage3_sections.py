@@ -17,6 +17,17 @@ from tracelens.reporting.stage3_appendix import (
 from tracelens.security import RedactionPolicy
 
 
+def collect_all_limitations(report: Any, investigation: InvestigationResult | None) -> tuple[str, ...]:
+    """Collect deduplicated limitations from CorrelatedReport, InvestigationResult, and PropagationReports."""
+    items: list[str] = list(getattr(report, "limitations", ()) or ())
+    if investigation is not None:
+        items.extend(getattr(investigation, "limitations", ()) or ())
+        for pr in getattr(investigation, "propagation_reports", ()) or ():
+            pr_lims = pr.get("limitations") if isinstance(pr, dict) else getattr(pr, "limitations", ())
+            items.extend(pr_lims or ())
+    return tuple(dict.fromkeys(str(x) for x in items if x))
+
+
 def _esc(val: Any) -> str:
     return html.escape("" if val is None else str(val), quote=True)
 

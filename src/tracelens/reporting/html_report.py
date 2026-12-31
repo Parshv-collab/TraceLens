@@ -16,7 +16,11 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
-from tracelens.reporting.stage3_sections import extract_stage3_views, render_stage3_html_section
+from tracelens.reporting.stage3_sections import (
+    collect_all_limitations,
+    extract_stage3_views,
+    render_stage3_html_section,
+)
 from tracelens.security import RedactionPolicy
 from tracelens.synthesis.test_synth import SynthesizedTest
 
@@ -471,7 +475,8 @@ def render_html_report(
             f"</tr></thead><tbody>{''.join(i_rows)}</tbody></table></div>"
         )
 
-    lim_html = "".join(f"<li>{_esc(policy.redact_text(lim))}</li>" for lim in report.limitations)
+    all_lims = collect_all_limitations(report, investigation)
+    lim_html = "".join(f"<li>{_esc(policy.redact_text(lim))}</li>" for lim in all_lims)
     prov = report.provenance
 
     epi_buttons = "".join(

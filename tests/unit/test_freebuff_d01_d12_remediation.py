@@ -76,7 +76,17 @@ def test_d03_read_only_never_executes_target_module(tmp_path: Path) -> None:
     res = run_investigation(str(tmp_path), read_only=True)
     assert (time.monotonic() - t0) < 1.0
     assert all(v.solver_backend != "sandbox-diff" for v in res.semantic_verdicts)
+    from tracelens.reporting.html_report import render_html_report
+    from tracelens.reporting.pdf_report import render_pdf_report
+
     assert any("AST-only/read-only" in lim for lim in res.limitations)
+    html_txt = render_html_report(res.correlated_report, investigation=res)
+    pdf_out = tmp_path / "rep.pdf"
+    render_pdf_report(res.correlated_report, pdf_out, investigation=res)
+    sarif_obj = render_sarif(res.correlated_report, investigation=res)
+    assert "Tier-2 sandbox differential fallback skipped" in html_txt
+    assert pdf_out.read_bytes().startswith(b"%PDF-")
+    assert any("Tier-2 sandbox differential fallback skipped" in x for x in sarif_obj["runs"][0]["invocations"][0]["properties"]["limitations"])
 
 
 def test_d04_stale_stored_runtime_run_excluded(tmp_path: Path) -> None:
