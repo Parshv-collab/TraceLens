@@ -119,6 +119,8 @@ def _assemble_result(
     reproducers = build_cross_boundary_reproducers(
         semantic_verdicts=ctx.semantic_verdicts, impact_analysis=meta["impact_dict"], dependency_report=dep_dict,
         history_summary=meta["history_summary"], propagation_reports=prop_dicts, semantic_metadata=ctx.semantic_metadata,
+        allow_execution=ctx.effective_policy.allow_execution, repo_root=ctx.repo_real,
+        base_rev=ctx.base_rev if ctx.is_git else None, head_rev=ctx.head_rev if ctx.is_git else None,
     )
     return InvestigationResult(
         investigation_id=inv_id, report_sha256=correlated_report.report_sha256,

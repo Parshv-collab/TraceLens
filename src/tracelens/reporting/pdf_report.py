@@ -16,6 +16,7 @@ from tracelens.correlation.graph import redact_preserving_schema
 from tracelens.reporting.stage3_sections import (
     collect_all_limitations,
     extract_stage3_views,
+    write_reproducers_pdf_section,
     write_stage3_pdf_section,
 )
 from tracelens.security import RedactionPolicy
@@ -290,6 +291,7 @@ def render_pdf_report(
     # Root-Cause Groups & Causal Propagation (Stage 3)
     stage3_groups = extract_stage3_views(graph_nodes, investigation, policy)
     write_stage3_pdf_section(pdf, write_block, stage3_groups, policy)
+    write_reproducers_pdf_section(pdf, write_block, investigation, policy)
 
     # Correlated Evidence Findings
     pdf.set_font("Helvetica", "B", 12)

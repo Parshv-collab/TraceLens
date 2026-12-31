@@ -237,6 +237,8 @@ class SemanticVerdict:
     input_origin: InputOrigin | None = None
     analysis_tier: str = "tier1_static"
     contract_violated: bool | None = None
+    nondeterminism: dict[str, Any] | None = None
+    additional_witnesses: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         d = _dataclass_to_dict(self)

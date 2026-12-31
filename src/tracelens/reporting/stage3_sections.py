@@ -168,3 +168,69 @@ def write_stage3_pdf_section(
 def stage3_sarif_props(finding: CorrelatedFinding, policy: RedactionPolicy) -> dict[str, Any]:
     """Extract Stage 3 SARIF result properties from CorrelatedFinding.details."""
     return build_stage3_sarif_props(finding.finding_id, finding.details or {}, policy)
+
+
+def extract_reproducer_verifications(
+    investigation: InvestigationResult | None, policy: RedactionPolicy,
+) -> list[dict[str, Any]]:
+    """Extract redacted reproducer verification summaries for JSON/SARIF/HTML/PDF reporting."""
+    if investigation is None:
+        return []
+    out: list[dict[str, Any]] = []
+    for rep in getattr(investigation, "reproducers", ()) or ():
+        if not isinstance(rep, dict):
+            continue
+        ver = rep.get("verification") if isinstance(rep.get("verification"), dict) else {}
+        out.append({
+            "id": str(rep.get("id") or ""),
+            "file": policy.redact_text(str(rep.get("file") or "")),
+            "function": policy.redact_text(str(rep.get("function") or "")),
+            "executed": bool(ver.get("executed", False)),
+            "demonstrated_difference": bool(ver.get("demonstrated_difference", False)),
+            "demonstrated_contract_violation": bool(ver.get("demonstrated_contract_violation", False)),
+            "verified_regression": bool(ver.get("verified_regression", False)),
+            "detail": policy.redact_text(str(ver.get("detail") or "Not independently verified.")),
+        })
+    return out
+
+
+def render_reproducers_html_section(investigation: InvestigationResult | None, policy: RedactionPolicy) -> str:
+    """Render HTML section summarizing independent reproducer verification states."""
+    items = extract_reproducer_verifications(investigation, policy)
+    if not items:
+        return ""
+    rows = "".join(
+        f"<tr><td>{_esc(x['id'])}</td><td>{_esc(x['file'])}::{_esc(x['function'])}</td>"
+        f"<td>{_esc(x['executed'])}</td><td>{_esc(x['demonstrated_difference'])}</td>"
+        f"<td>{_esc(x['demonstrated_contract_violation'])}</td><td>{_esc(x['verified_regression'])}</td>"
+        f"<td>{_esc(x['detail'])}</td></tr>"
+        for x in items
+    )
+    return (
+        "<h2>Reproducers &amp; Independent Verification</h2>"
+        "<table><thead><tr><th>ID</th><th>Target</th><th>Executed</th><th>Diff</th>"
+        "<th>Contract Violation</th><th>Verified Regression</th><th>Detail</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
+    )
+
+
+def write_reproducers_pdf_section(
+    pdf: Any, write_block: Callable[[float, str], None], investigation: InvestigationResult | None, policy: RedactionPolicy,
+) -> None:
+    """Write extractable PDF summary of independent reproducer verification states."""
+    items = extract_reproducer_verifications(investigation, policy)
+    if not items:
+        return
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_text_color(15, 23, 42)
+    write_block(8, "Reproducers & Independent Verification")
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_text_color(51, 65, 85)
+    for x in items:
+        write_block(
+            4.5,
+            f"  [{x['id']}] {x['file']}::{x['function']} | executed={x['executed']} "
+            f"| diff={x['demonstrated_difference']} | contract_violation={x['demonstrated_contract_violation']} "
+            f"| verified_regression={x['verified_regression']} | {x['detail']}",
+        )
+    pdf.ln(2)

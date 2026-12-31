@@ -13,7 +13,11 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
-from tracelens.reporting.stage3_sections import collect_all_limitations, stage3_sarif_props
+from tracelens.reporting.stage3_sections import (
+    collect_all_limitations,
+    extract_reproducer_verifications,
+    stage3_sarif_props,
+)
 from tracelens.security import RedactionPolicy
 
 _RULE_DEFINITIONS: dict[str, dict[str, Any]] = {
@@ -276,6 +280,7 @@ def render_sarif(
                 "configSha256": prov.config_sha256,
                 "inputSha256": prov.input_sha256,
                 "limitations": [policy.redact_text(x) for x in collect_all_limitations(report, investigation)],
+                "reproducerVerifications": extract_reproducer_verifications(investigation, policy),
             },
         }
     ]

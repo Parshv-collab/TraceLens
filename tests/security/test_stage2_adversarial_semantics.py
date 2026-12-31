@@ -119,8 +119,8 @@ def test_tier2_sampling_never_claims_equivalent_and_blocks_side_effects_and_no_s
     """Sampling equal outputs yields UNKNOWN (never EQUIVALENT); missing sandbox/sinks stay UNSUPPORTED."""
     sb = OsSandbox()
     if sb.is_available():
-        eq_a = "async def f(x):\n    return x + 1\n"
-        eq_b = "async def f(x):\n    return 1 + x\n"
+        eq_a = "async def f(x):\n    return (x + 1) + 1\n"
+        eq_b = "async def f(x):\n    return x + 2\n"
         v_eq = compare_callables_sandboxed(eq_a, eq_b, func_name="f", sandbox=sb)
         assert v_eq.status == VerdictStatus.UNKNOWN
 

@@ -19,6 +19,7 @@ from tracelens.correlation.graph import redact_preserving_schema
 from tracelens.reporting.stage3_sections import (
     collect_all_limitations,
     extract_stage3_views,
+    render_reproducers_html_section,
     render_stage3_html_section,
 )
 from tracelens.security import RedactionPolicy
@@ -272,6 +273,7 @@ def render_html_report(
     if stage3_groups:
         cards.append(("Root-Cause Groups", str(len(stage3_groups)), "#f59e0b"))
     stage3_html = render_stage3_html_section(stage3_groups, policy)
+    repro_html = render_reproducers_html_section(investigation, policy)
 
     cards_html = "".join(
         f'<div class="card"><div class="c-val" style="color:{col}">{_esc(val)}</div>'
@@ -562,6 +564,7 @@ def render_html_report(
   <div class="grid">{cards_html}</div>
   {intent_html}
   {stage3_html}
+  {repro_html}
   {call_graph_html}
   {contra_html}
   {prov_graph_html}

@@ -6,6 +6,8 @@ import difflib
 import json
 from typing import Any, Sequence
 
+from tracelens.synthesis.repro_verifier import verify_reproducer
+
 
 def _extract_impacted_callers(impact_analysis: dict[str, Any], func_name: str) -> list[str]:
     """Return cross-file impacted symbols linked to `func_name`."""
@@ -151,6 +153,8 @@ def _extract_propagated_callers(
 def _build_single_reproducer(
     idx: int, vdict: dict[str, Any], meta: dict[str, Any], *,
     impact_analysis: dict[str, Any], propagation_reports: Sequence[Any] | None, dep_changes: list[str], origin: Any,
+    allow_execution: bool = False, sandbox: Any = None, repo_root: str | None = None,
+    base_rev: str | None = None, head_rev: str | None = None, source_pairs: dict[str, tuple[str, str]] | None = None,
 ) -> dict[str, Any] | None:
     if str(vdict.get("status", "")).upper() != "DIFFERENT":
         return None
@@ -165,7 +169,7 @@ def _build_single_reproducer(
     for pc in prop_callers:
         if isinstance(csym := pc.get("caller_symbol"), str) and csym not in callers:
             callers.append(csym)
-    return {
+    item = {
         "id": f"REPRO-{idx:04d}", "file": file_path, "function": func_name, "verified_witness": witness,
         "old_outcome": replay.get("old_value_repr") or replay.get("old_exception"),
         "new_outcome": replay.get("new_value_repr") or replay.get("new_exception"),
@@ -173,6 +177,14 @@ def _build_single_reproducer(
         "origin_commit": origin, "repro_script": _build_repro_script(file_path, func_name, witness, replay),
         "patch_suggestion": _build_patch_suggestion(file_path, str(vdict.get("expr_old") or ""), str(vdict.get("expr_new") or "")),
     }
+    old_s, new_s = (source_pairs or {}).get(file_path, (None, None))
+    ver = verify_reproducer(
+        item, old_source=old_s, new_source=new_s, repo_root=repo_root,
+        base_rev=base_rev, head_rev=head_rev, allow_execution=allow_execution,
+        sandbox=sandbox, contract_violated=vdict.get("contract_violated"),
+    )
+    item["verification"] = ver.to_dict()
+    return item
 
 
 def build_cross_boundary_reproducers(
@@ -183,6 +195,12 @@ def build_cross_boundary_reproducers(
     history_summary: dict[str, Any] | None = None,
     propagation_reports: Sequence[Any] | None = None,
     semantic_metadata: Sequence[dict[str, Any]] | None = None,
+    allow_execution: bool = False,
+    sandbox: Any = None,
+    repo_root: str | None = None,
+    base_rev: str | None = None,
+    head_rev: str | None = None,
+    source_pairs: dict[str, tuple[str, str]] | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Synthesize minimal reproducers and patch suggestions for verified divergences."""
     reproducers: list[dict[str, Any]] = []
@@ -196,6 +214,8 @@ def build_cross_boundary_reproducers(
         item = _build_single_reproducer(
             idx, vdict, meta, impact_analysis=impact_analysis,
             propagation_reports=propagation_reports, dep_changes=dep_changes, origin=origin,
+            allow_execution=allow_execution, sandbox=sandbox, repo_root=repo_root,
+            base_rev=base_rev, head_rev=head_rev, source_pairs=source_pairs,
         )
         if item is not None:
             reproducers.append(item)
