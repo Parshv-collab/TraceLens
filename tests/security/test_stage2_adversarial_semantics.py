@@ -274,8 +274,10 @@ def test_tier2_reachable_through_investigation_pipeline_and_provenance_in_report
     assert ref_by_name["decorated_calc"].verdict.status == VerdictStatus.DIFFERENT
     assert ref_by_name["decorated_calc"].verdict.analysis_tier == "tier2_sandboxed_diff"
 
-    # 2. run_investigation reaches Tier 2 and preserves provenance across roundtrip & reports
-    inv = run_investigation(str(repo), base_rev="HEAD~1", head_rev="HEAD", read_only=True)
+    # 2. run_investigation reaches Tier 2 when execution is explicitly authorised while read_only=True preserves repo files
+    from tracelens.security import ExecutionPolicy
+
+    inv = run_investigation(str(repo), base_rev="HEAD~1", head_rev="HEAD", read_only=True, policy=ExecutionPolicy(allow_execution=True))
     assert any(sv.analysis_tier == "tier2_sandboxed_diff" and sv.status == VerdictStatus.DIFFERENT for sv in inv.semantic_verdicts)
 
     rehydrated = investigation_result_from_dict(json.loads(json.dumps(inv.to_dict())))

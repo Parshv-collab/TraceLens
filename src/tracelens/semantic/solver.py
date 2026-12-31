@@ -177,10 +177,12 @@ def _eval(node: ast.AST, env: dict[str, Any]) -> Any:
     raise ValueError(f"Unsupported node: {type(node).__name__}")
 
 
-def outcomes_diverge(o1: tuple[bool, Any], o2: tuple[bool, Any]) -> bool:
+def outcomes_diverge(o1: tuple[bool, Any], o2: tuple[bool, Any], *, compare_exc_message: bool = False) -> bool:
     if o1[0] != o2[0]:
         return True
     if not o1[0]:
+        if compare_exc_message:
+            return str(o1[1]) != str(o2[1])
         return str(o1[1]).split(":", 1)[0] != str(o2[1]).split(":", 1)[0]
     return (o1[1] != o2[1]) or (type(o1[1]) is not type(o2[1]))
 
@@ -490,7 +492,6 @@ def build_z3_vars(
         vt = assumptions.var_types.get(v)
         if vt is None:
             if sc_mode:
-                # Untyped var in str/container mode could be str, list, dict, int, etc.
                 return None
             vt = "int"
         if vt == "bool":

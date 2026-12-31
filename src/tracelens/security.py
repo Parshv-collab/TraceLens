@@ -179,8 +179,15 @@ class RedactionPolicy:
     redacted_marker: str = "[REDACTED]"
 
     def is_sensitive_name(self, name: str) -> bool:
-        lowered = name.lower()
-        return any(word in lowered for word in self.secret_name_words)
+        camel_split = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).lower()
+        tokens = {tok for tok in re.split(r"[^a-z0-9]+", camel_split) if tok}
+        for word in self.secret_name_words:
+            if word == "auth":
+                if "auth" in tokens or "oauth" in tokens:
+                    return True
+            elif word in camel_split:
+                return True
+        return False
 
     def redact_text(self, text: str) -> str:
         """Scrub known secret patterns from arbitrary text."""

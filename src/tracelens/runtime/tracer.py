@@ -708,6 +708,7 @@ def run_traced(
                     text=True,
                     errors="replace",
                     stdin=subprocess.DEVNULL,
+                    start_new_session=True,
                     preexec_fn=preexec,
                 )
                 try:
@@ -716,12 +717,25 @@ def run_traced(
                 except subprocess.TimeoutExpired:
                     timed_out = True
                     missing_event_reasons.append("timed_out")
-                    proc.terminate()
+                    try:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                    except OSError:
+                        proc.terminate()
                     try:
                         stdout_txt, stderr_txt = proc.communicate(timeout=0.5)
                     except subprocess.TimeoutExpired:
-                        proc.kill()
-                        stdout_txt, stderr_txt = proc.communicate()
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except OSError:
+                            proc.kill()
+                        try:
+                            stdout_txt, stderr_txt = proc.communicate(timeout=0.5)
+                        except subprocess.TimeoutExpired:
+                            for pipe in (proc.stdout, proc.stderr):
+                                if pipe is not None:
+                                    pipe.close()
+                            stdout_txt, stderr_txt = "", ""
+                            missing_event_reasons.append("descendant_held_pipes_closed")
                     exit_status = proc.returncode if proc.returncode is not None else -1
 
                 out_bytes = (stdout_txt or "").encode("utf-8", errors="replace")

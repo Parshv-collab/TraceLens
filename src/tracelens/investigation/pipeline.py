@@ -80,6 +80,7 @@ class InvestigationContext:
 
     # Stage A outputs
     changed_map: dict[str, set[int]] = field(default_factory=dict)
+    current_runtime_records: list[Any] = field(default_factory=list)
     renames: dict[str, str] = field(default_factory=dict)
     reverse_renames: dict[str, str] = field(default_factory=dict)
     old_tree_files: dict[str, str] = field(default_factory=dict)

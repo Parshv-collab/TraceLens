@@ -53,18 +53,50 @@ def _build_repro_script(
         module_name = module_name[4:]
     short_fn = func_name.split(".")[-1]
     kwargs_literal = ", ".join(f"{k}={json.dumps(v)}" for k, v in witness.items())
-    expected = replay.get("old_value_repr") or repr(replay.get("old_exception"))
-    actual = replay.get("new_value_repr") or repr(replay.get("new_exception"))
-    return (
+    old_exc, new_exc = replay.get("old_exception"), replay.get("new_exception")
+    expected = replay.get("old_value_repr") or repr(old_exc)
+    actual = replay.get("new_value_repr") or repr(new_exc)
+    header = (
         f'"""Minimal reproducer for {file_path}::{func_name}."""\n'
         f"from {module_name} import {short_fn}\n\n"
         "def test_minimal_repro() -> None:\n"
         f"    # Verified witness: {json.dumps(witness)}\n"
         f"    # Old behaviour: {expected} | New behaviour: {actual}\n"
-        f"    result = {short_fn}({kwargs_literal})\n"
-        f"    assert repr(result) == {json.dumps(str(expected))}, (\n"
-        f"        f'Regression: expected {expected}, got {{result!r}}'\n"
-        "    )\n"
+    )
+    if old_exc and not new_exc:
+        exc_cls = str(old_exc).split(":", 1)[0].strip() or "Exception"
+        return (
+            header
+            + "    try:\n"
+            + f"        result = {short_fn}({kwargs_literal})\n"
+            + "    except Exception as exc:\n"
+            + f"        assert type(exc).__name__ == {json.dumps(exc_cls)}\n"
+            + "        return\n"
+            + f"    raise AssertionError({json.dumps(f'Expected {old_exc}, but returned ') } + repr(result))\n"
+        )
+    if new_exc and not old_exc:
+        return (
+            header
+            + f"    result = {short_fn}({kwargs_literal})\n"
+            + f"    assert repr(result) == {json.dumps(str(expected))}, repr(result)\n"
+        )
+    if old_exc and new_exc:
+        exc_cls = str(old_exc).split(":", 1)[0].strip() or "Exception"
+        return (
+            header
+            + "    try:\n"
+            + f"        result = {short_fn}({kwargs_literal})\n"
+            + "    except Exception as exc:\n"
+            + f"        assert f'{{type(exc).__name__}}: {{exc}}' == {json.dumps(str(old_exc))}, repr(exc)\n"
+            + "        return\n"
+            + f"    raise AssertionError({json.dumps(f'Expected {exc_cls}, got ') } + repr(result))\n"
+        )
+    return (
+        header
+        + f"    result = {short_fn}({kwargs_literal})\n"
+        + f"    assert repr(result) == {json.dumps(str(expected))}, (\n"
+        + f"        'Regression: expected ' + {json.dumps(str(expected))} + ', got ' + repr(result)\n"
+        + "    )\n"
     )
 
 

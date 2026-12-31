@@ -17,7 +17,7 @@ from tracelens.contracts import (
 )
 from tracelens.correlation.graph_utils import _norm_file
 from tracelens.impact.propagation_ast import CallSiteAnalysis
-from tracelens.impact.propagation_ast import collect_reverse_paths as _collect_reverse_paths
+from tracelens.impact.propagation_bfs import collect_reverse_paths_with_meta
 from tracelens.impact.propagation_binding import extract_callee_signature
 from tracelens.impact.propagation_closure import DualCallSiteAnalysis, analyze_caller_pair
 from tracelens.impact.propagation_compare import build_sandbox_outcome_record, merge_dual_sandbox_records
@@ -189,9 +189,14 @@ def _collect_root_plans(
         if not root_q or root_q in seen_roots:
             continue
         seen_roots.add(root_q)
-        paths = _collect_reverse_paths(root_q, graph, ext_intel)[:16]
+        all_paths, hop_capped = collect_reverse_paths_with_meta(root_q, graph, ext_intel)
+        paths = all_paths[:16]
         chain_w = {root_q: dict(sv.verified_witness)} if isinstance(sv.verified_witness, dict) else {}
-        plans.append({"root_q": root_q, "sv": sv, "paths": paths, "chain_w": chain_w, "records": [None] * len(paths)})
+        plans.append({
+            "root_q": root_q, "sv": sv, "paths": paths, "chain_w": chain_w,
+            "records": [None] * len(paths), "total_discovered": len(all_paths),
+            "caller_capped": len(all_paths) > 16, "hop_capped": hop_capped,
+        })
     return plans
 
 
@@ -231,6 +236,17 @@ def _execute_wave(
             plans[r_idx]["chain_w"][jm["caller_sym"]] = merged.tested_caller_input
 
 
+def _plan_limitations(pl: dict[str, Any], ext_intel: ExtendedGraphIntel | None) -> tuple[str, ...]:
+    lims: list[str] = []
+    if pl.get("caller_capped"):
+        lims.append(f"Caller propagation truncated at 16 of {pl.get('total_discovered', 16)} discovered callers (max_callers=16).")
+    if pl.get("hop_capped"):
+        lims.append("Reverse BFS propagation stopped at max_hops=4; deeper callers not traversed.")
+    if ext_intel and ext_intel.dynamic_boundaries:
+        lims.append(f"{len(ext_intel.dynamic_boundaries)} dynamic/indirect dispatch boundary site(s) limit static call resolution.")
+    return tuple(lims)
+
+
 def _build_reports(graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, plans: list[dict[str, Any]]) -> tuple[PropagationReport, ...]:
     return tuple(
         PropagationReport(
@@ -239,6 +255,7 @@ def _build_reports(graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, pl
             verified_witness=pl["sv"].verified_witness, caller_impacts=tuple(r for r in pl["records"] if r is not None),
             cycles_detected=ext_intel.call_cycles if ext_intel else (),
             dynamic_boundaries=ext_intel.dynamic_boundaries if ext_intel else (),
+            limitations=_plan_limitations(pl, ext_intel),
         )
         for pl in plans
     )

@@ -37,17 +37,20 @@ def _static_import_refs(root_sym: str, graph: ProjectGraph, caller_files: set[st
     return refs
 
 
-def collect_reverse_paths(
+def collect_reverse_paths_with_meta(
     root_sym: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, max_hops: int = 4,
-) -> list[tuple[str, tuple[str, ...], str]]:
-    """Return prioritized [(caller_sym, (root -> ... -> caller), rel_hint)] via cycle-safe reverse BFS."""
+) -> tuple[list[tuple[str, tuple[str, ...], str]], bool]:
+    """Return `(paths, hop_capped)` via cycle-safe reverse BFS."""
     rev_edges = _build_reverse_edges(graph, ext_intel)
     seen: set[str] = {root_sym}
     q: deque[tuple[str, tuple[str, ...]]] = deque([(root_sym, (root_sym,))])
     out: list[tuple[str, tuple[str, ...], str]] = []
+    hop_capped = False
     while q:
         cur, path = q.popleft()
         if len(path) - 1 >= max_hops:
+            if rev_edges.get(cur):
+                hop_capped = True
             continue
         for nxt, hint in sorted(rev_edges.get(cur, ())):
             if nxt in seen or is_test_file(graph.symbols[nxt].file):
@@ -60,4 +63,12 @@ def collect_reverse_paths(
     api_sigs = (ext_intel.public_api_signals or {}) if ext_intel else {}
     out.sort(key=lambda item: (len(item[1]) - 1, -_API_CONF_RANK.get(api_sigs[item[0]].confidence if item[0] in api_sigs else "none", 0), item[0]))
     caller_files = {graph.symbols[s].file for s in seen if s in graph.symbols}
-    return [*out, *_static_import_refs(root_sym, graph, caller_files)]
+    return [*out, *_static_import_refs(root_sym, graph, caller_files)], hop_capped
+
+
+def collect_reverse_paths(
+    root_sym: str, graph: ProjectGraph, ext_intel: ExtendedGraphIntel | None, max_hops: int = 4,
+) -> list[tuple[str, tuple[str, ...], str]]:
+    """Return prioritized [(caller_sym, (root -> ... -> caller), rel_hint)] via cycle-safe reverse BFS."""
+    paths, _ = collect_reverse_paths_with_meta(root_sym, graph, ext_intel, max_hops=max_hops)
+    return paths

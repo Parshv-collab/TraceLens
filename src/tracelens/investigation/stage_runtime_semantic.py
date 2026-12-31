@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from tracelens.contracts import ExecutionRecord, VerdictStatus
+from tracelens.contracts import ExecutionRecord, SemanticVerdict, VerdictStatus
 from tracelens.correlation.graph import _norm_file
 from tracelens.history_intel.bisect import semantic_bisect
 from tracelens.history_intel.commits import _extract_callables, analyze_commit_diff
@@ -17,6 +17,7 @@ from tracelens.runtime.domain_miner import mine_domain_assumptions
 from tracelens.runtime.history import execution_record_from_dict, load_runs, save_run
 from tracelens.runtime.tracer import run_traced
 from tracelens.sandbox import OsSandbox
+from tracelens.security import get_git_revision
 from tracelens.semantic.diff_runner import compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.source.ast_diff import diff_ast_sources
@@ -36,6 +37,7 @@ def _append_in_memory_run(ctx: InvestigationContext, rec: ExecutionRecord) -> No
         }
     )
     ctx.runtime_records.append(mem_rec)
+    ctx.current_runtime_records.append(mem_rec)
 
 
 def _trace_and_record_runtime(ctx: InvestigationContext) -> None:
@@ -54,9 +56,23 @@ def _trace_and_record_runtime(ctx: InvestigationContext) -> None:
             ctx.extra_limitations.append("Runtime history directory not writable; kept trace in memory.")
     if saved_payload is not None:
         ctx.all_runs.append(saved_payload)
-        ctx.runtime_records.append(execution_record_from_dict(saved_payload["runtime"]))
+        saved_rec = execution_record_from_dict(saved_payload["runtime"])
+        ctx.runtime_records.append(saved_rec)
+        ctx.current_runtime_records.append(saved_rec)
     else:
         _append_in_memory_run(ctx, rec)
+
+
+def _run_matches_current(r: dict[str, Any], cur_fp: str, cur_rev: str | None) -> bool:
+    rt_d = r.get("runtime") if isinstance(r.get("runtime"), dict) else {}
+    rt_fp = str(rt_d.get("fingerprint") or "")
+    if cur_fp and rt_fp and rt_fp == cur_fp:
+        return True
+    prov = rt_d.get("provenance") if isinstance(rt_d.get("provenance"), dict) else {}
+    rt_rev = str(prov.get("git_revision") or "")
+    if cur_rev and rt_rev and (rt_rev == cur_rev or cur_rev.startswith(rt_rev) or rt_rev.startswith(cur_rev)):
+        return True
+    return False
 
 
 @register_stage("runtime_intelligence", order=20)
@@ -67,13 +83,30 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
     except (OSError, ValueError):
         stored_runs = []
     ctx.all_runs = list(stored_runs)
+    cur_fp = str(getattr(ctx.source_change, "fingerprint", "") or "")
+    cur_rev = ctx.head_rev if (ctx.is_git and ctx.head_rev and ctx.head_rev != "HEAD") else (get_git_revision(ctx.repo_real) if ctx.is_git else None)
+    stale_count = 0
     for r in stored_runs:
         rt_d = r.get("runtime")
-        if isinstance(rt_d, dict):
+        if not isinstance(rt_d, dict):
+            continue
+        if not _run_matches_current(r, cur_fp, cur_rev):
+            stale_count += 1
             try:
                 ctx.runtime_records.append(execution_record_from_dict(rt_d))
             except ValueError:
                 pass
+            continue
+        try:
+            rec_obj = execution_record_from_dict(rt_d)
+            ctx.runtime_records.append(rec_obj)
+            ctx.current_runtime_records.append(rec_obj)
+        except ValueError:
+            pass
+    if stale_count:
+        ctx.extra_limitations.append(
+            f"Excluded {stale_count} stale runtime record(s) from prior revisions/fingerprints."
+        )
     if ctx.run_runtime:
         _trace_and_record_runtime(ctx)
     else:
@@ -93,6 +126,8 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
         return
     head_sha = (ctx.hist.get("head_metadata") or {}).get("sha")
     sb = OsSandbox()
+    allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    skipped_tier2 = False
     for ed in ctx.hist.get("expression_diffs", ()):
         fpath = str(ed.get("file", ""))
         sym_new = ed.get("symbol_new") or ed.get("symbol_old")
@@ -108,14 +143,11 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
             sym_old = ed.get("symbol_old") or sym_new
             if sym_old in o_calls and sym_new in n_calls:
                 refined = compare_functions(o_calls[sym_old][2], n_calls[sym_new][2], assumptions=mined_dom)
-                if (
-                    refined.status == VerdictStatus.UNSUPPORTED
-                    and sym_old == sym_new
-                    and "." not in str(sym_new)
-                ):
-                    refined = compare_callables_sandboxed(
-                        o_file_src, n_file_src, func_name=str(sym_new), assumptions=mined_dom, sandbox=sb
-                    )
+                if refined.status == VerdictStatus.UNSUPPORTED and sym_old == sym_new and "." not in str(sym_new):
+                    if allow_sandbox:
+                        refined = compare_callables_sandboxed(o_file_src, n_file_src, func_name=str(sym_new), assumptions=mined_dom, sandbox=sb)
+                    else:
+                        skipped_tier2 = True
                 if verdict.status in (VerdictStatus.UNKNOWN, VerdictStatus.UNSUPPORTED) and refined.status in (
                     VerdictStatus.EQUIVALENT,
                     VerdictStatus.DIFFERENT,
@@ -125,10 +157,34 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
         ctx.semantic_metadata.append({"file": fpath, "symbol": sym_new or ed.get("context"), "lineno": ln_new, "commit": sha})
         if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
             ctx.callable_sources_for_synth.append((fpath, sym_new, int(ln_new or 1), o_file_src, n_file_src, verdict))
+    if skipped_tier2:
+        ctx.extra_limitations.append("Tier-2 sandbox differential fallback skipped (AST-only/read-only policy).")
+    seen_syms = {(m.get("file"), m.get("symbol")) for m in ctx.semantic_metadata}
+    for rel_p in sorted(ctx.changed_map):
+        old_p = ctx.reverse_renames.get(rel_p, rel_p)
+        o_txt, n_txt = ctx.old_tree_files.get(old_p), ctx.new_tree_files.get(rel_p)
+        if not o_txt or not n_txt:
+            continue
+        o_calls, n_calls = _extract_callables(o_txt), _extract_callables(n_txt)
+        for edit in diff_ast_sources(o_txt, n_txt, rel_path=rel_p).edits:
+            if not edit.symbol_new or (rel_p, edit.symbol_new) in seen_syms:
+                continue
+            if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
+                if "." not in str(edit.symbol_new):
+                    ctx.semantic_verdicts.append(
+                        SemanticVerdict(
+                            expr_old=str(edit.symbol_old or ""), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
+                            reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
+                        )
+                    )
+                    ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
+                    seen_syms.add((rel_p, edit.symbol_new))
 
 
 def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
     sb = OsSandbox()
+    allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    skipped_tier2 = False
     for rel_p in sorted(ctx.changed_map):
         old_p = ctx.reverse_renames.get(rel_p, rel_p)
         o_txt, n_txt = ctx.old_tree_files.get(old_p), ctx.new_tree_files.get(rel_p)
@@ -140,22 +196,49 @@ def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
             if not edit.symbol_old or not edit.symbol_new:
                 continue
             if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
+                if "." not in str(edit.symbol_new):
+                    ctx.semantic_verdicts.append(
+                        SemanticVerdict(
+                            expr_old=str(edit.symbol_old), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
+                            reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
+                        )
+                    )
+                    ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
                 continue
             dom = lookup_mined_domain(ctx.mined_domains, rel_p, edit.symbol_new)
             verdict = compare_functions(o_calls[edit.symbol_old][2], n_calls[edit.symbol_new][2], assumptions=dom)
-            if (
-                verdict.status == VerdictStatus.UNSUPPORTED
-                and edit.symbol_old == edit.symbol_new
-                and "." not in edit.symbol_new
-            ):
-                verdict = compare_callables_sandboxed(
-                    o_txt, n_txt, func_name=edit.symbol_new, assumptions=dom, sandbox=sb
-                )
+            if verdict.status == VerdictStatus.UNSUPPORTED and edit.symbol_old == edit.symbol_new and "." not in edit.symbol_new:
+                if allow_sandbox:
+                    verdict = compare_callables_sandboxed(o_txt, n_txt, func_name=edit.symbol_new, assumptions=dom, sandbox=sb)
+                else:
+                    skipped_tier2 = True
             ln_new = n_calls[edit.symbol_new][0]
             ctx.semantic_verdicts.append(verdict)
             ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": ln_new})
             if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
                 ctx.callable_sources_for_synth.append((rel_p, edit.symbol_new, int(ln_new or 1), o_txt, n_txt, verdict))
+    if skipped_tier2:
+        ctx.extra_limitations.append("Tier-2 sandbox differential fallback skipped (AST-only/read-only policy).")
+    seen_syms = {(m.get("file"), m.get("symbol")) for m in ctx.semantic_metadata}
+    for rel_p in sorted(ctx.changed_map):
+        old_p = ctx.reverse_renames.get(rel_p, rel_p)
+        o_txt, n_txt = ctx.old_tree_files.get(old_p), ctx.new_tree_files.get(rel_p)
+        if not o_txt or not n_txt:
+            continue
+        o_calls, n_calls = _extract_callables(o_txt), _extract_callables(n_txt)
+        for edit in diff_ast_sources(o_txt, n_txt, rel_path=rel_p).edits:
+            if not edit.symbol_new or (rel_p, edit.symbol_new) in seen_syms:
+                continue
+            if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
+                if "." not in str(edit.symbol_new):
+                    ctx.semantic_verdicts.append(
+                        SemanticVerdict(
+                            expr_old=str(edit.symbol_old or ""), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
+                            reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
+                        )
+                    )
+                    ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
+                    seen_syms.add((rel_p, edit.symbol_new))
 
 
 def _collect_evolution_targets(ctx: InvestigationContext) -> list[tuple[str, str]]:
@@ -223,11 +306,12 @@ def _run_evolution_and_bisect(ctx: InvestigationContext) -> None:
 def run_semantic_history_stage(ctx: InvestigationContext) -> None:
     """Execute Departments B and E: semantic diff, evolution timelines, and bisect."""
     diff_fn = ctx.hooks.get("analyze_commit_diff", analyze_commit_diff)
+    allow_sandbox = bool(ctx.effective_policy.allow_execution)
     if ctx.is_git and ctx.base_rev != ctx.head_rev:
         try:
             if diff_fn is analyze_commit_diff:
                 ctx.hist = diff_fn(
-                    ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src, allow_sandbox_fallback=True
+                    ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src, allow_sandbox_fallback=allow_sandbox
                 )
             else:
                 ctx.hist = diff_fn(ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src)

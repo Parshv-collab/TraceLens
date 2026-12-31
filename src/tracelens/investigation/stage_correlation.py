@@ -169,7 +169,7 @@ def _build_classification_and_groups(
     cls_summary = redact_preserving_schema(
         compute_classification_summary(
             semantic_verdicts=ctx.semantic_verdicts, semantic_metadata=ctx.semantic_metadata,
-            mutation_results=ctx.mutation_results, runtime_records=ctx.runtime_records,
+            mutation_results=ctx.mutation_results, runtime_records=ctx.current_runtime_records,
             runtime_comparison=ctx.runtime_comparison, line_map=ctx.line_map, imp_lines=ctx.imp_lines,
             baseline_tests_failed=ctx.baseline_tests_failed, changed_tests_files=changed_tests_files,
             impact=ctx.impact, project_graph=ctx.project_graph,

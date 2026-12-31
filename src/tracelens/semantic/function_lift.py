@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus
 from tracelens.semantic.cfg import compare_functions_cfg
@@ -26,6 +26,8 @@ class LiftedFunction:
     params: tuple[str, ...]
     defaults: tuple[str | None, ...]
     expression_src: str
+    annotated_types: dict[str, str] = field(default_factory=dict)
+    posonly_count: int = 0
 
 
 def _contains_yield_or_await(stmts: list[ast.stmt]) -> bool:
@@ -43,11 +45,13 @@ def _contains_yield_or_await(stmts: list[ast.stmt]) -> bool:
 
 
 def _expr_may_raise(node: ast.AST) -> bool:
-    """Conservative check for expressions that can raise at runtime (div/mod/call/subscript/attr)."""
+    """Conservative check for expressions that can raise at runtime (call/attr/sub/cmp/unary/binop)."""
     for sub in ast.walk(node):
-        if isinstance(sub, (ast.Call, ast.Subscript, ast.Attribute)):
+        if isinstance(sub, (ast.Call, ast.Subscript, ast.Attribute, ast.Compare)):
             return True
-        if isinstance(sub, ast.BinOp) and isinstance(sub.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)):
+        if isinstance(sub, ast.UnaryOp) and isinstance(sub.op, (ast.UAdd, ast.USub, ast.Invert)):
+            return True
+        if isinstance(sub, ast.BinOp):
             return True
     return False
 
@@ -227,6 +231,12 @@ def lift_function(func_src: str) -> LiftedFunction:
         raise UnsupportedFunctionError("Variadic or keyword-only parameters are not supported.")
 
     params = tuple(a.arg for a in fn.args.posonlyargs + fn.args.args)
+    ann_types: dict[str, str] = {}
+    for a in fn.args.posonlyargs + fn.args.args:
+        if a.annotation is not None:
+            ann_s = ast.unparse(a.annotation).strip()
+            if ann_s in ("int", "bool", "str", "float", "None"):
+                ann_types[a.arg] = "none" if ann_s == "None" else ann_s
     n_defs = len(fn.args.defaults)
     defaults: tuple[str | None, ...] = (None,) * (len(params) - n_defs) + tuple(
         ast.unparse(d) for d in fn.args.defaults
@@ -238,7 +248,10 @@ def lift_function(func_src: str) -> LiftedFunction:
     else:
         ret_expr = _subst_fallthrough(ret_expr, ast.Constant(value=None))
     ast.fix_missing_locations(ret_expr)
-    return LiftedFunction(name=fn.name, params=params, defaults=defaults, expression_src=ast.unparse(ret_expr))
+    return LiftedFunction(
+        name=fn.name, params=params, defaults=defaults, expression_src=ast.unparse(ret_expr),
+        annotated_types=ann_types, posonly_count=len(fn.args.posonlyargs),
+    )
 
 
 def _tier2_fallback_if_enabled(
@@ -279,17 +292,40 @@ def compare_functions(
     if (l_old.params != l_new.params and is_method_sig) or l_old.defaults != l_new.defaults or (l_old.params and l_old.params[0] in ("self", "cls")):
         verdict = compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
         return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)
-    if l_old.params != l_new.params:
+    if l_old.params != l_new.params or l_old.posonly_count != l_new.posonly_count:
         st = VerdictStatus.UNSUPPORTED
+        reason = (
+            f"Positional-only parameter boundary differs: {l_old.posonly_count} vs {l_new.posonly_count}"
+            if l_old.posonly_count != l_new.posonly_count
+            else f"Parameter signatures differ: {l_old.params} vs {l_new.params}"
+        )
         verdict = SemanticVerdict(
-            expr_old=l_old.expression_src, expr_new=l_new.expression_src, status=st,
-            reason=f"Parameter signatures differ: {l_old.params} vs {l_new.params}",
+            expr_old=l_old.expression_src, expr_new=l_new.expression_src, status=st, reason=reason,
             assumptions=dom, domain_summary=format_domain_summary(dom),
             exceptions_modelled=dom.allow_exceptions, evidence_id=make_semantic_evidence_id(l_old.expression_src, l_new.expression_src, st),
         )
         return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)
 
-    verdict = compare_expressions(l_old.expression_src, l_new.expression_src, assumptions=dom)
+    merged_types = {**l_old.annotated_types, **l_new.annotated_types, **dom.var_types}
+    has_untyped = any(p not in merged_types for p in l_old.params)
+    eff_dom = (
+        replace(
+            dom,
+            var_types=merged_types,
+            allow_str_container=dom.allow_str_container or ("str" in merged_types.values()) or has_untyped,
+        )
+        if (merged_types != dom.var_types or (has_untyped and not dom.allow_str_container))
+        else dom
+    )
+    verdict = compare_expressions(l_old.expression_src, l_new.expression_src, assumptions=eff_dom)
     if verdict.status == VerdictStatus.UNSUPPORTED:
-        verdict = compare_functions_cfg(func_old_src, func_new_src, assumptions=dom)
-    return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, dom, allow_sandbox_fallback, sandbox)
+        verdict = compare_functions_cfg(func_old_src, func_new_src, assumptions=eff_dom)
+    if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
+        req_defs = {"int": 0, "bool": False, "str": "", "float": 0.0, "none": None}
+        filled = dict(verdict.verified_witness)
+        for p, df in zip(l_old.params, l_old.defaults):
+            if df is None and p not in filled:
+                filled[p] = req_defs.get(eff_dom.var_types.get(p, "int"), 0)
+        if filled != verdict.verified_witness:
+            verdict = replace(verdict, verified_witness=filled)
+    return _tier2_fallback_if_enabled(func_old_src, func_new_src, verdict, eff_dom, allow_sandbox_fallback, sandbox)

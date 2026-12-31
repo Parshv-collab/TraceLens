@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import urllib.parse
 from typing import Any
 
 from tracelens.contracts import (
@@ -73,6 +74,11 @@ _RULE_DEFINITIONS: dict[str, dict[str, Any]] = {
 }
 
 
+def _to_sarif_uri(path: str, policy: RedactionPolicy) -> str:
+    cleaned = policy.redact_text(str(path)).replace("\\", "/")
+    return urllib.parse.quote(cleaned, safe="/:@-._~")
+
+
 def render_sarif(
     report: CorrelatedReport,
     *,
@@ -126,7 +132,7 @@ def render_sarif(
         if f.file:
             loc = {
                 "physicalLocation": {
-                    "artifactLocation": {"uri": policy.redact_text(f.file)},
+                    "artifactLocation": {"uri": _to_sarif_uri(f.file, policy)},
                     "region": {"startLine": max(1, int(f.lineno or 1))},
                 }
             }
@@ -144,7 +150,7 @@ def render_sarif(
                 {
                     "id": rel_idx,
                     "physicalLocation": {
-                        "artifactLocation": {"uri": policy.redact_text(str(r_file))},
+                        "artifactLocation": {"uri": _to_sarif_uri(str(r_file), policy)},
                         "region": {"startLine": max(1, int(r_line or 1))},
                     },
                     "message": {
@@ -248,7 +254,7 @@ def render_sarif(
             ia_res["locations"] = [
                 {
                     "physicalLocation": {
-                        "artifactLocation": {"uri": policy.redact_text(str(ia_file))},
+                        "artifactLocation": {"uri": _to_sarif_uri(str(ia_file), policy)},
                         "region": {"startLine": start_ln},
                     }
                 }

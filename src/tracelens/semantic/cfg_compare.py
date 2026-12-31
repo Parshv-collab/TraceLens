@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 import itertools
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from tracelens.contracts import DomainAssumption, ReplayOutcome, SemanticVerdict, VerdictStatus
@@ -37,6 +37,9 @@ class _CfgCmpMeta:
     name_new: str
     is_method: bool
     allow_safe_builtins: bool
+    params: tuple[str, ...] = ()
+    defaults: tuple[str | None, ...] = ()
+    compare_exc_msg: bool = False
 
 
 def _mk_verdict(
@@ -54,15 +57,20 @@ def _mk_verdict(
 
 
 def _verify_candidate(meta: _CfgCmpMeta, cand: dict[str, Any], backend: str) -> SemanticVerdict:
+    req_defs = {"int": 0, "bool": False, "str": "", "float": 0.0, "none": None}
+    full_cand = dict(cand)
+    for p, df in zip(meta.params, meta.defaults):
+        if df is None and p not in full_cand:
+            full_cand[p] = req_defs.get(meta.dom.var_types.get(p, "int"), 0)
     replay = replay_function_in_subprocess(
-        meta.old_src, meta.new_src, meta.name_old, cand,
+        meta.old_src, meta.new_src, meta.name_old, full_cand,
         allow_safe_builtins=meta.allow_safe_builtins, func_name_new=meta.name_new, is_method=meta.is_method,
     )
     if replay.error is not None:
-        return _mk_verdict(meta, VerdictStatus.UNKNOWN, f"Candidate input failed subprocess replay: {replay.error}", backend=backend, cand=cand, replay=replay)
+        return _mk_verdict(meta, VerdictStatus.UNKNOWN, f"Candidate input failed subprocess replay: {replay.error}", backend=backend, cand=full_cand, replay=replay)
     if replay.diverged:
-        return _mk_verdict(meta, VerdictStatus.DIFFERENT, "CFG distinguishing input verified by isolated Python function replay.", backend=backend, cand=cand, witness=cand, replay=replay)
-    return _mk_verdict(meta, VerdictStatus.UNKNOWN, "Candidate input did not diverge under isolated Python function replay.", backend=backend, cand=cand, replay=replay)
+        return _mk_verdict(meta, VerdictStatus.DIFFERENT, "CFG distinguishing input verified by isolated Python function replay.", backend=backend, cand=full_cand, witness=full_cand, replay=replay)
+    return _mk_verdict(meta, VerdictStatus.UNKNOWN, "Candidate input did not diverge under isolated Python function replay.", backend=backend, cand=full_cand, replay=replay)
 
 
 def _deterministic_random_probes(per_var: list[list[Any]], all_vars: tuple[str, ...], max_samples: int = 128) -> list[dict[str, Any]]:
@@ -73,6 +81,8 @@ def _deterministic_random_probes(per_var: list[list[Any]], all_vars: tuple[str, 
 
 
 def _check_static_and_defaults(d_old: LiftedCfgDetails, d_new: LiftedCfgDetails, meta: _CfgCmpMeta) -> SemanticVerdict | None:
+    if len(d_old.extracted.fn_node.args.posonlyargs) != len(d_new.extracted.fn_node.args.posonlyargs):
+        return _mk_verdict(meta, VerdictStatus.UNSUPPORTED, "Positional-only parameter boundary (/) differs between old and new signatures.")
     if d_old.extracted.dec_names != d_new.extracted.dec_names:
         return _mk_verdict(meta, VerdictStatus.UNSUPPORTED, f"Function decorators differ: {d_old.extracted.dec_names} vs {d_new.extracted.dec_names}")
     if d_old.extracted.defaults != d_new.extracted.defaults:
@@ -96,7 +106,7 @@ def _check_zero_params_and_z3(
     if not all_vars:
         o1_ok, o1_val, cap1 = eval_func_ast(d_old.extracted.fn_node, {}, meta.dom.max_loop_iterations)
         o2_ok, o2_val, cap2 = eval_func_ast(d_new.extracted.fn_node, {}, meta.dom.max_loop_iterations)
-        if not (cap1 or cap2) and outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val)):
+        if not (cap1 or cap2) and outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val), compare_exc_message=meta.compare_exc_msg):
             return _verify_candidate(meta, {}, "cfg-const")
         if not meta.bounded_cap and not (cap1 or cap2):
             return _mk_verdict(meta, VerdictStatus.EQUIVALENT, "Zero-parameter functions evaluate identically across proven CFG.", backend="cfg-const")
@@ -125,7 +135,7 @@ def _probe_combos(
         checked += 1
         if cap1 or cap2:
             any_runtime_cap = True
-        elif outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val)):
+        elif outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val), compare_exc_message=meta.compare_exc_msg):
             if (v := _verify_candidate(meta, env, "cfg-boundary")).status == VerdictStatus.DIFFERENT:
                 return v, checked, any_runtime_cap, all_exhaustive, any_truncated
     return None, checked, any_runtime_cap, all_exhaustive, any_truncated
@@ -155,7 +165,7 @@ def _run_bounded_probes(
                 checked += 1
                 if cap1 or cap2:
                     any_cap = True
-                elif outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val)) and (v := _verify_candidate(meta, env, "cfg-probe")).status == VerdictStatus.DIFFERENT:
+                elif outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val), compare_exc_message=meta.compare_exc_msg) and (v := _verify_candidate(meta, env, "cfg-probe")).status == VerdictStatus.DIFFERENT:
                     return v
     if all_ex and checked == total_space and not any_cap and not meta.bounded_cap and not any_trunc:
         suffix = " (bounded_exhaustive=True)." if meta.dom.bounded_exhaustive else "."
@@ -178,20 +188,39 @@ def compare_functions_cfg(
     dom_base = format_domain_summary(dom)
     try:
         d_old, d_new = lift_function_cfg_detailed(func_old_src, dom), lift_function_cfg_detailed(func_new_src, dom)
-    except (ExpressionSyntaxError, UnsupportedConstructError, RecursionError) as exc:
-        st = VerdictStatus.ERROR if isinstance(exc, ExpressionSyntaxError) else VerdictStatus.UNSUPPORTED
-        reason = "Function AST exceeds recursion limit." if isinstance(exc, RecursionError) else str(exc)
+    except (ExpressionSyntaxError, UnsupportedConstructError, RecursionError, ValueError, MemoryError) as exc:
+        st = VerdictStatus.ERROR if isinstance(exc, ExpressionSyntaxError) else (VerdictStatus.UNKNOWN if isinstance(exc, MemoryError) else VerdictStatus.UNSUPPORTED)
+        reason = "Function AST exceeds recursion limit." if isinstance(exc, RecursionError) else ("Analyzer memory limit exceeded." if isinstance(exc, MemoryError) else str(exc))
         return SemanticVerdict(expr_old=func_old_src.strip(), expr_new=func_new_src.strip(), status=st, reason=reason, assumptions=dom, domain_summary=dom_base, exceptions_modelled=dom.allow_exceptions, evidence_id=make_semantic_evidence_id(func_old_src, func_new_src, st))
     p_old, p_new = d_old.plan, d_new.plan
     bounded_cap = p_old.bounded_by_loop_cap or p_new.bounded_by_loop_cap
     loop_proven = (p_old.loop_bound_proven or p_new.loop_bound_proven) and not bounded_cap
     exc_mod = p_old.exceptions_modelled or p_new.exceptions_modelled or dom.allow_exceptions
+    ann_types: dict[str, str] = {}
+    for fn_n in (d_old.extracted.fn_node, d_new.extracted.fn_node):
+        for a in fn_n.args.posonlyargs + fn_n.args.args:
+            if a.annotation is not None:
+                ann_s = ast.unparse(a.annotation).strip()
+                if ann_s in ("int", "bool", "str", "float", "None"):
+                    ann_types[a.arg] = "none" if ann_s == "None" else ann_s
+    merged_types = {**ann_types, **dom.var_types}
+    has_untyped = any(p not in merged_types for p in p_old.params)
+    eff_dom = (
+        replace(dom, var_types=merged_types, allow_str_container=dom.allow_str_container or ("str" in merged_types.values()) or has_untyped)
+        if (merged_types != dom.var_types or (has_untyped and not dom.allow_str_container))
+        else dom
+    )
+    has_explicit_raise = any(
+        isinstance(n, ast.Raise)
+        for n in itertools.chain(ast.walk(d_old.extracted.fn_node), ast.walk(d_new.extracted.fn_node))
+    )
     meta = _CfgCmpMeta(
-        old_src=func_old_src.strip(), new_src=func_new_src.strip(), dom=dom,
+        old_src=func_old_src.strip(), new_src=func_new_src.strip(), dom=eff_dom,
         dom_summary=format_domain_summary(dom, extra=f"bounded_by_loop_cap={bounded_cap}; loop_bound_proven={loop_proven}"),
         path_count=max(len(p_old.paths), len(p_new.paths)), exc_modelled=exc_mod, bounded_cap=bounded_cap, loop_proven=loop_proven,
         name_old=p_old.name, name_new=p_new.name, is_method=p_old.is_method or p_new.is_method,
         allow_safe_builtins=p_old.uses_str_or_container or p_new.uses_str_or_container or is_str_container_enabled(dom) or exc_mod,
+        params=d_old.extracted.params, defaults=d_old.extracted.defaults, compare_exc_msg=has_explicit_raise,
     )
     if p_old.params != p_new.params:
         return _mk_verdict(meta, VerdictStatus.UNSUPPORTED, f"Parameter signatures differ: {p_old.params} vs {p_new.params}")

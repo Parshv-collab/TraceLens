@@ -88,12 +88,22 @@ def _unroll_symbolic_range(
 ) -> list[BranchState]:
     args_eval = [try_const_eval(a, {}) for a in iter_sub.args]
     if all(ok and type(v) is int for ok, v in args_eval):
-        seq = list(range(*(int(v) for _, v in args_eval)))
-        if len(seq) <= lifter.max_iters:
+        import itertools
+
+        try:
+            rng = range(*(int(v) for _, v in args_eval))
+        except ValueError as exc:
+            raise UnsupportedConstructError(f"Invalid range() arguments: {exc}") from exc
+        try:
+            n_iters = len(rng)
+        except OverflowError:
+            n_iters = lifter.max_iters + 1
+        if n_iters <= lifter.max_iters:
             lifter.loop_bound_proven = True
-            return unroll_static_sequence(lifter, st, target_id, [ast.Constant(value=x) for x in seq], branch, in_except, active_exc)
+            return unroll_static_sequence(lifter, st, target_id, [ast.Constant(value=x) for x in rng], branch, in_except, active_exc)
         lifter.bounded_by_loop_cap = True
-        return unroll_static_sequence(lifter, st, target_id, [ast.Constant(value=x) for x in seq[: lifter.max_iters]], branch, in_except, active_exc)
+        capped = list(itertools.islice(rng, lifter.max_iters))
+        return unroll_static_sequence(lifter, st, target_id, [ast.Constant(value=x) for x in capped], branch, in_except, active_exc)
     start_expr, stop_expr, step_val, iters = _resolve_symbolic_range(lifter, iter_sub)
     active, exited = [branch], []
     for k in range(iters):

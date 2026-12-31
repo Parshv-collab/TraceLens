@@ -18,18 +18,35 @@ from tracelens.semantic.cfg_registry import register_stmt_lifter
 from tracelens.semantic.grammar import UnsupportedConstructError
 
 
-def _has_implicit_exc_expr(expr: ast.expr) -> bool:
-    return any(
-        isinstance(n, (ast.Call, ast.Subscript, ast.Attribute))
-        or (isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)))
-        for n in ast.walk(expr)
-    )
+def _all_int_safe(expr: ast.expr, var_types: dict[str, str]) -> bool:
+    for n in ast.walk(expr):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+            if var_types.get(n.id) not in ("int", "bool"):
+                return False
+        elif isinstance(n, ast.Constant) and type(n.value) not in (int, bool):
+            return False
+    return True
+
+
+def _has_implicit_exc_expr(expr: ast.expr, var_types: dict[str, str] | None = None) -> bool:
+    vt = var_types or {}
+    for n in ast.walk(expr):
+        if isinstance(n, (ast.Call, ast.Subscript, ast.Attribute)):
+            return True
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)):
+            return True
+        if isinstance(n, ast.Compare) and any(isinstance(op, (ast.In, ast.NotIn)) for op in n.ops):
+            return True
+        if isinstance(n, (ast.Compare, ast.BinOp)) or (isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub, ast.Invert))):
+            if not _all_int_safe(n, vt):
+                return True
+    return False
 
 
 @register_stmt_lifter(ast.Assign)
 def _lift_assign(lifter: Any, st: ast.Assign, normals: list[BranchState], finished: list[BranchState], **_: Any) -> list[BranchState]:
     lifter.check_expr(st.value)
-    if _has_implicit_exc_expr(st.value):
+    if _has_implicit_exc_expr(st.value, lifter.dom.var_types):
         lifter.has_implicit_try_catch = True
     if len(st.targets) != 1:
         raise UnsupportedConstructError("Chained assignments (a = b = ...) are not supported.")
@@ -67,7 +84,7 @@ def _lift_ann_assign(lifter: Any, st: ast.AnnAssign, normals: list[BranchState],
     if not isinstance(st.target, ast.Name) or st.value is None:
         raise UnsupportedConstructError("Only simple annotated assignments with values are supported.")
     lifter.check_expr(st.value)
-    if _has_implicit_exc_expr(st.value):
+    if _has_implicit_exc_expr(st.value, lifter.dom.var_types):
         lifter.has_implicit_try_catch = True
     lifter.local_vars.add(st.target.id)
     next_b = [BranchState(guard=b.guard, env={**b.env, st.target.id: subst_expr(st.value, b.env)}) for b in normals]
