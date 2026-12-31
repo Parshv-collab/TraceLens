@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -17,16 +18,38 @@ from tracelens.semantic.input_explorer import explore_callable_inputs
 from tracelens.semantic.nondeterminism import StabilityClassification, classify_repeated_runs
 
 _TIER2_WORKER_SCRIPT = r"""
-import asyncio, contextlib, copy, inspect, io, itertools, json, math, os, struct, sys
-sys.path.insert(0, '/sandbox/snap')
+import asyncio, contextlib, copy, importlib, inspect, io, itertools, json, math, os, struct, sys
+cfg = json.loads(sys.argv[1])
+mod_name = cfg.get('module_name')
 try:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-        import mod_old, mod_new
+        if mod_name:
+            sys.path.insert(0, '/sandbox/snap/pkg_old')
+            mod_old = importlib.import_module(mod_name)
+            for k in list(sys.modules):
+                if k == mod_name or k.startswith(mod_name + '.'):
+                    del sys.modules[k]
+            sys.path.pop(0)
+            sys.path.insert(0, '/sandbox/snap/pkg_new')
+            mod_new = importlib.import_module(mod_name)
+        else:
+            sys.path.insert(0, '/sandbox/snap')
+            import mod_old, mod_new
 except BaseException as imp_exc:
     print(json.dumps({'error': f'Module import failed in isolated snapshot: {type(imp_exc).__name__}: {imp_exc}'}))
     sys.exit(0)
 
-cfg = json.loads(sys.argv[1])
+class _TLStrProxy:
+    __class__ = str
+    def __html__(self):
+        return '<b>ok</b>'
+    def __repr__(self):
+        return '<TLStrProxy>'
+
+def _decode_probe_val(v):
+    if isinstance(v, dict) and v.get('__tracelens_proxy__') == 'str_html':
+        return _TLStrProxy()
+    return v
 fname, kind = cfg['func_name'], cfg.get('callable_kind', 'function')
 max_items = int(cfg.get('max_items', 16))
 isolate = bool(cfg.get('isolate_cases', False))
@@ -59,8 +82,8 @@ def _invoke_once(mod, pos_names, kwonly_names, sample):
     fn = _resolve(mod)
     if fn is None:
         return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'Callable {fname} not found', 'exc': f'AttributeError: Callable {fname} not found', 'stdout': '', 'stderr': ''}
-    pos_args = [copy.deepcopy(sample[p]) for p in pos_names if p in sample]
-    kw_args = {k: copy.deepcopy(sample[k]) for k in kwonly_names if k in sample}
+    pos_args = [_decode_probe_val(copy.deepcopy(sample[p])) for p in pos_names if p in sample]
+    kw_args = {k: _decode_probe_val(copy.deepcopy(sample[k])) for k in kwonly_names if k in sample}
     ob, eb = io.StringIO(), io.StringIO()
     try:
         with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
@@ -320,6 +343,9 @@ def compare_callables_sandboxed(
     sandbox: OsSandbox | None = None, contract_inputs: list[dict[str, Any]] | None = None,
     observed_inputs: list[dict[str, Any]] | None = None,
     repeat_runs: int = 3, max_witnesses: int = 1,
+    package_old_dir: str | Path | None = None,
+    package_new_dir: str | Path | None = None,
+    module_name: str | None = None,
 ) -> SemanticVerdict:
     """Compare arbitrary Python callables strictly inside a verified OsSandbox (fail-closed)."""
     dom = assumptions or DomainAssumption()
@@ -345,12 +371,17 @@ def compare_callables_sandboxed(
     cases = [g.to_case_dict() for g in generated]
     payload = json.dumps({
         "func_name": func_name, "callable_kind": kind_n, "pos_names": pos_n, "kwonly_names": kw_n,
+        "module_name": module_name if (package_old_dir and package_new_dir and module_name) else None,
         "max_items": max(4, dom.container_max_len), "isolate_cases": eff_prof.has_state_mutation,
         "repeat_runs": max(1, repeat_runs), "max_witnesses": max(1, max_witnesses), "cases": cases,
     })
     with tempfile.TemporaryDirectory(prefix="tracelens_t2snap_") as snap_dir:
-        Path(snap_dir, "mod_old.py").write_text(src_old, encoding="utf-8")
-        Path(snap_dir, "mod_new.py").write_text(src_new, encoding="utf-8")
+        if package_old_dir and package_new_dir and module_name:
+            shutil.copytree(package_old_dir, Path(snap_dir, "pkg_old"), ignore=shutil.ignore_patterns(".git", "__pycache__"))
+            shutil.copytree(package_new_dir, Path(snap_dir, "pkg_new"), ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        else:
+            Path(snap_dir, "mod_old.py").write_text(src_old, encoding="utf-8")
+            Path(snap_dir, "mod_new.py").write_text(src_new, encoding="utf-8")
         try:
             res = sb.run_python_script(_TIER2_WORKER_SCRIPT, script_args=(payload,), snapshot_dir=snap_dir, timeout_s=10.0)
         except (SandboxUnavailableError, OSError, Exception) as exc:

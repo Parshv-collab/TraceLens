@@ -171,12 +171,12 @@ def _extract_test_specs(snap: HistoricalSnapshotPair) -> list[HistoricalTestSpec
         new_tree = ast.parse(snap.new_source) if snap.new_source else None
     except SyntaxError:
         return [HistoricalTestSpec(snap.file_path, "<syntax_error>", change_kind, "ambiguous", ())]
-    old_funcs = {n.name: ast.unparse(n) for n in ast.walk(old_tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test_")} if old_tree else {}
+    old_funcs = {n.name: ast.unparse(n) for n in ast.walk(old_tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith("test")} if old_tree else {}
     active_tree = new_tree or old_tree
     if active_tree is None:
         return specs
     for node in ast.walk(active_tree):
-        if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")):
+        if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test")):
             continue
         cur_dump = ast.unparse(node)
         if node.name in old_funcs and old_funcs[node.name] == cur_dump and change_kind == "modified":
@@ -186,8 +186,10 @@ def _extract_test_specs(snap: HistoricalSnapshotPair) -> list[HistoricalTestSpec
         for sub in ast.walk(node):
             if isinstance(sub, ast.Assert):
                 asserts.append(f"assert {ast.unparse(sub.test)}")
-            elif isinstance(sub, ast.Call) and "raises" in ast.unparse(sub.func).lower():
-                asserts.append(ast.unparse(sub))
+            elif isinstance(sub, ast.Call):
+                cname = ast.unparse(sub.func).lower()
+                if "raises" in cname or ".assert" in cname:
+                    asserts.append(ast.unparse(sub))
         if any("raises" in a.lower() or "boundary" in node.name.lower() or "regress" in node.name.lower() for a in asserts):
             cat = "regression_example"
         elif asserts:

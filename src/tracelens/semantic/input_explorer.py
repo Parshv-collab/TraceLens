@@ -66,9 +66,48 @@ def _unwrap_optional(ann: str | None) -> tuple[str | None, bool]:
     return clean, False
 
 
-def _untyped_values_with_reasons(ints: list[int], strs: list[str]) -> list[tuple[Any, InputOrigin, str]]:
+def _extract_ast_special_probes(fn_nodes: list[ast.FunctionDef | ast.AsyncFunctionDef]) -> list[tuple[Any, str]]:
+    """Synthesize bounded, general probes from AST patterns (proxy checks, delimiters, overflow handlers)."""
+    probes: list[tuple[Any, str]] = []
+    has_proxy_check = False
+    delims: list[str] = []
+    has_overflow_exc = False
+    for fn in fn_nodes:
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Attribute) and node.attr == "__class__":
+                has_proxy_check = True
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("type", "hasattr"):
+                has_proxy_check = True
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("split", "partition"):
+                if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    s = node.args[0].value
+                    if s and s not in delims and len(s) <= 4:
+                        delims.append(s)
+            elif isinstance(node, ast.ExceptHandler) and node.type is not None:
+                t_src = ast.unparse(node.type)
+                if "ValueError" in t_src or "OverflowError" in t_src:
+                    has_overflow_exc = True
+    if has_proxy_check:
+        probes.append(({"__tracelens_proxy__": "str_html"}, "ast_proxy_probe:str_html"))
+    for sep in delims[:3]:
+        probes.append((f"text/plain{sep}q", f"ast_delimiter_probe:{sep!r}"))
+        probes.append((f"a;b{sep}", f"ast_delimiter_malformed:{sep!r}"))
+    if has_overflow_exc:
+        for big in (10**12, 2**63, -(2**63)):
+            probes.append((big, f"ast_overflow_probe:{big}"))
+    return probes
+
+
+def _untyped_values_with_reasons(
+    ints: list[int], strs: list[str], special: list[tuple[Any, str]] | None = None,
+) -> list[tuple[Any, InputOrigin, str]]:
     out: list[tuple[Any, InputOrigin, str]] = []
     seen_raw: set[tuple[str, str]] = set()
+    for v, reason in (special or ()):
+        vk = (type(v).__qualname__, repr(v))
+        if vk not in seen_raw:
+            seen_raw.add(vk)
+            out.append((v, InputOrigin.STATISTICALLY_INFERRED, reason))
     for v in [0, 1, -1, *ints[:6], "", *strs[:2], [], {}, None]:
         vk = (type(v).__qualname__, repr(v))
         if vk in seen_raw:
@@ -81,6 +120,7 @@ def _untyped_values_with_reasons(ints: list[int], strs: list[str]) -> list[tuple
 
 def _values_with_reasons(
     param: str, ann: str | None, ints: list[int], floats: list[float], strs: list[str],
+    special: list[tuple[Any, str]] | None = None,
 ) -> list[tuple[Any, InputOrigin, str]]:
     base_ann, is_opt = _unwrap_optional(ann)
     out: list[tuple[Any, InputOrigin, str]] = []
@@ -97,7 +137,7 @@ def _values_with_reasons(
     elif base_ann == "bool":
         out.extend([(False, InputOrigin.TYPE_ANNOTATION, "annotation_hint:bool:False"), (True, InputOrigin.TYPE_ANNOTATION, "annotation_hint:bool:True"), (None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None")])
     elif base_ann == "str":
-        for s in dict.fromkeys(["", "a", *strs]):
+        for s in dict.fromkeys(["", "a", *strs, *(v for v, _ in (special or ()) if isinstance(v, str))]):
             out.append((s, InputOrigin.TYPE_ANNOTATION, f"{'ast_str_literal' if s in strs else 'annotation_hint:str'}:{s!r}"))
         out.append((None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None"))
     elif base_ann and (base_ann.startswith("list") or base_ann.startswith("Sequence")):
@@ -107,7 +147,7 @@ def _values_with_reasons(
         out.extend([(dv, InputOrigin.TYPE_ANNOTATION, f"annotation_hint:dict:{dv!r}") for dv in ({}, {"a": 1})])
         out.append((None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None"))
     else:
-        out.extend(_untyped_values_with_reasons(ints, strs))
+        out.extend(_untyped_values_with_reasons(ints, strs, special))
     return out
 
 
@@ -208,7 +248,8 @@ def explore_callable_inputs(
     if not all_params:
         return _dedup_generated([*items, GeneratedInput({}, InputOrigin.STATISTICALLY_INFERRED, "zero_arg_callable")], max_cases)
     ints, floats, strs = _extract_ast_seeds(fn_nodes)
-    per_param = [_values_with_reasons(p, ann_types.get(p), ints, floats, strs) for p in all_params]
+    special = _extract_ast_special_probes(fn_nodes)
+    per_param = [_values_with_reasons(p, ann_types.get(p), ints, floats, strs, special) for p in all_params]
     items.extend(_z3_branch_inputs(fn_nodes, all_params, ann_types))
     items.extend(_sweep_single_params(all_params, per_param))
     if optional:

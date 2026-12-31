@@ -20,6 +20,28 @@ test_files = cfg['test_files']
 test_names = [t.split('.')[-1] for t in cfg.get('test_names', []) if t and '<' not in t]
 repeat_runs = max(1, int(cfg.get('repeat_runs', 2)))
 
+def _stage_tree_fixtures(root, tmp_test_dir, rel_dir):
+    import shutil
+    cur = rel_dir
+    while True:
+        src_d = os.path.join(root, cur) if cur else root
+        dst_d = os.path.join(tmp_test_dir, cur) if cur else tmp_test_dir
+        for name in ('conftest.py', '__init__.py'):
+            sp = os.path.join(src_d, name)
+            if os.path.isfile(sp):
+                os.makedirs(dst_d, exist_ok=True)
+                shutil.copy2(sp, os.path.join(dst_d, name))
+        if cur and os.path.isdir(src_d):
+            for fname in os.listdir(src_d):
+                if fname.endswith('.py') and not fname.startswith('test') and fname not in ('conftest.py', '__init__.py'):
+                    sp = os.path.join(src_d, fname)
+                    if os.path.isfile(sp):
+                        os.makedirs(dst_d, exist_ok=True)
+                        shutil.copy2(sp, os.path.join(dst_d, fname))
+        if not cur:
+            break
+        cur = os.path.dirname(cur)
+
 def _run_side(tree_subdir):
     import shutil
     root = os.path.join('/sandbox/snap', tree_subdir)
@@ -32,6 +54,7 @@ def _run_side(tree_subdir):
         src_tp = os.path.join(new_root, tf)
         dst_tp = os.path.join(tmp_test_dir, tf)
         if os.path.isfile(src_tp):
+            _stage_tree_fixtures(root, tmp_test_dir, os.path.dirname(tf))
             os.makedirs(os.path.dirname(dst_tp), exist_ok=True)
             shutil.copy2(src_tp, dst_tp)
             test_paths.append(dst_tp)
@@ -51,7 +74,7 @@ def _run_side(tree_subdir):
             rc = 1
             try:
                 import pytest
-                args = ['-q', '--tb=short', *test_paths]
+                args = ['-q', '--tb=short', f'--rootdir={tmp_test_dir}', *test_paths]
                 if test_names:
                     args.extend(['-k', ' or '.join(test_names)])
                 with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
@@ -110,6 +133,8 @@ def run_changed_tests_sandboxed(
     redaction: RedactionPolicy | None = None,
 ) -> dict[str, Any] | None:
     """Execute changed commit tests in OsSandbox against old_tree and new_tree."""
+    if not sandbox.is_available():
+        return None
     test_files, test_names = _collect_test_targets(intent_record)
     if not test_files:
         return None

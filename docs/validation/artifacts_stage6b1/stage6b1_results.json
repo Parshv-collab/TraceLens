@@ -1,0 +1,997 @@
+{
+  "generated_at": "2026-12-31T12:30:31.617332+00:00",
+  "total_cases": 24,
+  "overall": {
+    "tool_name": "TraceLens",
+    "tool_version": "0.1.0",
+    "total_cases": 24,
+    "applicable_cases": 24,
+    "tp": 14,
+    "fp": 0,
+    "fn": 1,
+    "tn": 9,
+    "precision": 1.0,
+    "recall": 0.9333,
+    "f1": 0.9655,
+    "actionable_yield": 14,
+    "reproducer_validity_rate": 1.0,
+    "mean_core_evidence_completeness": 0.7153,
+    "unsupported_rate": 0.3333,
+    "unknown_rate": 0.0833,
+    "false_equivalence_rate": 0.0,
+    "timeout_rate": 0.0,
+    "total_runtime_s": 1163.2135,
+    "mean_runtime_s": 48.4672,
+    "mean_peak_memory_kb": 49675.3
+  },
+  "by_split": {
+    "development": {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "total_cases": 8,
+      "applicable_cases": 8,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "actionable_yield": 5,
+      "reproducer_validity_rate": 1.0,
+      "mean_core_evidence_completeness": 0.7292,
+      "unsupported_rate": 0.25,
+      "unknown_rate": 0.125,
+      "false_equivalence_rate": 0.0,
+      "timeout_rate": 0.0,
+      "total_runtime_s": 391.161,
+      "mean_runtime_s": 48.8951,
+      "mean_peak_memory_kb": 42108.8
+    },
+    "validation": {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "total_cases": 8,
+      "applicable_cases": 8,
+      "tp": 4,
+      "fp": 0,
+      "fn": 1,
+      "tn": 3,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "actionable_yield": 4,
+      "reproducer_validity_rate": 1.0,
+      "mean_core_evidence_completeness": 0.6667,
+      "unsupported_rate": 0.5,
+      "unknown_rate": 0.0,
+      "false_equivalence_rate": 0.0,
+      "timeout_rate": 0.0,
+      "total_runtime_s": 472.0432,
+      "mean_runtime_s": 59.0054,
+      "mean_peak_memory_kb": 58471.9
+    },
+    "held_out": {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "total_cases": 8,
+      "applicable_cases": 8,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "actionable_yield": 5,
+      "reproducer_validity_rate": 1.0,
+      "mean_core_evidence_completeness": 0.75,
+      "unsupported_rate": 0.25,
+      "unknown_rate": 0.125,
+      "false_equivalence_rate": 0.0,
+      "timeout_rate": 0.0,
+      "total_runtime_s": 300.0092,
+      "mean_runtime_s": 37.5012,
+      "mean_peak_memory_kb": 48445.1
+    }
+  },
+  "records": [
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-01",
+      "split": "development",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "test/test_sendfile.py"
+        ],
+        "test_names": [
+          "test_ims_roundtrip"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 89.2741,
+      "peak_memory_kb": 57378.0,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-01.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-02",
+      "split": "development",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "test/test_html_helper.py"
+        ],
+        "test_names": [
+          "test_accept_header"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 110.8482,
+      "peak_memory_kb": 69447.1,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-02.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-05",
+      "split": "development",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "tests/test_options.py"
+        ],
+        "test_names": [
+          "test_show_envvar_empty",
+          "test_missing_envvar_sequence"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 74.4146,
+      "peak_memory_kb": 112759.9,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-05.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-10",
+      "split": "development",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "s": {
+          "__tracelens_proxy__": "str_html"
+        }
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.8333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 9.1245,
+      "peak_memory_kb": 4831.2,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-10.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "FIX_NOT_CONFIRMED",
+        "v_status": "DIFFERENT"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-11",
+      "split": "development",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "testing/test_pluginmanager.py"
+        ],
+        "test_names": [
+          "test_register"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 17.3135,
+      "peak_memory_kb": 25322.9,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-11.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-15",
+      "split": "development",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 80.7309,
+      "peak_memory_kb": 55727.1,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-15.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-19",
+      "split": "development",
+      "status": "unknown",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 3.1549,
+      "peak_memory_kb": 5891.0,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-19.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNKNOWN"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-20",
+      "split": "development",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 6.3004,
+      "peak_memory_kb": 5513.2,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-20.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-03",
+      "split": "validation",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "test/test_sendfile.py"
+        ],
+        "test_names": [
+          "test_etag_overrides_ims"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 84.7683,
+      "peak_memory_kb": 58429.4,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-03.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-06",
+      "split": "validation",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "tests/test_utils/test_sentinel.py"
+        ],
+        "test_names": [
+          "test_sentinel_duplication_preserves_identity",
+          "test_parameter_duplication"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 33.8364,
+      "peak_memory_kb": 125590.8,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-06.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNKNOWN"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-07",
+      "split": "validation",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "tests/test_utils/test_style.py"
+        ],
+        "test_names": [
+          "test_styling",
+          "test_styling_invalid_color"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 68.0045,
+      "peak_memory_kb": 104141.2,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-07.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNKNOWN"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-09",
+      "split": "validation",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 3.9356,
+      "peak_memory_kb": 8478.7,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-09.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-12",
+      "split": "validation",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "testing/test_pluginmanager.py"
+        ],
+        "test_names": [
+          "test_unregister_plugin_and_name_must_agree"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 17.1354,
+      "peak_memory_kb": 24588.3,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-12.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-16",
+      "split": "validation",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 232.3112,
+      "peak_memory_kb": 64949.4,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-16.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-18",
+      "split": "validation",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 24.6472,
+      "peak_memory_kb": 59515.1,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-18.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-21",
+      "split": "validation",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 7.4047,
+      "peak_memory_kb": 22082.6,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-21.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-04",
+      "split": "held_out",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "test/test_router.py"
+        ],
+        "test_names": [
+          "testAnonWildcard"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 96.9882,
+      "peak_memory_kb": 67795.7,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-04.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-08",
+      "split": "held_out",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "testing/test_pluginmanager.py"
+        ],
+        "test_names": [
+          "test_subset_hook_caller_with_specname"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 15.8277,
+      "peak_memory_kb": 21040.0,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-08.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-13",
+      "split": "held_out",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "tests/test_options.py"
+        ],
+        "test_names": [
+          "test_option_names_collide_after_normalization",
+          "test_option_names_of_same_option_normalize_together",
+          "test_duplicate_option_name_with_normalization_only_warns",
+          "test_option_names_differing_in_case_without_normalization"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 84.856,
+      "peak_memory_kb": 117388.8,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-13.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-14",
+      "split": "held_out",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "testing/test_pluginmanager.py"
+        ],
+        "test_names": [
+          "test_register_ignores_none"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 17.1218,
+      "peak_memory_kb": 25013.3,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-14.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-23",
+      "split": "held_out",
+      "status": "regression",
+      "applicable": true,
+      "predicted_positive": true,
+      "witness": {
+        "test_files": [
+          "testing/test_pluginmanager.py"
+        ],
+        "test_names": [
+          "test_load_setuptools_instantiation"
+        ]
+      },
+      "reproducer_valid": true,
+      "core_evidence_fields": [
+        "concrete_input",
+        "before_observation",
+        "after_observation",
+        "execution_path",
+        "explanation",
+        "reproduction_instructions"
+      ],
+      "core_evidence_completeness": 1.0,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 16.2966,
+      "peak_memory_kb": 22676.0,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-23.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "VALIDATED_HISTORICAL_FIX",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-17",
+      "split": "held_out",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 4.6747,
+      "peak_memory_kb": 7137.5,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-17.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-22",
+      "split": "held_out",
+      "status": "unsupported",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 13.9986,
+      "peak_memory_kb": 25976.8,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-22.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+        "v_status": "UNSUPPORTED"
+      }
+    },
+    {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "case_id": "OSS-24",
+      "split": "held_out",
+      "status": "unknown",
+      "applicable": true,
+      "predicted_positive": false,
+      "witness": null,
+      "reproducer_valid": null,
+      "core_evidence_fields": [
+        "execution_path",
+        "explanation"
+      ],
+      "core_evidence_completeness": 0.3333,
+      "extended_fields": [
+        "relevant_callers",
+        "applicable_contract",
+        "intent_classification"
+      ],
+      "runtime_s": 50.2456,
+      "peak_memory_kb": 100532.9,
+      "timed_out": false,
+      "exit_code": 0,
+      "raw_artifact_path": "docs/validation/artifacts_stage6b1/raw_runs/tracelens/OSS-24.txt",
+      "error_detail": "",
+      "metadata": {
+        "historical_classification": "HISTORICAL_ANALYSIS_ERROR",
+        "v_status": "UNKNOWN"
+      }
+    }
+  ]
+}

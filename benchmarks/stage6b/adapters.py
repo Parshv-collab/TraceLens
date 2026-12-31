@@ -105,9 +105,20 @@ def run_tracelens_case(
             old_src = get_file_at_revision(str(repo_dir), av["base_rev"], av["target_file"])
             new_src = get_file_at_revision(str(repo_dir), av["head_rev"], av["target_file"])
             if old_src and new_src:
-                t2_verdict = compare_callables_sandboxed(
-                    old_src, new_src, func_name=av["target_func"], sandbox=sb
-                ).to_dict()
+                with tempfile.TemporaryDirectory(prefix=f"tl_pkg_{av['case_id']}_") as ptd:
+                    owt, nwt = Path(ptd, "old_wt"), Path(ptd, "new_wt")
+                    _extract_worktree(repo_dir, av["base_rev"], owt)
+                    _extract_worktree(repo_dir, av["head_rev"], nwt)
+                    try:
+                        p_old = owt / "src" if (owt / "src").is_dir() else owt
+                        p_new = nwt / "src" if (nwt / "src").is_dir() else nwt
+                        t2_verdict = compare_callables_sandboxed(
+                            old_src, new_src, func_name=av["target_func"], sandbox=sb,
+                            package_old_dir=p_old, package_new_dir=p_new, module_name=av["module_name"],
+                        ).to_dict()
+                    finally:
+                        _remove_worktree(repo_dir, owt)
+                        _remove_worktree(repo_dir, nwt)
 
         chosen = (
             t2_verdict

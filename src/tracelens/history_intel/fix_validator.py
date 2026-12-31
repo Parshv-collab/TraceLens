@@ -42,6 +42,18 @@ max_items = int(cfg.get('max_items', 16))
 repeat_runs = max(1, int(cfg.get('repeat_runs', 3)))
 cases = cfg['cases']
 
+class _TLStrProxy:
+    __class__ = str
+    def __html__(self):
+        return '<b>ok</b>'
+    def __repr__(self):
+        return '<TLStrProxy>'
+
+def _decode_probe_val(v):
+    if isinstance(v, dict) and v.get('__tracelens_proxy__') == 'str_html':
+        return _TLStrProxy()
+    return v
+
 def _val_tok(v):
     if v is None or isinstance(v, (bool, int, str)):
         return [type(v).__name__, v]
@@ -67,7 +79,11 @@ def _run_side(tree_subdir):
             os.write(w_fd, json.dumps(out).encode('utf-8'))
             os.close(w_fd)
             os._exit(0)
-        fn = getattr(mod, fname, None)
+        fn = mod
+        for part in cfg['func_name'].split('.'):
+            fn = getattr(fn, part, None)
+            if fn is None:
+                break
         if fn is None:
             out = {'error': f'Callable {fname} not found in {mod_name}'}
             os.write(w_fd, json.dumps(out).encode('utf-8'))
@@ -78,8 +94,8 @@ def _run_side(tree_subdir):
             runs = []
             for _ in range(repeat_runs):
                 inp = item['inputs']
-                pos_args = [copy.deepcopy(inp[p]) for p in pos_names if p in inp]
-                kw_args = {k: copy.deepcopy(inp[k]) for k in kwonly_names if k in inp}
+                pos_args = [_decode_probe_val(copy.deepcopy(inp[p])) for p in pos_names if p in inp]
+                kw_args = {_decode_probe_val(k): _decode_probe_val(copy.deepcopy(inp[k])) for k in kwonly_names if k in inp}
                 ob, eb = io.StringIO(), io.StringIO()
                 try:
                     with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
@@ -332,6 +348,16 @@ def validate_historical_fix(
 
     eff_prof = merge_effect_profiles(analyze_callable_effects(snap.old_source, func_name), analyze_callable_effects(snap.new_source, func_name))
     if eff_prof.has_blocking_sinks:
+        sink_note = f"Blocking side-effect sinks detected ({eff_prof.format_chains(set(BLOCKING_EFFECT_KINDS))}); direct callable fuzzing skipped."
+        td_res = _try_changed_tests_result(
+            discovery, candidate, file_path, func_name,
+            intent_record=intent_record, sandbox=sb,
+            repeat_runs=repeat_runs, timeout_s=max(timeout_s, 15.0),
+            redaction=redaction_policy or RedactionPolicy(),
+            extra_limitations=(sink_note,),
+        )
+        if td_res is not None:
+            return td_res
         return _unsupported_result(
             candidate, file_path, func_name,
             f"Blocking side-effect sinks detected ({eff_prof.format_chains(set(BLOCKING_EFFECT_KINDS))}); skipped historical execution.",
@@ -418,7 +444,7 @@ def validate_historical_fix(
         unaffected_inputs=unaffected_inputs,
         redaction=redaction_policy or RedactionPolicy(),
     )
-    if res_obj.classification == HistoricalFixVerdict.FIX_NOT_CONFIRMED:
+    if res_obj.classification in (HistoricalFixVerdict.FIX_NOT_CONFIRMED, HistoricalFixVerdict.UNVERIFIED_HISTORICAL_FIX):
         td_res = _try_changed_tests_result(
             discovery, candidate, file_path, func_name,
             intent_record=intent_record, sandbox=sb,
@@ -443,6 +469,7 @@ def _try_changed_tests_result(
     timeout_s: float,
     redaction: RedactionPolicy,
     unaffected_obs: tuple[dict[str, Any], ...] = (),
+    extra_limitations: tuple[str, ...] = (),
 ) -> HistoricalValidationResult | None:
     td = run_changed_tests_sandboxed(
         discovery, candidate, file_path, func_name,
@@ -465,7 +492,7 @@ def _try_changed_tests_result(
         unaffected_observations=unaffected_obs, contract_violated=True,
         additional_behavioural_changes=(), checked_unaffected_count=len(unaffected_obs),
         history_complete=discovery.history_complete, missing_objects=discovery.missing_objects,
-        limitations=tuple(candidate.limitations),
+        limitations=tuple(dict.fromkeys([*candidate.limitations, *extra_limitations])),
         evidence_summary=f"Changed commit test(s) {td['test_names'] or td['test_files']} failed on pre-fix snapshot and passed on post-fix snapshot inside OsSandbox.",
     )
 
