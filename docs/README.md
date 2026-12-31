@@ -13,6 +13,7 @@ Start with [Repository Map](../REPOSITORY_MAP.md) for a complete map of source m
 - [Contributing Guide](../CONTRIBUTING.md)
 - [Desktop Distribution Guide](guides/DESKTOP_DISTRIBUTION.md)
 - [Stage 4 Behavioural Evidence & Verification](STAGE4_BEHAVIOURAL_EVIDENCE.md)
+- [Stage 6 Competitive Benchmark Report](validation/STAGE6_BENCHMARK_REPORT.md)
 
 ## Security
 - [Threat Model & Security Boundaries](security/THREAT_MODEL.md)
