@@ -1,0 +1,6 @@
+Given: (h=';\x00'),
+  ch_old.bottle._parse_http_header : raises ValueError('not enough values to unpack (expected 2, got 1)')
+  ch_new.bottle._parse_http_header : returns [('', {'\x00': ''})]
+Given: (h=',\x00;'),
+  ch_old.bottle._parse_http_header : raises ValueError('not enough values to unpack (expected 2, got 1)')
+  ch_new.bottle._parse_http_header : returns [('', {}), ('\x00', {})]

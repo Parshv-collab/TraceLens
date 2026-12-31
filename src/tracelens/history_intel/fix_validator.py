@@ -19,6 +19,7 @@ from tracelens.history_intel.bug_discovery import (
     reconstruct_commit_snapshots,
 )
 from tracelens.history_intel.intent_analyzer import HistoricalIntentRecord
+from tracelens.history_intel.test_diff_validator import run_changed_tests_sandboxed
 from tracelens.investigation.reproducer import _build_repro_script
 from tracelens.sandbox import OsSandbox, SandboxUnavailableError
 from tracelens.security import RedactionPolicy, validate_git_ref, validate_rel_path
@@ -340,6 +341,14 @@ def validate_historical_fix(
         fn_o, pos_o, kw_o, opt_o, ann_o, _ = _extract_target_sig(snap.old_source, func_name)
         fn_n, pos_n, kw_n, opt_n, ann_n, _ = _extract_target_sig(snap.new_source, func_name)
     except (SyntaxError, ValueError) as exc:
+        td_res = _try_changed_tests_result(
+            discovery, candidate, file_path, func_name,
+            intent_record=intent_record, sandbox=sb,
+            repeat_runs=repeat_runs, timeout_s=max(timeout_s, 15.0),
+            redaction=redaction_policy or RedactionPolicy(),
+        )
+        if td_res is not None:
+            return td_res
         return _unsupported_result(
             candidate, file_path, func_name, f"Signature extraction failed: {exc}",
             intent_record=intent_record, discovery=discovery,
@@ -401,13 +410,63 @@ def validate_historical_fix(
                 verdict=HistoricalFixVerdict.HISTORICAL_ANALYSIS_ERROR, intent_record=intent_record, discovery=discovery,
             )
 
-    return _classify_historical_runs(
+    res_obj = _classify_historical_runs(
         discovery, candidate, file_path, func_name, cases,
         old_side.get("per_case") or [], new_side.get("per_case") or [],
         intent_record=intent_record, expected_oracle=expected_oracle,
         explicit_contract=bool(c_inputs or intent_contract is not None),
         unaffected_inputs=unaffected_inputs,
         redaction=redaction_policy or RedactionPolicy(),
+    )
+    if res_obj.classification == HistoricalFixVerdict.FIX_NOT_CONFIRMED:
+        td_res = _try_changed_tests_result(
+            discovery, candidate, file_path, func_name,
+            intent_record=intent_record, sandbox=sb,
+            repeat_runs=repeat_runs, timeout_s=max(timeout_s, 15.0),
+            redaction=redaction_policy or RedactionPolicy(),
+            unaffected_obs=res_obj.unaffected_observations,
+        )
+        if td_res is not None:
+            return td_res
+    return res_obj
+
+
+def _try_changed_tests_result(
+    discovery: HistoricalDiscoveryResult,
+    candidate: HistoricalCandidate,
+    file_path: str,
+    func_name: str,
+    *,
+    intent_record: HistoricalIntentRecord | None,
+    sandbox: OsSandbox,
+    repeat_runs: int,
+    timeout_s: float,
+    redaction: RedactionPolicy,
+    unaffected_obs: tuple[dict[str, Any], ...] = (),
+) -> HistoricalValidationResult | None:
+    td = run_changed_tests_sandboxed(
+        discovery, candidate, file_path, func_name,
+        intent_record=intent_record, sandbox=sandbox,
+        materialize_fn=_materialize_tree, repeat_runs=repeat_runs,
+        timeout_s=timeout_s, redaction=redaction,
+    )
+    if not td or not td.get("validated"):
+        return None
+    verdict = HistoricalFixVerdict.VALIDATED_HISTORICAL_FIX if discovery.history_complete else HistoricalFixVerdict.PARTIALLY_VALIDATED
+    repro_in = {"test_files": td["test_files"], "test_names": td["test_names"]}
+    pre = (HistoricalExecutionObservation(candidate.selected_parent_sha or "", repro_in, False, None, "TestFailure", td["old_stderr"][:300], td["old_stdout"][:300], td["old_stderr"][:300], True),)
+    post = (HistoricalExecutionObservation(candidate.commit_sha, repro_in, True, "PASS", None, None, td["new_stdout"][:300], td["new_stderr"][:300], True),)
+    return HistoricalValidationResult(
+        commit_sha=candidate.commit_sha, parent_sha=candidate.selected_parent_sha,
+        file_path=file_path, func_name=func_name, classification=verdict,
+        intent_record=intent_record, reproducer_inputs=repro_in,
+        repro_script=f"pytest -q {' '.join(td['test_files'])}",
+        pre_fix_observations=pre, post_fix_observations=post,
+        unaffected_observations=unaffected_obs, contract_violated=True,
+        additional_behavioural_changes=(), checked_unaffected_count=len(unaffected_obs),
+        history_complete=discovery.history_complete, missing_objects=discovery.missing_objects,
+        limitations=tuple(candidate.limitations),
+        evidence_summary=f"Changed commit test(s) {td['test_names'] or td['test_files']} failed on pre-fix snapshot and passed on post-fix snapshot inside OsSandbox.",
     )
 
 

@@ -1,0 +1,18 @@
+Given: (text='', fg=0, bg=None, bold=False, dim=True, underline=None, overline=None, italic=False, blink=None, reverse=False, strikethrough=None, reset=False),
+  ch_old.click.termui.style : returns '\x1b[22m\x1b[2m\x1b[23m\x1b[27m'
+  ch_new.click.termui.style : returns '\x1b[38;5;0m\x1b[22m\x1b[2m\x1b[23m\x1b[27m'
+Given: (text=10, fg=-10, bg=(0, 0, 0), bold=None, dim=False, underline=None, overline=False, italic=False, blink=True, reverse=False, strikethrough=True, reset=False),
+  ch_old.click.termui.style : returns '\x1b[38;5;-10m\x1b[48;2;0;0;0m\x1b[22m\x1b[55m\x1b[23m\x1b[5m\x1b[27m\x1b[9m10'
+  ch_new.click.termui.style : raises ValueError('Unknown color -10')
+Given: (text='', fg=(-10, 0, -10), bg='', bold=None, dim=None, underline=True, overline=None, italic=False, blink=False, reverse=True, strikethrough=None, reset=True),
+  ch_old.click.termui.style : returns '\x1b[38;2;-10;0;-10m\x1b[4m\x1b[23m\x1b[25m\x1b[7m\x1b[0m'
+  ch_new.click.termui.style : raises ValueError('Unknown color (-10, 0, -10)')
+Given: (text='', fg=None, bg=-10, bold=None, dim=False, underline=False, overline=False, italic=None, blink=False, reverse=None, strikethrough=False, reset=False),
+  ch_old.click.termui.style : returns '\x1b[48;5;-10m\x1b[22m\x1b[24m\x1b[55m\x1b[25m\x1b[29m'
+  ch_new.click.termui.style : raises ValueError('Unknown color -10')
+Given: (text='', fg='', bg='red', bold=False, dim=False, underline=False, overline=True, italic=None, blink=False, reverse=True, strikethrough=False, reset=False),
+  ch_old.click.termui.style : returns '\x1b[41m\x1b[22m\x1b[22m\x1b[24m\x1b[53m\x1b[25m\x1b[7m\x1b[29m'
+  ch_new.click.termui.style : raises ValueError("Unknown color ''")
+Given: (text='', fg=(-100, -10, -10), bg=0, bold=True, dim=None, underline=None, overline=None, italic=None, blink=True, reverse=False, strikethrough=False, reset=False),
+  ch_old.click.termui.style : returns '\x1b[38;2;-100;-10;-10m\x1b[1m\x1b[5m\x1b[27m\x1b[29m'
+  ch_new.click.termui.style : raises ValueError('Unknown color (-100, -10, -10)')

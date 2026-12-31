@@ -1,0 +1,2 @@
+"ch_old.bottle.Bottle" does not target a function.
+"ch_new.bottle.Bottle" does not target a function.

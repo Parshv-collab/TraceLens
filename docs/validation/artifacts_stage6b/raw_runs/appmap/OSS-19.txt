@@ -1,0 +1,20 @@
+==================================== ERRORS ====================================
+____________ ERROR collecting tests/test_itsdangerous/test_timed.py ____________
+ImportError while importing test module '/tmp/am_s6b_OSS-19_z7hriqkn/wt/tests/test_itsdangerous/test_timed.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.14/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/stage6_appmap_venv/lib/python3.14/site-packages/_appmap/wrapt/wrappers.py:631: in __call__
+    return self._self_wrapper(self.__wrapped__, instance,
+/tmp/stage6_appmap_venv/lib/python3.14/site-packages/_appmap/importer.py:287: in wrapped_exec_module
+    exec_module(*args, **kwargs)
+tests/test_itsdangerous/test_timed.py:7: in <module>
+    from freezegun import freeze_time
+E   ModuleNotFoundError: No module named 'freezegun'
+=========================== short test summary info ============================
+ERROR tests/test_itsdangerous/test_timed.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.12s
+appmap_files=0

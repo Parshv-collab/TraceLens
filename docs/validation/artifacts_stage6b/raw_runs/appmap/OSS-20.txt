@@ -1,0 +1,3 @@
+.....sssss....................                                           [100%]
+25 passed, 5 skipped in 0.11s
+appmap_files=25

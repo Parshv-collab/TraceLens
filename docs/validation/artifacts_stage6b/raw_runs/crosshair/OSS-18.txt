@@ -1,0 +1,2 @@
+"ch_old.click.shell_completion.PowerShellComplete" does not target a function.
+"ch_new.click.shell_completion.PowerShellComplete" does not target a function.

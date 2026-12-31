@@ -1,0 +1,14 @@
+[12:25:23] WARNING  [Worker-201452] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-201452] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-201452] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-201452] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-201452] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-201452] Experienced timeout from    execution.py:554
+                    test-case execution
+generated_files=['test_timed.py']
+pytest_new=0 pytest_old=0

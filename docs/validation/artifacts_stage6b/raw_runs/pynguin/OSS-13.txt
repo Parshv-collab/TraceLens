@@ -1,0 +1,225 @@
+[12:35:44] ERROR    Failed to load SUT: Failed to compute       generator.py:297
+                    stacksize, got negative size                                
+                    ╭─── Traceback (most recent call last) ───╮                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/generator.py:292 │                 
+                    │  in _load_sut                           │                 
+                    │                                         │                 
+                    │    289 │   module_name = config.configu │                 
+                    │    290 │   evicted = _evict_shadowing_m │                 
+                    │    291 │   try:                         │                 
+                    │ ❱  292 │   │   _import_sut(module_name, │                 
+                    │    293 │   except (Exception, TestExecu │                 
+                    │    294 │   │   if not evicted:          │                 
+                    │    295 │   │   │   # A module could not │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/generator.py:285 │                 
+                    │  in _import_sut                         │                 
+                    │                                         │                 
+                    │    282 │   │   if module_name in sys.mo │                 
+                    │    283 │   │   │   importlib.reload(sys │                 
+                    │    284 │   │   else:                    │                 
+                    │ ❱  285 │   │   │   importlib.import_mod │                 
+                    │    286                                  │                 
+                    │    287                                  │                 
+                    │    288 def _load_sut(subject_properties │                 
+                    │                                         │                 
+                    │ /usr/lib/python3.11/importlib/__init__. │                 
+                    │ py:126 in import_module                 │                 
+                    │                                         │                 
+                    │   123 │   │   │   if character != '.':  │                 
+                    │   124 │   │   │   │   break             │                 
+                    │   125 │   │   │   level += 1            │                 
+                    │ ❱ 126 │   return _bootstrap._gcd_import │                 
+                    │   127                                   │                 
+                    │   128                                   │                 
+                    │   129 _RELOADING = {}                   │                 
+                    │ in _gcd_import:1204                     │                 
+                    │ in _find_and_load:1176                  │                 
+                    │ in _find_and_load_unlocked:1126         │                 
+                    │ in _call_with_frames_removed:241        │                 
+                    │ in _gcd_import:1204                     │                 
+                    │ in _find_and_load:1176                  │                 
+                    │ in _find_and_load_unlocked:1147         │                 
+                    │ in _load_unlocked:690                   │                 
+                    │ in exec_module:940                      │                 
+                    │ in _call_with_frames_removed:241        │                 
+                    │                                         │                 
+                    │ /tmp/pg_s6b_OSS-13_au54__37/new_wt/src/ │                 
+                    │ click/__init__.py:10 in <module>        │                 
+                    │                                         │                 
+                    │     7                                   │                 
+                    │     8 from __future__ import annotation │                 
+                    │     9                                   │                 
+                    │ ❱  10 from .core import Argument as Arg │                 
+                    │    11 from .core import Command as Comm │                 
+                    │    12 from .core import CommandCollecti │                 
+                    │    13 from .core import Context as Cont │                 
+                    │ in _find_and_load:1176                  │                 
+                    │ in _find_and_load_unlocked:1147         │                 
+                    │ in _load_unlocked:690                   │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ machinery.py:53 in exec_module          │                 
+                    │                                         │                 
+                    │    50 │                                 │                 
+                    │    51 │   def exec_module(self, module) │                 
+                    │    52 │   │   self._transformer.subject │                 
+                    │ ❱  53 │   │   super().exec_module(modul │                 
+                    │    54 │   │   self._transformer.subject │                 
+                    │    55 │                                 │                 
+                    │    56 │   def get_code(self, fullname:  │                 
+                    │ in exec_module:936                      │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ machinery.py:69 in get_code             │                 
+                    │                                         │                 
+                    │    66 │   │   """                       │                 
+                    │    67 │   │   to_instrument = cast("Cod │                 
+                    │    68 │   │   assert to_instrument is n │                 
+                    │ ❱  69 │   │   return self._transformer. │                 
+                    │    70                                   │                 
+                    │    71                                   │                 
+                    │    72 def build_transformer(            │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ transformer.py:1594 in instrument_code  │                 
+                    │                                         │                 
+                    │   1591 │   │   │   │   module_scope.tar │                 
+                    │   1592 │   │   │   )                    │                 
+                    │   1593 │   │                            │                 
+                    │ ❱ 1594 │   │   return self._instrument_ │                 
+                    │   1595 │                                │                 
+                    │   1596 │   def _instrument_code_recursi │                 
+                    │   1597 │   │   self,                    │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ transformer.py:1643 in                  │                 
+                    │ _instrument_code_recursive              │                 
+                    │                                         │                 
+                    │   1640 │   │   instrumented_code = cfg. │                 
+                    │   1641 │   │                            │                 
+                    │   1642 │   │   code_object = instrument │                 
+                    │ ❱ 1643 │   │   │   co_consts=tuple(     │                 
+                    │   1644 │   │   │   │   self._instrument │                 
+                    │   1645 │   │   │   │   if isinstance(co │                 
+                    │   1646 │   │   │   │   else const       │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ transformer.py:1644 in <genexpr>        │                 
+                    │                                         │                 
+                    │   1641 │   │                            │                 
+                    │   1642 │   │   code_object = instrument │                 
+                    │   1643 │   │   │   co_consts=tuple(     │                 
+                    │ ❱ 1644 │   │   │   │   self._instrument │                 
+                    │   1645 │   │   │   │   if isinstance(co │                 
+                    │   1646 │   │   │   │   else const       │                 
+                    │   1647 │   │   │   │   for const in ins │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ transformer.py:1643 in                  │                 
+                    │ _instrument_code_recursive              │                 
+                    │                                         │                 
+                    │   1640 │   │   instrumented_code = cfg. │                 
+                    │   1641 │   │                            │                 
+                    │   1642 │   │   code_object = instrument │                 
+                    │ ❱ 1643 │   │   │   co_consts=tuple(     │                 
+                    │   1644 │   │   │   │   self._instrument │                 
+                    │   1645 │   │   │   │   if isinstance(co │                 
+                    │   1646 │   │   │   │   else const       │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ transformer.py:1644 in <genexpr>        │                 
+                    │                                         │                 
+                    │   1641 │   │                            │                 
+                    │   1642 │   │   code_object = instrument │                 
+                    │   1643 │   │   │   co_consts=tuple(     │                 
+                    │ ❱ 1644 │   │   │   │   self._instrument │                 
+                    │   1645 │   │   │   │   if isinstance(co │                 
+                    │   1646 │   │   │   │   else const       │                 
+                    │   1647 │   │   │   │   for const in ins │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/pynguin/instrumentation/ │                 
+                    │ transformer.py:1640 in                  │                 
+                    │ _instrument_code_recursive              │                 
+                    │                                         │                 
+                    │   1637 │   │   │   for adapter in self. │                 
+                    │   1638 │   │   │   │   adapter.visit_no │                 
+                    │   1639 │   │                            │                 
+                    │ ❱ 1640 │   │   instrumented_code = cfg. │                 
+                    │   1641 │   │                            │                 
+                    │   1642 │   │   code_object = instrument │                 
+                    │   1643 │   │   │   co_consts=tuple(     │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/bytecode/cfg.py:1062 in  │                 
+                    │ to_code                                 │                 
+                    │                                         │                 
+                    │   1059 │   ) -> types.CodeType:         │                 
+                    │   1060 │   │   """Convert to code."""   │                 
+                    │   1061 │   │   if stacksize is None:    │                 
+                    │ ❱ 1062 │   │   │   stacksize = self.com │                 
+                    │   1063 │   │   │   │   check_pre_and_po │                 
+                    │   1064 │   │   │   │   compute_exceptio │                 
+                    │   1065 │   │   │   )                    │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/bytecode/cfg.py:554 in   │                 
+                    │ compute_stacksize                       │                 
+                    │                                         │                 
+                    │    551 │   │   │   while True:          │                 
+                    │    552 │   │   │   │   # Mypy does not  │                 
+                    │    553 │   │   │   │   # to a brand new │                 
+                    │ ❱  554 │   │   │   │   args = coro.send │                 
+                    │    555 │   │   │   │                    │                 
+                    │    556 │   │   │   │   # Consume the st │                 
+                    │    557 │   │   │   │   # integer that i │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/bytecode/cfg.py:383 in   │                 
+                    │ run                                     │                 
+                    │                                         │                 
+                    │    380 │   │   │   │   if self.common.c │                 
+                    │    381 │   │   │   │   else (instr.stac │                 
+                    │    382 │   │   │   )                    │                 
+                    │ ❱  383 │   │   │   self._update_size(*e │                 
+                    │    384 │   │   │                        │                 
+                    │    385 │   │   │   # Instruction is fin │                 
+                    │    386 │   │   │   # in the block is de │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/bytecode/cfg.py:421 in   │                 
+                    │ _update_size                            │                 
+                    │                                         │                 
+                    │    418 │   _current_try_begin: Optional │                 
+                    │    419 │                                │                 
+                    │    420 │   def _update_size(self, pre_d │                 
+                    │ ❱  421 │   │   size, maxsize, minsize = │                 
+                    │    422 │   │   │   pre_delta, post_delt │                 
+                    │    423 │   │   )                        │                 
+                    │    424 │   │   self.size = size         │                 
+                    │                                         │                 
+                    │ /tmp/stage6_pynguin_venv/lib/python3.11 │                 
+                    │ /site-packages/bytecode/cfg.py:158 in   │                 
+                    │ _update_size                            │                 
+                    │                                         │                 
+                    │    155 │   size += pre_delta            │                 
+                    │    156 │   if size < 0:                 │                 
+                    │    157 │   │   msg = "Failed to compute │                 
+                    │ ❱  158 │   │   raise RuntimeError(msg)  │                 
+                    │    159 │   size += post_delta           │                 
+                    │    160 │   maxsize = max(maxsize, size) │                 
+                    │    161 │   minsize = min(minsize, size) │                 
+                    ╰─────────────────────────────────────────╯                 
+                    RuntimeError: Failed to compute stacksize,                  
+                    got negative size
+generated_files=[]

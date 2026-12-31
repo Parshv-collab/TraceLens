@@ -1,0 +1,459 @@
+{
+  "all_verified": true,
+  "total": 24,
+  "cases": [
+    {
+      "case_id": "OSS-01",
+      "repo": "bottle",
+      "split": "development",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "e9853923ee478baec4df8f4a20596b9295091434",
+      "fix_sha": "ea68d21c2a6f9f92058ad1de97109a4ce49fd9ff",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "           ^^^^^^^^^^^^^^^^^^^^^",
+          "AssertionError: got 200"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-02",
+      "repo": "bottle",
+      "split": "development",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "f940ce89787bcf31612858e40f96484aa7eb2054",
+      "fix_sha": "e9853923ee478baec4df8f4a20596b9295091434",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    ^^^^^^^^^^^",
+          "ValueError: not enough values to unpack (expected 2, got 1)"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-05",
+      "repo": "click",
+      "split": "development",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "bb695aaecdef95832d167fc1d508921745aa824e",
+      "fix_sha": "c53d3732b98c764932e146c007146ad402acb229",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "AssertionError: got \"'--foo' (env var: '['A', 'B']')\""
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-10",
+      "repo": "markupsafe",
+      "split": "development",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "b5291646cbabf945069db07c34b08fb1f623134d",
+      "fix_sha": "7add29c77b088299841e1017a7cd2f96133a6659",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    ^^^^^^^^^",
+          "AttributeError: 'StrProxy' object has no attribute 'replace'"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-11",
+      "repo": "pluggy",
+      "split": "development",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "8242055e7a41a0a8f3cde5cde059a19383af4489",
+      "fix_sha": "8051a4dd7612aaf91944d1e16f8b644da3372184",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "           ^^^^^^^^^^^^^^^^^^",
+          "AssertionError: one of name or plugin needs to be specified"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-15",
+      "repo": "bottle",
+      "split": "development",
+      "ground_truth": "equivalent",
+      "parent_sha": "870cc35c924be757d947e4599db60340cf7c5864",
+      "fix_sha": "2a743a302a71460bfe4c0b8b7cb99a306b0328c6",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-19",
+      "repo": "itsdangerous",
+      "split": "development",
+      "ground_truth": "equivalent",
+      "parent_sha": "91952b90cd5c9e8b36f20a2bf05e0496e55c13c3",
+      "fix_sha": "c294b2fb47447d83be02470525c9c6292ce5fd74",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-20",
+      "repo": "markupsafe",
+      "split": "development",
+      "ground_truth": "equivalent",
+      "parent_sha": "084c62a289540e360904e998332a8bcd3edd969b",
+      "fix_sha": "e1b29340f413289d8e01124168fa3f478b8cfb94",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-03",
+      "repo": "bottle",
+      "split": "validation",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "2a743a302a71460bfe4c0b8b7cb99a306b0328c6",
+      "fix_sha": "b73bd1db5b7a915cf6a78656955c4059f58195ae",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "           ^^^^^^^^^^^^^^^^^^^^",
+          "AssertionError: got 304"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-06",
+      "repo": "click",
+      "split": "validation",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "420c8fb44eeadb537cae69d2fee3796e808558dd",
+      "fix_sha": "f58ca3e81424a35626c8a475eb59ab95589008ce",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    raise ve_exc",
+          "ValueError: <object object at 0x7c2e242d0790> is not a valid Sentinel"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-07",
+      "repo": "click",
+      "split": "validation",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "7925a3410d7098c28cfca3b2baa6c852666bbd14",
+      "fix_sha": "07c909f23f0f83b5ca137c167b9a134d66201f67",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    raise TypeError(_(\"Unknown color {colour!r}\").format(colour=fg)) from None",
+          "TypeError: Unknown color 'not_a_color'"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-09",
+      "repo": "itsdangerous",
+      "split": "validation",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "85b1e3b76e0e37473dc286450ada725cd02981b4",
+      "fix_sha": "37f09970fa32a330a6660ded3abdb264086531b5",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^",
+          "ValueError: year must be in 1..9999, not 33658"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-12",
+      "repo": "pluggy",
+      "split": "validation",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "86670ff63cccaaa61a234b3cab0a4f70abfbb66b",
+      "fix_sha": "ccae6b9e72dc24a3dab37174d67a28f3396536f3",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    raise AssertionError(\"expected ValueError\")",
+          "AssertionError: expected ValueError"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-16",
+      "repo": "bottle",
+      "split": "validation",
+      "ground_truth": "equivalent",
+      "parent_sha": "e3d8e71107a05f96dd57f8a848cef2d7cfc6e6fd",
+      "fix_sha": "b1bd8bbeaf10080f65e7bb325f2b614dffd28a78",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-18",
+      "repo": "click",
+      "split": "validation",
+      "ground_truth": "equivalent",
+      "parent_sha": "27b3ee2633f80aeb04d6e15c2fb3c91542efa32b",
+      "fix_sha": "1ac08db953684e10ed97adbbda81381efd82ce09",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-21",
+      "repo": "pluggy",
+      "split": "validation",
+      "ground_truth": "equivalent",
+      "parent_sha": "8df74a155808840c5c49d4dbf666f7a314756d8c",
+      "fix_sha": "59bab5b63d72d9c05a3e5a3aae04e5eda605a1d7",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-04",
+      "repo": "bottle",
+      "split": "held_out",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "3d0ace47fe8e5ac5177b49597bd8ff872ff08d7b",
+      "fix_sha": "da7e372f215cb530e537123e471616300336cde7",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "                                     ~~~~~~~~^^^^^^",
+          "KeyError: 'anon0'"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-08",
+      "repo": "pluggy",
+      "split": "held_out",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "2e916c21f3e5b60865d3f1f2d6f0932d61c77707",
+      "fix_sha": "3d5417a4eff449e17e5bb3e1545b63cbf0e0c768",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "           ^^^^^^^^^^^^^^^^^",
+          "AssertionError: got [12, 11]"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-13",
+      "repo": "click",
+      "split": "held_out",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "6ca1f700e9d8c79517b04f6b004d92f6271c9183",
+      "fix_sha": "7e2545f4d99bf0233020e6e1c04d2f4e2f46b259",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    raise AssertionError(\"expected TypeError on normalized clash\")",
+          "AssertionError: expected TypeError on normalized clash"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-14",
+      "repo": "pluggy",
+      "split": "held_out",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "012fd24a1f2fba6dba63641097e9f489f132bee7",
+      "fix_sha": "2e3774328e26287780f0ae849e3cb5db2ba4e78b",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    raise TypeError(\"plugin must not be None\")",
+          "TypeError: plugin must not be None"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-23",
+      "repo": "pluggy",
+      "split": "held_out",
+      "ground_truth": "confirmed_regression",
+      "parent_sha": "60b15251ee18560f781c557b6b9ef3de4d786bee",
+      "fix_sha": "e108fa4490564b9f252fe7a8a4d1969f6f996641",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 1,
+        "stderr_tail": [
+          "    raise AssertionError(\"should not load already-registered falsy plugin\")",
+          "AssertionError: should not load already-registered falsy plugin"
+        ]
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-17",
+      "repo": "itsdangerous",
+      "split": "held_out",
+      "ground_truth": "equivalent",
+      "parent_sha": "64fcb8776193a7b67c0038f98455376e6643993b",
+      "fix_sha": "876ce6ff93e27aa6527b2964a2112e9dab0ab352",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-22",
+      "repo": "pluggy",
+      "split": "held_out",
+      "ground_truth": "equivalent",
+      "parent_sha": "015db9561e3df391f2926a4417b4a58318ec6305",
+      "fix_sha": "f6490bd6bf5882013cd3a66ac94eae44e845bb38",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    },
+    {
+      "case_id": "OSS-24",
+      "repo": "click",
+      "split": "held_out",
+      "ground_truth": "equivalent",
+      "parent_sha": "94c191ca6c9598865fc5672b85cf138845b337d5",
+      "fix_sha": "13f075c4bd2d1343eaac528994165750671da351",
+      "verified": true,
+      "parent_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      },
+      "fix_outcome": {
+        "exit_code": 0,
+        "stderr_tail": []
+      }
+    }
+  ]
+}

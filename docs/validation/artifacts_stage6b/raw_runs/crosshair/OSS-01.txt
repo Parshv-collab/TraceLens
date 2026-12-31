@@ -1,0 +1,4 @@
+Given: (filename='//', root='', mimetype='', download='\x00', charset='', etag=0, headers=0),
+  ch_old.bottle.static_file : returns Content-Type: text/html; charset=UTF-8
+
+  ch_new.bottle.static_file : returns Content-Type: text/html; charset=UTF-8

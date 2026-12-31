@@ -1,0 +1,4 @@
+[12:37:27] WARNING  [Worker-250026] Experienced timeout from    execution.py:554
+                    test-case execution
+generated_files=['test_serializer.py']
+pytest_new=0 pytest_old=0

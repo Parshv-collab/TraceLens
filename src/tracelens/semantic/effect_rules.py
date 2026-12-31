@@ -150,6 +150,8 @@ PURE_STDLIB_PREFIXES: tuple[str, ...] = (
     "types.",
     "abc.",
     "weakref.",
+    "http.client.responses.",
+    "http.HTTPStatus.",
 )
 
 PURE_SPECIAL_CALLS: frozenset[str] = frozenset(

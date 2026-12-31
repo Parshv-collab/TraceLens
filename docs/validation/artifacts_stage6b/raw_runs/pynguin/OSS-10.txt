@@ -1,0 +1,54 @@
+[12:18:28] WARNING  [Worker-177666] Module markupsafe was       generator.py:238
+                    already imported from                                       
+                    /tmp/stage6_pynguin_venv/lib/python3.11/sit                 
+                    e-packages/markupsafe/__init__.py instead                   
+                    of the project path                                         
+                    /tmp/pg_s6b_OSS-10_hn8q_sj5/new_wt/src;                     
+                    evicted 2 module(s) so the project's copy                   
+                    is tested                                                   
+[12:18:35] WARNING  Maximum search time is zero, aborting          master.py:105
+           ERROR    Could not restart worker process.              master.py:142
+
+Process PynguinWorker:
+Traceback (most recent call last):
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/multiprocess/process.py", line 314, in _bootstrap
+    self.run()
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/multiprocess/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/master_worker/worker.py", line 101, in worker_main
+    return_code = run_pynguin()
+                  ^^^^^^^^^^^^^
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/generator.py", line 149, in run_pynguin
+    return _run()
+           ^^^^^^
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/generator.py", line 1233, in _run
+    return finalize_generation_result(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/generator.py", line 1299, in finalize_generation_result
+    _generate_assertions(executor, generation_result, test_cluster)
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/generator.py", line 1663, in _generate_assertions
+    generator = _setup_mutation_analysis_assertion_generator(executor)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/generator.py", line 1631, in _setup_mutation_analysis_assertion_generator
+    mutation_controller = create_mutation_controller(module)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/assertion/mutation_analysis/controller.py", line 142, in create_mutation_controller
+    module_source_code = inspect.getsource(module)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/inspect.py", line 1258, in getsource
+    lines, lnum = getsourcelines(object)
+                  ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/inspect.py", line 1239, in getsourcelines
+    object = unwrap(object)
+             ^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/inspect.py", line 756, in unwrap
+    while not isinstance(func, type) and hasattr(func, '__wrapped__'):
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/instrumentation/tracer.py", line 2207, in executed_code_object
+    self._tracer.executed_code_object(code_object_id)
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/instrumentation/tracer.py", line 1575, in wrapper
+    self.check()
+  File "/tmp/stage6_pynguin_venv/lib/python3.11/site-packages/pynguin/instrumentation/tracer.py", line 1623, in check
+    raise TracingAbortedException(
+pynguin.utils.exceptions.TracingAbortedException: The current thread shall not be executed anymore, thus I kill it.
+generated_files=[]

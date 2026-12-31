@@ -1,0 +1,2 @@
+No differences found. (attempted 40 iterations)
+Consider increasing the --max_uninteresting_iterations option.

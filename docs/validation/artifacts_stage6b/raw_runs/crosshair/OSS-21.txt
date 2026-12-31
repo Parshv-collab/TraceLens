@@ -1,0 +1,2 @@
+"ch_old.pluggy._hooks.HookImpl" does not target a function.
+"ch_new.pluggy._hooks.HookImpl" does not target a function.

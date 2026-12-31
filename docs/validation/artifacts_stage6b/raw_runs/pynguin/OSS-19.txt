@@ -1,0 +1,12 @@
+[12:20:59] WARNING  [Worker-190988] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-190988] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-190988] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-190988] Experienced timeout from    execution.py:554
+                    test-case execution                                         
+           WARNING  [Worker-190988] Experienced timeout from    execution.py:554
+                    test-case execution
+generated_files=['test_timed.py']
+pytest_new=1 pytest_old=1
