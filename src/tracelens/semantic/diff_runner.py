@@ -18,7 +18,7 @@ from tracelens.semantic.input_explorer import explore_callable_inputs
 from tracelens.semantic.nondeterminism import StabilityClassification, classify_repeated_runs
 
 _TIER2_WORKER_SCRIPT = r"""
-import asyncio, contextlib, copy, importlib, inspect, io, itertools, json, math, os, struct, sys
+import asyncio, contextlib, copy, importlib, inspect, io, itertools, json, math, os, re, struct, sys
 cfg = json.loads(sys.argv[1])
 mod_name = cfg.get('module_name')
 try:
@@ -63,7 +63,7 @@ def _resolve(mod):
     cls = getattr(mod, cname, None)
     if cls is None:
         return None
-    if kind == 'instance_zero_arg':
+    if kind in ('instance_zero_arg', 'property_zero_arg'):
         return getattr(cls(), mname, None)
     return getattr(cls, mname, None)
 
@@ -76,7 +76,7 @@ def _val_tok(v):
         return [type(v).__name__, [_val_tok(x) for x in v]]
     if isinstance(v, dict):
         return ['dict', sorted(([_val_tok(k), _val_tok(val)] for k, val in v.items()), key=lambda p: json.dumps(p, sort_keys=True))]
-    return [type(v).__qualname__, repr(v)]
+    return [type(v).__qualname__, re.sub(r'0x[0-9a-fA-F]+', '0xADDR', repr(v))]
 
 def _invoke_once(mod, pos_names, kwonly_names, sample):
     fn = _resolve(mod)
@@ -86,20 +86,26 @@ def _invoke_once(mod, pos_names, kwonly_names, sample):
     kw_args = {k: _decode_probe_val(copy.deepcopy(sample[k])) for k in kwonly_names if k in sample}
     ob, eb = io.StringIO(), io.StringIO()
     try:
+        if kind == 'property_zero_arg':
+            res = fn
+            if inspect.iscoroutine(res):
+                res = asyncio.run(res)
+            return {'ok': True, 'repr': repr(res), 'type': type(res).__name__, 'val_token': _val_tok(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
         with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
             res = fn(*pos_args, **kw_args)
             if inspect.iscoroutine(res):
                 res = asyncio.run(res)
-            elif inspect.isgenerator(res):
+            elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
                 res = list(itertools.islice(res, max_items))
         return {'ok': True, 'repr': repr(res), 'type': type(res).__name__, 'val_token': _val_tok(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
     except BaseException as exc:
         et, em = type(exc).__qualname__, str(exc)
         return {'ok': False, 'exc_type': et, 'exc_msg': em, 'exc': f'{et}: {em}', 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
 
-def _key(r):
+def _key(r, reason=''):
     if not r['ok']:
-        return json.dumps([False, r['exc_type'], r['exc_msg'], r['stdout'], r['stderr']], sort_keys=True)
+        exc_msg = '' if ('cross_type_probe:' in reason and r['exc_type'] == 'TypeError') else r['exc_msg']
+        return json.dumps([False, r['exc_type'], exc_msg, r['stdout'], r['stderr']], sort_keys=True)
     return json.dumps([True, r['val_token'], r['stdout'], r['stderr']], sort_keys=True)
 
 def _eval_isolated(item, pos_names, kwonly_names):
@@ -137,7 +143,8 @@ for item in cfg['cases']:
         new_runs.append(r2)
     checked_origins.append(item.get('origin', 'statistically_inferred'))
     checked_reasons.append(item.get('selection_reason', 'unknown'))
-    ok_keys, nk_keys = [_key(x) for x in old_runs], [_key(x) for x in new_runs]
+    reason_str = str(item.get('selection_reason', ''))
+    ok_keys, nk_keys = [_key(x, reason_str) for x in old_runs], [_key(x, reason_str) for x in new_runs]
     if len(set(ok_keys)) > 1 or len(set(nk_keys)) > 1:
         nondet_cases.append({'case': item, 'old_runs': old_runs, 'new_runs': new_runs})
         continue
@@ -171,8 +178,22 @@ def _decorator_names(fn_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str
     return names
 
 
-def _supports_zero_arg_instance(cls_node: ast.ClassDef) -> tuple[bool, str]:
-    if any(not (isinstance(b, ast.Name) and b.id == "object") for b in cls_node.bases):
+def _supports_zero_arg_instance(
+    cls_node: ast.ClassDef, mod: ast.Module | None = None, _seen: set[str] | None = None,
+) -> tuple[bool, str]:
+    seen = set(_seen or ())
+    if cls_node.name in seen:
+        return False, f"Class '{cls_node.name}' has cyclic inheritance."
+    seen.add(cls_node.name)
+    local_classes = {n.name: n for n in mod.body if isinstance(n, ast.ClassDef)} if mod is not None else {}
+    for b in cls_node.bases:
+        if isinstance(b, ast.Name) and b.id == "object":
+            continue
+        if isinstance(b, ast.Name) and b.id in local_classes:
+            ok_b, msg_b = _supports_zero_arg_instance(local_classes[b.id], mod, seen)
+            if not ok_b:
+                return False, msg_b
+            continue
         return False, f"Class '{cls_node.name}' inherits from external base classes; cannot safely auto-instantiate."
     for node in cls_node.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "__new__":
@@ -202,7 +223,12 @@ def _find_target_node(mod: ast.Module, func_name: str) -> tuple[ast.FunctionDef 
                         return item, "staticmethod"
                     if "classmethod" in decs:
                         return item, "classmethod"
-                    ok, msg = _supports_zero_arg_instance(node)
+                    if "property" in decs:
+                        ok, msg = _supports_zero_arg_instance(node, mod)
+                        if not ok:
+                            raise ValueError(msg)
+                        return item, "property_zero_arg"
+                    ok, msg = _supports_zero_arg_instance(node, mod)
                     if not ok:
                         raise ValueError(msg)
                     return item, "instance_zero_arg"
@@ -215,7 +241,7 @@ def _extract_target_sig(
     mod = ast.parse(src)
     fn_node, kind = _find_target_node(mod, func_name)
     pos = [a.arg for a in fn_node.args.posonlyargs + fn_node.args.args]
-    drop_first = kind in ("classmethod", "instance_zero_arg") and bool(pos)
+    drop_first = kind in ("classmethod", "instance_zero_arg", "property_zero_arg") and bool(pos)
     if drop_first:
         pos = pos[1:]
     kwonly = [a.arg for a in fn_node.args.kwonlyargs]

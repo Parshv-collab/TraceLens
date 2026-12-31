@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 import copy
 import itertools
+import math
+import struct
 from dataclasses import dataclass
 from typing import Any
 
@@ -108,13 +110,24 @@ def _untyped_values_with_reasons(
         if vk not in seen_raw:
             seen_raw.add(vk)
             out.append((v, InputOrigin.STATISTICALLY_INFERRED, reason))
-    for v in [0, 1, -1, *ints[:6], "", *strs[:2], [], {}, None]:
+    for v in [0, 1, -1, *ints[:6], "", "a", *strs[:2], [], {}, None]:
         vk = (type(v).__qualname__, repr(v))
         if vk in seen_raw:
             continue
         seen_raw.add(vk)
         lbl = "ast_boundary" if (type(v) is int and v in ints) else "inferred_default"
         out.append((v, InputOrigin.STATISTICALLY_INFERRED, f"{lbl}:{v!r}"))
+    return out
+
+
+def _dedup_float_vals(vals: list[float]) -> list[float]:
+    out: list[float] = []
+    seen: set[str] = set()
+    for v in vals:
+        key = "nan" if math.isnan(v) else struct.pack("!d", v).hex()
+        if key not in seen:
+            seen.add(key)
+            out.append(v)
     return out
 
 
@@ -131,13 +144,13 @@ def _values_with_reasons(
             out.append((v, InputOrigin.TYPE_ANNOTATION, f"{'ast_boundary' if v in ints else 'annotation_hint:int'}:{v}"))
         out.append((None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None"))
     elif base_ann == "float":
-        for v in dict.fromkeys([0.0, -0.0, 1.5, -1.5, *floats]):
+        for v in _dedup_float_vals([0.0, -0.0, 1.5, -1.5, *floats]):
             out.append((v, InputOrigin.TYPE_ANNOTATION, f"annotation_hint:float:{v}"))
         out.append((None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None"))
     elif base_ann == "bool":
         out.extend([(False, InputOrigin.TYPE_ANNOTATION, "annotation_hint:bool:False"), (True, InputOrigin.TYPE_ANNOTATION, "annotation_hint:bool:True"), (None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None")])
     elif base_ann == "str":
-        for s in dict.fromkeys(["", "a", *strs, *(v for v, _ in (special or ()) if isinstance(v, str))]):
+        for s in dict.fromkeys(["", "a", " a ", "a ", *strs, *(v for v, _ in (special or ()) if isinstance(v, str))]):
             out.append((s, InputOrigin.TYPE_ANNOTATION, f"{'ast_str_literal' if s in strs else 'annotation_hint:str'}:{s!r}"))
         out.append((None, InputOrigin.STATISTICALLY_INFERRED, "cross_type_probe:None"))
     elif base_ann and (base_ann.startswith("list") or base_ann.startswith("Sequence")):

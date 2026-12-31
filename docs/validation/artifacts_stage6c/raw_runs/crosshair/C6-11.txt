@@ -1,0 +1,3 @@
+Given: (qty=10),
+  ch_old.calc.discount_tier : returns 10
+  ch_new.calc.discount_tier : returns 0

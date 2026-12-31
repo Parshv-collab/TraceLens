@@ -31,11 +31,12 @@ from tracelens.semantic.nondeterminism import StabilityClassification, classify_
 from tracelens.source.git_scope import get_file_at_revision
 
 _HIST_WORKER_SCRIPT = r"""
-import asyncio, contextlib, copy, importlib, inspect, io, itertools, json, math, os, struct, sys
+import asyncio, contextlib, copy, importlib, inspect, io, itertools, json, math, os, re, struct, sys
 
 cfg = json.loads(sys.argv[1])
 mod_name = cfg['module_name']
-fname = cfg['func_name'].split('.')[-1]
+fname = cfg['func_name']
+kind = cfg.get('callable_kind', 'function')
 pos_names = cfg['pos_names']
 kwonly_names = cfg['kwonly_names']
 max_items = int(cfg.get('max_items', 16))
@@ -63,14 +64,16 @@ def _val_tok(v):
         return [type(v).__name__, [_val_tok(x) for x in v]]
     if isinstance(v, dict):
         return ['dict', sorted(([_val_tok(k), _val_tok(val)] for k, val in v.items()), key=lambda p: json.dumps(p, sort_keys=True))]
-    return [type(v).__qualname__, repr(v)]
+    return [type(v).__qualname__, re.sub(r'0x[0-9a-fA-F]+', '0xADDR', repr(v))]
 
 def _run_side(tree_subdir):
     r_fd, w_fd = os.pipe()
     pid = os.fork()
     if pid == 0:
         os.close(r_fd)
-        sys.path.insert(0, os.path.join('/sandbox/snap', tree_subdir))
+        _root = os.path.join('/sandbox/snap', tree_subdir)
+        _src = os.path.join(_root, 'src')
+        sys.path.insert(0, _src if os.path.isdir(_src) else _root)
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 mod = importlib.import_module(mod_name)
@@ -79,11 +82,12 @@ def _run_side(tree_subdir):
             os.write(w_fd, json.dumps(out).encode('utf-8'))
             os.close(w_fd)
             os._exit(0)
-        fn = mod
-        for part in cfg['func_name'].split('.'):
-            fn = getattr(fn, part, None)
-            if fn is None:
-                break
+        if '.' not in fname:
+            fn = getattr(mod, fname, None)
+        else:
+            cname, mname = fname.split('.', 1)
+            cls = getattr(mod, cname, None)
+            fn = getattr(cls(), mname, None) if (cls is not None and kind in ('instance_zero_arg', 'property_zero_arg')) else (getattr(cls, mname, None) if cls is not None else None)
         if fn is None:
             out = {'error': f'Callable {fname} not found in {mod_name}'}
             os.write(w_fd, json.dumps(out).encode('utf-8'))
@@ -102,7 +106,7 @@ def _run_side(tree_subdir):
                         res = fn(*pos_args, **kw_args)
                         if inspect.iscoroutine(res):
                             res = asyncio.run(res)
-                        elif inspect.isgenerator(res):
+                        elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
                             res = list(itertools.islice(res, max_items))
                     runs.append({'ok': True, 'val_token': _val_tok(res), 'repr': repr(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()})
                 except BaseException as exc:
@@ -364,8 +368,8 @@ def validate_historical_fix(
             intent_record=intent_record, discovery=discovery,
         )
     try:
-        fn_o, pos_o, kw_o, opt_o, ann_o, _ = _extract_target_sig(snap.old_source, func_name)
-        fn_n, pos_n, kw_n, opt_n, ann_n, _ = _extract_target_sig(snap.new_source, func_name)
+        fn_o, pos_o, kw_o, opt_o, ann_o, kind_o = _extract_target_sig(snap.old_source, func_name)
+        fn_n, pos_n, kw_n, opt_n, ann_n, kind_n = _extract_target_sig(snap.new_source, func_name)
     except (SyntaxError, ValueError) as exc:
         td_res = _try_changed_tests_result(
             discovery, candidate, file_path, func_name,
@@ -394,6 +398,7 @@ def validate_historical_fix(
     cases = [g.to_case_dict() for g in generated]
     payload = json.dumps({
         "module_name": _module_name_from_path(file_path), "func_name": func_name,
+        "callable_kind": kind_n,
         "pos_names": pos_n, "kwonly_names": kw_n,
         "max_items": max(4, DomainAssumption().container_max_len),
         "repeat_runs": max(1, repeat_runs), "cases": cases,

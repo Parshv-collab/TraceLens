@@ -1,0 +1,146 @@
+{
+  "all_verified": true,
+  "total": 14,
+  "cases": [
+    {
+      "case_id": "C6-01",
+      "verified": true,
+      "parent": {
+        "exit_code": 1
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-03",
+      "verified": true,
+      "parent": {
+        "exit_code": 1
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-05",
+      "verified": true,
+      "parent": {
+        "exit_code": 1
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-06",
+      "verified": true,
+      "parent": {
+        "exit_code": 1
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-07",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-08",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-09",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-10",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-11",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 1
+      }
+    },
+    {
+      "case_id": "C6-12",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 1
+      }
+    },
+    {
+      "case_id": "C6-13",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 1
+      }
+    },
+    {
+      "case_id": "C6-14",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 1
+      }
+    },
+    {
+      "case_id": "C6-15",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    },
+    {
+      "case_id": "C6-16",
+      "verified": true,
+      "parent": {
+        "exit_code": 0
+      },
+      "fix": {
+        "exit_code": 0
+      }
+    }
+  ]
+}

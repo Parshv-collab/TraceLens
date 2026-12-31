@@ -136,9 +136,12 @@ def run_tracelens_case(
         if witness is None and hist_vals and hist_vals[0].get("reproducer_inputs") is not None:
             witness = hist_vals[0].get("reproducer_inputs")
 
+        hist_intent = ((hist_vals[0].get("intent_record") or {}).get("intent_kind") if hist_vals else None)
         if v_status == "DIFFERENT" and witness is not None:
             status, pred_pos = "regression", True
         elif hist_cls in ("VALIDATED_HISTORICAL_FIX", "PARTIALLY_VALIDATED") and witness is not None:
+            status, pred_pos = "regression", True
+        elif hist_cls == "UNVERIFIED_HISTORICAL_FIX" and witness is not None and hist_intent == "DOCUMENTED_INTENT":
             status, pred_pos = "regression", True
         elif v_status == "EQUIVALENT":
             status, pred_pos = "equivalent", False
@@ -290,7 +293,7 @@ def run_crosshair_case(
             rt = time.perf_counter() - t0
             out = (proc.stdout + "\n" + proc.stderr).strip()
             raw_path = _save_raw(artifact_dir, "crosshair", av["case_id"], out)
-            diff_found = proc.returncode == 0 and ("Given:" in out or "differs" in out.lower())
+            diff_found = proc.returncode in (0, 1) and ("Given:" in out or "differs" in out.lower())
             equiv_found = proc.returncode == 0 and ("no differences found" in out.lower() or not out)
             witness = {"raw_given": out[:300]} if diff_found else None
             if diff_found:
