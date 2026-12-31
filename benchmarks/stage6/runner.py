@@ -10,10 +10,13 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.stage6.adapters import (
+    find_appmap_python,
     find_crosshair_bin,
+    find_pynguin_bin,
+    run_appmap_case,
     run_crosshair_case,
+    run_pynguin_case,
     run_tracelens_case,
-    run_unavailable_comparator,
 )
 from benchmarks.stage6.dataset import build_stage6_dataset
 from benchmarks.stage6.independent_validator import validate_stage6_results
@@ -31,12 +34,18 @@ def run_stage6_benchmark(
     tl_records = [run_tracelens_case(c) for c in cases]
     ch_bin = find_crosshair_bin()
     ch_records = [run_crosshair_case(c, crosshair_bin=ch_bin) for c in cases]
-    appmap_records = [run_unavailable_comparator("AppMap", c, "AppMap Python runtime agent not installed locally; capability matrix only.") for c in cases]
-    pynguin_records = [run_unavailable_comparator("Pynguin", c, "Pynguin search-based generator not installed locally; capability matrix only.") for c in cases]
+    am_py = find_appmap_python()
+    appmap_records = [run_appmap_case(c, appmap_py=am_py) for c in cases]
+    pg_bin = find_pynguin_bin()
+    pynguin_records = [run_pynguin_case(c, pynguin_bin=pg_bin) for c in cases]
 
     tl_metrics = compute_comparator_metrics(cases, tl_records).to_dict()
     ch_metrics = compute_comparator_metrics(cases, ch_records).to_dict()
+    am_metrics = compute_comparator_metrics(cases, appmap_records).to_dict()
+    pg_metrics = compute_comparator_metrics(cases, pynguin_records).to_dict()
     matched_ch = compute_matched_comparison(cases, tl_records, ch_records)
+    matched_am = compute_matched_comparison(cases, tl_records, appmap_records)
+    matched_pg = compute_matched_comparison(cases, tl_records, pynguin_records)
 
     payload: dict[str, Any] = {
         "schema_version": "6.0.0",
@@ -46,12 +55,17 @@ def run_stage6_benchmark(
         "dataset_count": len(cases),
         "tracelens_metrics": tl_metrics,
         "crosshair_metrics": ch_metrics,
+        "appmap_metrics": am_metrics,
+        "pynguin_metrics": pg_metrics,
         "matched_vs_crosshair": matched_ch,
+        "matched_vs_appmap": matched_am,
+        "matched_vs_pynguin": matched_pg,
         "tracelens_records": [r.to_dict() for r in tl_records],
         "crosshair_records": [r.to_dict() for r in ch_records],
+        "appmap_records": [r.to_dict() for r in appmap_records],
+        "pynguin_records": [r.to_dict() for r in pynguin_records],
         "unavailable_comparators": {
-            "AppMap": appmap_records[0].error_detail if appmap_records else "",
-            "Pynguin": pynguin_records[0].error_detail if pynguin_records else "",
+            "RegressQ": "Commercial/portal-based platform; no public PyPI package, CLI, or local API available.",
         },
     }
     validation = validate_stage6_results(cases, tl_records, ch_records, payload)
@@ -70,7 +84,8 @@ def run_stage6_benchmark(
 def _render_markdown_report(payload: dict[str, Any]) -> str:
     tl = payload["tracelens_metrics"]
     ch = payload["crosshair_metrics"]
-    mc = payload["matched_vs_crosshair"]
+    am = payload["appmap_metrics"]
+    pg = payload["pynguin_metrics"]
     val = payload["independent_validation"]
     lines = [
         "# TraceLens Stage 6 — Real-World Accuracy & Competitive Benchmark Report",
@@ -80,30 +95,40 @@ def _render_markdown_report(payload: dict[str, Any]) -> str:
         f"- **Dataset Size:** `{payload['dataset_count']}` cases across categories A–M",
         f"- **Independent Validation:** `valid={val['valid']}` (`checked={val['checked_cases']}`, errors={len(val['errors'])})",
         "",
-        "## 1. Overall Metrics (All Applicable Cases)",
+        "## 1. Overall Metrics (All Applicable Cases per Tool)",
         "",
         "| Tool | Applicable | TP | FP | FN | TN | Precision | Recall | F1 | Actionable Yield | Evidence Completeness | Mean Runtime (s) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-        f"| **TraceLens** | {tl['applicable_cases']}/{tl['total_cases']} | {tl['tp']} | {tl['fp']} | {tl['fn']} | {tl['tn']} | {tl['precision']:.4f} | {tl['recall']:.4f} | {tl['f1']:.4f} | {tl['actionable_yield']} | {tl['mean_evidence_completeness']:.2%} | {tl['mean_runtime_s']:.3f} |",
+        f"| **TraceLens (`0.1.0`)** | {tl['applicable_cases']}/{tl['total_cases']} | {tl['tp']} | {tl['fp']} | {tl['fn']} | {tl['tn']} | {tl['precision']:.4f} | {tl['recall']:.4f} | {tl['f1']:.4f} | {tl['actionable_yield']} | {tl['mean_evidence_completeness']:.2%} | {tl['mean_runtime_s']:.3f} |",
+        f"| **AppMap (`4.0.0`)** | {am['applicable_cases']}/{am['total_cases']} | {am['tp']} | {am['fp']} | {am['fn']} | {am['tn']} | {am['precision']:.4f} | {am['recall']:.4f} | {am['f1']:.4f} | {am['actionable_yield']} | {am['mean_evidence_completeness']:.2%} | {am['mean_runtime_s']:.3f} |",
         f"| **CrossHair (`diffbehavior`)** | {ch['applicable_cases']}/{ch['total_cases']} | {ch['tp']} | {ch['fp']} | {ch['fn']} | {ch['tn']} | {ch['precision']:.4f} | {ch['recall']:.4f} | {ch['f1']:.4f} | {ch['actionable_yield']} | {ch['mean_evidence_completeness']:.2%} | {ch['mean_runtime_s']:.3f} |",
+        f"| **Pynguin (`0.48.0`)** | {pg['applicable_cases']}/{pg['total_cases']} | {pg['tp']} | {pg['fp']} | {pg['fn']} | {pg['tn']} | {pg['precision']:.4f} | {pg['recall']:.4f} | {pg['f1']:.4f} | {pg['actionable_yield']} | {pg['mean_evidence_completeness']:.2%} | {pg['mean_runtime_s']:.3f} |",
         "",
-        "## 2. Matched-Set Primary Metric (Actionable Bug Discovery Yield at Matched Precision)",
+        "## 2. Matched-Set Primary Comparisons (Actionable Yield at Matched Precision)",
         "",
-        f"- **Shared Applicable Cases:** `{mc['shared_case_count']}`",
-        f"- **TraceLens Yield / Precision:** `{mc['tracelens']['actionable_yield']}` / `{mc['tracelens']['precision']:.4f}`",
-        f"- **CrossHair Yield / Precision:** `{mc['comparator']['actionable_yield']}` / `{mc['comparator']['precision']:.4f}`",
-        f"- **Relative Yield Improvement:** `{mc['yield_improvement_pct']}%`",
-        f"- **50% Target Met:** `{mc['target_50pct_met']}` — {mc['note']}",
-        "",
+    ]
+    for label, key in (("AppMap (`4.0.0`)", "matched_vs_appmap"), ("CrossHair (`diffbehavior`)", "matched_vs_crosshair"), ("Pynguin (`0.48.0`)", "matched_vs_pynguin")):
+        mc = payload[key]
+        lines.extend([
+            f"### vs {label}",
+            f"- **Shared Applicable Cases:** `{mc['shared_case_count']}`",
+            f"- **TraceLens Yield / Precision:** `{mc['tracelens']['actionable_yield']}` / `{mc['tracelens']['precision']:.4f}`",
+            f"- **Comparator Yield / Precision:** `{mc['comparator']['actionable_yield']}` / `{mc['comparator']['precision']:.4f}`",
+            f"- **Relative Yield Improvement:** `{mc['yield_improvement_pct']}%` (`target_50pct_met={mc['target_50pct_met']}`) — {mc['note']}",
+            "",
+        ])
+    lines.extend([
         "## 3. Per-Case Outcomes",
         "",
-        "| Case | TraceLens Status | TraceLens Witness | CrossHair Status |",
-        "|---|---|---|---|",
-    ]
-    ch_by_id = {r["case_id"]: r for r in payload["crosshair_records"]}
+        "| Case | TraceLens | AppMap | CrossHair | Pynguin |",
+        "|---|---|---|---|---|",
+    ])
+    ch_by = {r["case_id"]: r["status"] for r in payload["crosshair_records"]}
+    am_by = {r["case_id"]: r["status"] for r in payload["appmap_records"]}
+    pg_by = {r["case_id"]: r["status"] for r in payload["pynguin_records"]}
     for r in payload["tracelens_records"]:
-        cr = ch_by_id.get(r["case_id"], {})
-        lines.append(f"| `{r['case_id']}` | `{r['status']}` | `{r['witness']}` | `{cr.get('status')}` |")
+        cid = r["case_id"]
+        lines.append(f"| `{cid}` | `{r['status']}` | `{am_by.get(cid)}` | `{ch_by.get(cid)}` | `{pg_by.get(cid)}` |")
     return "\n".join(lines) + "\n"
 
 

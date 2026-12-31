@@ -259,6 +259,168 @@ def run_crosshair_case(case: BenchmarkCase, crosshair_bin: str | None = None) ->
             )
 
 
+def find_appmap_python() -> str | None:
+    p = Path("/tmp/stage6_appmap_venv/bin/python")
+    return str(p) if p.is_file() else None
+
+
+def find_pynguin_bin() -> str | None:
+    for c in ("/tmp/stage6_pynguin_venv/bin/pynguin", shutil.which("pynguin")):
+        if c and Path(c).is_file():
+            return str(c)
+    return None
+
+
+def _materialize_tree_from_case(case: BenchmarkCase, dest: Path, *, use_new: bool) -> None:
+    if case.lab_repo_path and case.lab_base_rev and case.lab_head_rev:
+        rev = case.lab_head_rev if use_new else case.lab_base_rev
+        ls = subprocess.run(["git", "-C", case.lab_repo_path, "ls-tree", "-r", "--name-only", rev], text=True, capture_output=True, check=True)
+        for rel in ls.stdout.splitlines():
+            rel_s = rel.strip()
+            if rel_s:
+                content = get_file_at_revision(case.lab_repo_path, rev, rel_s)
+                if content is not None:
+                    p = dest / rel_s
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(content, encoding="utf-8")
+        return
+    files = case.new_files if use_new else case.old_files
+    for rel, content in {**files, **case.test_files}.items():
+        p = dest / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+
+
+def _appmap_event_signature(tree: Path) -> list[tuple[str, str, str]]:
+    sigs: list[tuple[str, str, str]] = []
+    for mp in sorted(tree.rglob("*.appmap.json")):
+        try:
+            import json
+            data = json.loads(mp.read_text(encoding="utf-8"))
+            for ev in data.get("events") or ():
+                if ev.get("event") in ("call", "return"):
+                    sigs.append((str(ev.get("defined_class") or ""), str(ev.get("method_id") or ""), str(ev.get("return_value") or ev.get("exceptions") or "")))
+        except Exception:
+            continue
+    return sigs
+
+
+def run_appmap_case(case: BenchmarkCase, appmap_py: str | None = None) -> ToolRunRecord:
+    """Run AppMap Python runtime recording on test-bearing cases (`has_tests=True`)."""
+    py_bin = appmap_py or find_appmap_python()
+    if py_bin is None:
+        return run_unavailable_comparator("AppMap", case, "AppMap Python agent not installed.")
+    if not case.has_tests:
+        return ToolRunRecord(
+            tool_name="AppMap", tool_version="appmap-4.0.0", case_id=case.case_id,
+            status="unsupported", applicable=False, predicted_positive=False, witness=None,
+            reproducer_valid=None, evidence_fields_present=(), evidence_completeness=0.0,
+            runtime_s=0.0, peak_memory_kb=0.0, error_detail="AppMap requires existing tests/runtime execution.",
+        )
+    t0 = time.perf_counter()
+    with tempfile.TemporaryDirectory(prefix=f"am_s6_{case.case_id}_") as td:
+        old_dir, new_dir = Path(td, "old"), Path(td, "new")
+        old_dir.mkdir()
+        new_dir.mkdir()
+        _materialize_tree_from_case(case, old_dir, use_new=False)
+        _materialize_tree_from_case(case, new_dir, use_new=True)
+        for d in (old_dir, new_dir):
+            src_pkg = "src" if (d / "src").is_dir() else "."
+            (d / "appmap.yml").write_text(f"name: {case.case_id}\npackages:\n  - path: {src_pkg}\n", encoding="utf-8")
+        try:
+            env_o = {"PATH": "/usr/bin:/bin", "APPMAP": "true", "PYTHONPATH": f"{old_dir / 'src'}:{old_dir}" if (old_dir / "src").is_dir() else str(old_dir)}
+            env_n = {"PATH": "/usr/bin:/bin", "APPMAP": "true", "PYTHONPATH": f"{new_dir / 'src'}:{new_dir}" if (new_dir / "src").is_dir() else str(new_dir)}
+            ro = subprocess.run([py_bin, "-m", "pytest", "-q"], cwd=old_dir, env=env_o, text=True, capture_output=True, timeout=15.0, check=False)
+            rn = subprocess.run([py_bin, "-m", "pytest", "-q"], cwd=new_dir, env=env_n, text=True, capture_output=True, timeout=15.0, check=False)
+            rt = time.perf_counter() - t0
+            sig_o, sig_n = _appmap_event_signature(old_dir), _appmap_event_signature(new_dir)
+            diverged = (ro.returncode == 0 and rn.returncode != 0) or (sig_o != sig_n)
+            if diverged:
+                ev = ("before_observation", "after_observation", "execution_path", "explanation")
+                return ToolRunRecord(
+                    tool_name="AppMap", tool_version="appmap-4.0.0", case_id=case.case_id,
+                    status="regression", applicable=True, predicted_positive=True, witness=None,
+                    reproducer_valid=None, evidence_fields_present=ev,
+                    evidence_completeness=len(ev) / len(EVIDENCE_FIELDS),
+                    runtime_s=rt, peak_memory_kb=0.0, raw_output=f"rc={ro.returncode}->{rn.returncode}, events={len(sig_o)}->{len(sig_n)}",
+                )
+            return ToolRunRecord(
+                tool_name="AppMap", tool_version="appmap-4.0.0", case_id=case.case_id,
+                status="equivalent", applicable=True, predicted_positive=False, witness=None,
+                reproducer_valid=None, evidence_fields_present=("execution_path", "explanation"),
+                evidence_completeness=2 / len(EVIDENCE_FIELDS),
+                runtime_s=rt, peak_memory_kb=0.0, raw_output=f"rc={ro.returncode}->{rn.returncode}, events={len(sig_o)}->{len(sig_n)}",
+            )
+        except subprocess.TimeoutExpired:
+            return ToolRunRecord(
+                tool_name="AppMap", tool_version="appmap-4.0.0", case_id=case.case_id,
+                status="timeout", applicable=True, predicted_positive=False, witness=None,
+                reproducer_valid=None, evidence_fields_present=(), evidence_completeness=0.0,
+                runtime_s=time.perf_counter() - t0, peak_memory_kb=0.0, timed_out=True,
+            )
+
+
+def run_pynguin_case(case: BenchmarkCase, pynguin_bin: str | None = None) -> ToolRunRecord:
+    """Run specialist test-generator Pynguin (0.48.0, Python 3.11) on `old` and replay on `new`."""
+    pg_bin = pynguin_bin or find_pynguin_bin()
+    if pg_bin is None:
+        return run_unavailable_comparator("Pynguin", case, "Pynguin not installed.")
+    t0 = time.perf_counter()
+    py311_pytest = "/tmp/stage6_pynguin_venv/bin/pytest"
+    with tempfile.TemporaryDirectory(prefix=f"pg_s6_{case.case_id}_") as td:
+        old_dir, new_dir, out_tests = Path(td, "old"), Path(td, "new"), Path(td, "gen_tests")
+        old_dir.mkdir()
+        new_dir.mkdir()
+        out_tests.mkdir()
+        _materialize_tree_from_case(case, old_dir, use_new=False)
+        _materialize_tree_from_case(case, new_dir, use_new=True)
+        proj_old = old_dir / "src" if (old_dir / "src").is_dir() else old_dir
+        proj_new = new_dir / "src" if (new_dir / "src").is_dir() else new_dir
+        mod_rel = case.target_file.removeprefix("src/")
+        mod_name = mod_rel.removesuffix(".py").replace("/", ".")
+        env = {"PATH": "/usr/bin:/bin", "PYNGUIN_DANGER_AWARE": "1"}
+        try:
+            gen_proc = subprocess.run(
+                [pg_bin, "--project-path", str(proj_old), "--output-path", str(out_tests), "--module-name", mod_name, "--maximum-search-time", "3"],
+                env=env, text=True, capture_output=True, timeout=15.0, check=False,
+            )
+            gen_files = list(out_tests.glob("test_*.py"))
+            if gen_proc.returncode != 0 or not gen_files:
+                return ToolRunRecord(
+                    tool_name="Pynguin", tool_version="pynguin-0.48.0", case_id=case.case_id,
+                    status="unsupported", applicable=True, predicted_positive=False, witness=None,
+                    reproducer_valid=None, evidence_fields_present=(), evidence_completeness=0.0,
+                    runtime_s=time.perf_counter() - t0, peak_memory_kb=0.0,
+                    error_detail=f"rc={gen_proc.returncode}", raw_output=(gen_proc.stderr or "")[:400],
+                )
+            ro = subprocess.run([py311_pytest, "-q", str(out_tests)], env={**env, "PYTHONPATH": str(proj_old)}, text=True, capture_output=True, timeout=10.0, check=False)
+            rn = subprocess.run([py311_pytest, "-q", str(out_tests)], env={**env, "PYTHONPATH": str(proj_new)}, text=True, capture_output=True, timeout=10.0, check=False)
+            rt = time.perf_counter() - t0
+            if ro.returncode == 0 and rn.returncode != 0:
+                ev = ("concrete_input", "before_observation", "after_observation", "reproduction_instructions")
+                return ToolRunRecord(
+                    tool_name="Pynguin", tool_version="pynguin-0.48.0", case_id=case.case_id,
+                    status="regression", applicable=True, predicted_positive=True,
+                    witness={"generated_test": gen_files[0].name}, reproducer_valid=True,
+                    evidence_fields_present=ev, evidence_completeness=len(ev) / len(EVIDENCE_FIELDS),
+                    runtime_s=rt, peak_memory_kb=0.0, raw_output=(rn.stdout or "")[:400],
+                )
+            return ToolRunRecord(
+                tool_name="Pynguin", tool_version="pynguin-0.48.0", case_id=case.case_id,
+                status="equivalent", applicable=True, predicted_positive=False, witness=None,
+                reproducer_valid=None, evidence_fields_present=("reproduction_instructions",),
+                evidence_completeness=1 / len(EVIDENCE_FIELDS),
+                runtime_s=rt, peak_memory_kb=0.0, raw_output=f"old_rc={ro.returncode}, new_rc={rn.returncode}",
+            )
+        except subprocess.TimeoutExpired:
+            return ToolRunRecord(
+                tool_name="Pynguin", tool_version="pynguin-0.48.0", case_id=case.case_id,
+                status="timeout", applicable=True, predicted_positive=False, witness=None,
+                reproducer_valid=None, evidence_fields_present=(), evidence_completeness=0.0,
+                runtime_s=time.perf_counter() - t0, peak_memory_kb=0.0, timed_out=True,
+            )
+
+
 def run_unavailable_comparator(tool_name: str, case: BenchmarkCase, reason: str) -> ToolRunRecord:
     """Explicitly record an unavailable/non-applicable comparator without fabricating results."""
     return ToolRunRecord(
