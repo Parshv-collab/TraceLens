@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import ast
-import pytest
-
 from tracelens.contracts import (
     DomainAssumption,
     MutantStatus,
-    MutationResult,
     MutationSite,
     SemanticVerdict,
     VerdictStatus,

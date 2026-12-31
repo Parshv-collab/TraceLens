@@ -17,7 +17,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,z3,pdf]" || pip install -e ".[dev]"
+          pip install -e ".[dev,semantic,reporting,cst,graph]" || pip install -e ".[dev]"
           pip install ruff pytest pytest-xdist hypothesis z3-solver
       - name: Run Ruff lint
         run: |

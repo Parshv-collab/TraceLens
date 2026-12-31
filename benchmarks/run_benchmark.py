@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import os
 import pathlib
 import platform
 import re
@@ -44,7 +43,6 @@ from tracelens.contracts import (  # noqa: E402
     SCHEMA_VERSION,
     ExecutionRecord,
     VerdictStatus,
-    investigation_result_from_dict,
 )
 from tracelens.correlation.refactor import verify_refactor  # noqa: E402
 from tracelens.dependencies import analyze_dependencies  # noqa: E402
@@ -627,7 +625,7 @@ def _evaluate_synthetic_stage1_stage2_fixtures(
         "    return res\n",
         encoding="utf-8",
     )
-    c2 = _git_commit(s1_repo, "c2: intended promo and refactor")
+    _git_commit(s1_repo, "c2: intended promo and refactor")
 
     # c3: regression in legacy_limit (>= -> >) + canary secret in comment (must be scrubbed if captured)
     (s1_repo / "pricing.py").write_text(
@@ -2005,9 +2003,9 @@ def render_markdown_report(payload: dict[str, Any], out_json_rel: str, out_md_re
         (f"**Cohort 3 — Unverified Intent (`{c3['source_mode']}`)**", c3),
     ):
         wr = sec["witness_replay_rate"]
-        st = sec["synthesized_test_validity_rate"]
+        sec["synthesized_test_validity_rate"]
         ui = sec["unsupported_inconclusive_rates"]
-        ba = sec["bisect_accuracy"]
+        sec["bisect_accuracy"]
         wr_str = (
             f"{wr['replay_confirmed']}/{wr['total_different_verdicts']} ({_fmt_rate(wr['rate'])})"
             if wr["total_different_verdicts"] > 0

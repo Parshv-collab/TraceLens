@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import json
 import os
 import pathlib
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
+from dataclasses import dataclass
 from typing import Any, Sequence
 
 from tracelens.contracts import (
@@ -361,9 +360,10 @@ def synthesize_tests_from_mutations(
     """Generate and closed-loop verify tests for surviving mutants with DIFFERENT witnesses."""
     root_abs = os.path.realpath(root)
     synthesized: list[SynthesizedTest] = []
-    ignore = lambda path, names: [
-        x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
-    ]
+    def ignore(path, names):
+        return [
+            x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
+        ]
 
     candidates = [
         r
@@ -529,9 +529,10 @@ def synthesize_regression_tests_from_verdicts(
         work_dir = os.path.join(tmp, "repo")
         if root is not None:
             root_abs = os.path.realpath(root)
-            ignore = lambda path, names: [
-                x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
-            ]
+            def ignore(path, names):
+                return [
+                            x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
+                        ]
             shutil.copytree(root_abs, work_dir, ignore=ignore)
             target_path = safe_resolve_under(work_dir, rel_guess)
             if os.path.isfile(target_path):
@@ -660,9 +661,10 @@ def synthesize_targeted_mutants_from_witness(
         work_dir = os.path.join(tmp, "repo")
         if root is not None:
             root_abs = os.path.realpath(root)
-            ignore = lambda path, names: [
-                x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
-            ]
+            def ignore(path, names):
+                return [
+                            x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
+                        ]
             shutil.copytree(root_abs, work_dir, ignore=ignore)
             target_file = safe_resolve_under(work_dir, rel_path)
             pathlib.Path(target_file).write_text(src, encoding="utf-8")

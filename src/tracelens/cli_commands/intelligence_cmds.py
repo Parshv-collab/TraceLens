@@ -78,18 +78,20 @@ def _cfg_flakiness(p: argparse.ArgumentParser) -> None:
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--runner", choices=("auto", "pytest", "unittest"), default="auto")
     p.add_argument("--static-only", action="store_true")
+    p.add_argument("--execute", action="store_true")
     p.add_argument("-k", "--filter", dest="test_filter")
     p.add_argument("--json", action="store_true")
 
 
 @register_command("flakiness", "Detect flaky tests and AST nondeterminism hazards", _cfg_flakiness)
 def _cmd_flakiness(args: argparse.Namespace, _target_args: list[str]) -> int:
+    static_only = True if args.static_only else not args.execute
     res = svc_flakiness(
         args.project,
         tests=args.tests,
         runs=args.runs,
         runner=args.runner,
-        static_only=args.static_only,
+        static_only=static_only,
         test_filter=args.test_filter,
     )
     if args.json:

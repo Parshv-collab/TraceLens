@@ -1,14 +1,14 @@
 """Tests for Milestone M1 shared v2 contracts and backward compatibility."""
 
-from dataclasses import FrozenInstanceError
 import json
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from tracelens.contracts import (
     INVESTIGATION_SCHEMA_VERSION,
     PLATFORM_VERSION,
     SCHEMA_VERSION,
-    AstSpan,
     Contradiction,
     CorrelatedFinding,
     CorrelatedReport,
@@ -18,7 +18,6 @@ from tracelens.contracts import (
     EvidenceKind,
     EvidenceNode,
     ExecutionRecord,
-    FileChangeSummary,
     InvestigationResult,
     MutantStatus,
     MutationResult,
@@ -26,7 +25,6 @@ from tracelens.contracts import (
     ProvenanceManifest,
     ReplayOutcome,
     SemanticVerdict,
-    SourceChangeSet,
     TimelineEntry,
     VerdictStatus,
 )

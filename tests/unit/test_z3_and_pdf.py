@@ -1,6 +1,5 @@
 """Direct tests for the Z3 SMT backend and PDF report export."""
 
-import os
 
 from tracelens.contracts import DomainAssumption, VerdictStatus
 from tracelens.correlation.correlator import build_correlated_report
@@ -41,8 +40,9 @@ def test_z3_gracefully_defers_floordiv_or_inconclusive():
 
 
 def test_pdf_report_generation_is_extractable(tmp_path):
-    from tracelens.contracts import CorrelatedFinding, EvidenceKind
     from dataclasses import replace
+
+    from tracelens.contracts import CorrelatedFinding, EvidenceKind
 
     (tmp_path / "app.py").write_text("def f(x):\n    return x + 1\n", encoding="utf-8")
     cs = discover_project(str(tmp_path))

@@ -10,7 +10,9 @@ Start with [Repository Map](../REPOSITORY_MAP.md) for a complete map of source m
 - [Roadmap](architecture/ROADMAP.md)
 
 ## Guides & Distribution
+- [Contributing Guide](../CONTRIBUTING.md)
 - [Desktop Distribution Guide](guides/DESKTOP_DISTRIBUTION.md)
+- [Stage 4 Behavioural Evidence & Verification](STAGE4_BEHAVIOURAL_EVIDENCE.md)
 
 ## Security
 - [Threat Model & Security Boundaries](security/THREAT_MODEL.md)

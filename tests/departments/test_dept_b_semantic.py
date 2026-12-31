@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import ast
-import re
 
-from hypothesis import given, settings, strategies as st
-import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from tracelens.contracts import DomainAssumption, VerdictStatus
 from tracelens.semantic.cfg import (

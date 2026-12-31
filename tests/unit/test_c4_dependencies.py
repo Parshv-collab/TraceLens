@@ -3,11 +3,8 @@
 from __future__ import annotations
 
 import json
-import os
 import pathlib
 import subprocess
-
-import pytest
 
 from tracelens.contracts import SCHEMA_VERSION, DependencyReport, DependencyRiskFinding, DependencySpec
 from tracelens.dependencies import analyze_dependencies

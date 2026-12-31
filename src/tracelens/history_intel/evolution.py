@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import posixpath
 import subprocess
+from dataclasses import dataclass
 from typing import Any
 
 from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus, _dataclass_to_dict

@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import os
 import queue
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from tracelens.contracts import MutantStatus, MutationResult, MutationSite, SemanticVerdict, VerdictStatus
@@ -328,9 +327,10 @@ def run_mutants(
 
     requested_jobs = workers if workers is not None else jobs
     n = max(1, min(requested_jobs, len(items)))
-    ignore = lambda path, names: [
-        x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
-    ]
+    def ignore(path, names):
+        return [
+            x for x in names if x in SKIP_DIRS or (path == root_abs and x in ROOT_SKIP)
+        ]
 
     with tempfile.TemporaryDirectory(prefix="tl_mut_") as tmp:
         q: queue.Queue[tuple[int, str]] = queue.Queue()

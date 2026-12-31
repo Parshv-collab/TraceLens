@@ -233,7 +233,8 @@ def compare_runs(
     missing = sorted(f"{fp}:{fn}" for fp, fn in prev_fns - curr_fns)
     new_fn = sorted(f"{fp}:{fn}" for fp, fn in curr_fns - prev_fns)
 
-    ident = lambda e: (*(e.get(k) for k in ("file", "func", "type", "message")), e.get("uncaught", True))
+    def ident(e):
+        return (*(e.get(k) for k in ("file", "func", "type", "message")), e.get("uncaught", True))
     prev_excs = {ident(e) for e in prev_rt.get("exceptions", [])}
     new_excs = [e for e in curr_rt.get("exceptions", []) if ident(e) not in prev_excs]
     fatal = [e for e in new_excs if e.get("uncaught", True)]

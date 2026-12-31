@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-from functools import lru_cache
 import json
 import os
 import pathlib
@@ -13,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from functools import lru_cache
 from typing import Any
 
 from tracelens.security import RedactionPolicy, ResourceLimits, make_posix_rlimit_preexec, safe_resolve_under

@@ -10,10 +10,8 @@ import pytest
 from tracelens.contracts import SCHEMA_VERSION
 from tracelens.source import (
     AstFileDiff,
-    AstNodeEdit,
     ChangeImpact,
     ProjectGraph,
-    SymbolInfo,
     build_project_graph,
     changed_lines,
     changed_renames,

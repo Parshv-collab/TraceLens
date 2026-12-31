@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections import deque
 import os
 import pathlib
 import re
 import subprocess
+from collections import deque
 from typing import Any, Sequence
 
 from tracelens.contracts import (
@@ -38,7 +38,6 @@ from tracelens.source.git_scope import (
 from tracelens.source.graph import (
     ChangeImpact,
     ProjectGraph,
-    SymbolInfo,
     build_project_graph,
     compute_change_impact,
 )

@@ -43,8 +43,6 @@ from tracelens.correlation import (
 from tracelens.intent import evaluate_intent, load_intent_contract
 from tracelens.intent.evaluator import _check_postcondition, _matches_req
 from tracelens.investigate import run_investigation
-from tracelens.reporting.html_report import render_html_report
-from tracelens.reporting.pdf_report import render_pdf_report
 from tracelens.reporting.sarif import render_sarif
 from tracelens.security import build_provenance, sha256_json
 

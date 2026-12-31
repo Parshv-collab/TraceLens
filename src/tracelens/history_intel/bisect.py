@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import subprocess
 import textwrap
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus

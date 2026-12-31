@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import Any
 
 from tracelens.integrations.pr_analyzer import PRAnalysisResult, render_pr_markdown
 from tracelens.security import RedactionPolicy

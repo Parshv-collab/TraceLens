@@ -6,7 +6,7 @@ import ast
 from dataclasses import dataclass
 from typing import Any
 
-from tracelens.contracts import MutationResult, MutationSite, MutantStatus, VerdictStatus
+from tracelens.contracts import MutantStatus, MutationResult, MutationSite, VerdictStatus
 
 OP_SWAP: dict[type[ast.AST], type[ast.AST]] = {
     ast.Lt: ast.LtE,
@@ -479,9 +479,9 @@ def find_sites(
             t_start, t_end, _col, orig = info
             span_lines = range(t_start, t_end + 1)
             # Honor '# pragma: no mutate' on any line of a multiline node span.
-            if any(l in off for l in span_lines):
+            if any(ln in off for ln in span_lines):
                 continue
-            if lines is None or any(l in lines for l in span_lines):
+            if lines is None or any(ln in lines for ln in span_lines):
                 out.append(
                     MutationSite(
                         file=rel_path,

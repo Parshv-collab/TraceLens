@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import ast
+import copy
+import hashlib
 from bisect import bisect_left
 from collections import Counter
-import copy
 from dataclasses import dataclass
-import hashlib
 from typing import Any
 
 

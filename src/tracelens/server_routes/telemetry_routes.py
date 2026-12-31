@@ -162,7 +162,7 @@ def _mutation_flakiness(ctx: RouteContext) -> tuple[int, Any]:
             tests=str(body.get("tests") or (proj["tests_dir"] if proj else "tests")),
             runs=int(body.get("runs", 3)),
             runner=str(body.get("runner") or "auto"),
-            static_only=bool(body.get("static_only", False)),
+            static_only=bool(body.get("static_only", True)),
             test_filter=body.get("test_filter") or body.get("filter"),
         ),
         lambda r: {"runs_executed": r.get("runs_executed"), "static_only": r.get("static_only")},

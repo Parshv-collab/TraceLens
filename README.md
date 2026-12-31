@@ -1,6 +1,6 @@
 # TraceLens: Program Behaviour Intelligence (v2)
 
-[![CI](https://github.com/Parshv-chandaria/TraceLens/actions/workflows/ci.yml/badge.svg)](https://github.com/Parshv-chandaria/TraceLens/actions/workflows/ci.yml)
+[![CI](https://github.com/Parshv-collab/TraceLens/actions/workflows/ci.yml/badge.svg)](https://github.com/Parshv-collab/TraceLens/actions/workflows/ci.yml)
 
 **Not just detecting that code changed — explaining what changed, proving how behaviour diverged, localizing when it entered history, and synthesizing verified regression tests.**
 
@@ -41,6 +41,11 @@ All numbers below come directly from executable runs in [BENCHMARK_V3.md](docs/v
 ## Quickstart
 
 ```bash
+# Create virtual environment and install TraceLens with all optional extras
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev,semantic,reporting,cst,graph]"
+
 # 0. Run the self-contained buggy-PR demo (catches a silent boundary bug that passes pytest)
 make demo
 
@@ -87,8 +92,18 @@ cd integrations/vscode && npm run typecheck && npm run compile
 - `tracelens bisect` — Semantic git bisect for a function (`--json`)
 - `tracelens history-diff` — Analyze semantic changes between two Git revisions (`--src`, `--json`)
 - `tracelens investigate` — Run central A–F investigation (`--base`, `--head`, `--src`, `--tests`, `--entry`, `--run-runtime`, `--run-mutation`, `--synth-tests`, `--max-commits`, `--bisect`, `--read-only`, `--html`, `--pdf`, `--sarif`, `--out-json`, `--json`)
+- `tracelens impact` — Compute cross-file symbol, call, and predictive change impact (`--base`, `--head`, `--src`, `--json`)
+- `tracelens drift` — Detect behavioural drift against a saved runtime baseline (`--baseline`, `--json`)
+- `tracelens flakiness` — Scan for AST nondeterminism hazards statically by default (`--execute` to run target tests, `--runs`, `--runner`, `--json`)
+- `tracelens deps` — Analyze dependency manifests, usage, diffs, and deprecated APIs (`--base`, `--head`, `--src`, `--json`)
+- `tracelens pr-analyze` — Analyze a PR diff across base and head revisions (`--base`, `--head`, `--json`)
+- `tracelens serve` — Launch the local authenticated HTTP API server (`--host`, `--port`)
+- `tracelens export-capsule` — Export a tamper-evident `.tlcapsule.json` investigation capsule (`--out`)
+- `tracelens replay-capsule` — Replay and verify an exported `.tlcapsule.json` capsule (`--json`)
 
 ## Documentation
+
+- [Contributing Guide](CONTRIBUTING.md)
 
 - [Architecture & Contributor Guide](ARCHITECTURE.md)
 - [Repository Map](REPOSITORY_MAP.md)

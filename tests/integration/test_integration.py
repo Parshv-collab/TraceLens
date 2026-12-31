@@ -1,7 +1,6 @@
 """End-to-end integration tests across Areas A, B, C, D, E, F, and CLI."""
 
 import json
-import os
 import subprocess
 
 from tracelens.cli import main as cli_main

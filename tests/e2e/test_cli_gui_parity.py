@@ -9,10 +9,8 @@ import pathlib
 import subprocess
 import sys
 
-import pytest
-
-from tracelens.cli import main as cli_main
 from tracelens import service as svc
+from tracelens.cli import main as cli_main
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 

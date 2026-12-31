@@ -65,7 +65,7 @@ def _print_investigate_summary(payload: dict) -> None:
     print(f"      Findings Count   : {len(findings)}")
     for finding in findings[:3]:
         title = finding.get("title") or finding.get("function") or finding.get("summary") or "Finding"
-        status = finding.get("classification") or finding.get("verdict") or finding.get("severity")
+        status = finding.get("epistemic_status") or finding.get("classification") or finding.get("verdict") or finding.get("severity")
         print(f"      - {title}: {status}")
 
 

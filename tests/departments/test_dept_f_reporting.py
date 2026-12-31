@@ -7,8 +7,6 @@ import re
 import subprocess
 import zlib
 
-import pytest
-
 from tracelens.contracts import (
     CorrelatedFinding,
     DomainAssumption,
@@ -26,12 +24,9 @@ from tracelens.correlation import (
     RefactorVerificationItem,
     build_correlated_report,
     build_evidence_graph,
-    build_timeline,
-    detect_contradictions,
     verify_refactor,
 )
 from tracelens.correlation.graph import redact_preserving_schema
-from tracelens.history_intel.commits import analyze_commit_diff
 from tracelens.reporting import render_html_report, render_pdf_report, render_sarif
 from tracelens.source.discovery import discover_project
 from tracelens.source.graph import ProjectGraph, SymbolInfo, build_project_graph, compute_change_impact

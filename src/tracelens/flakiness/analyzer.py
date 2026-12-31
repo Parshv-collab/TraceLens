@@ -7,10 +7,8 @@ import json
 import math
 import os
 import pathlib
-import re
 import statistics
 import subprocess
-import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from typing import Any

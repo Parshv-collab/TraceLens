@@ -10,9 +10,6 @@ import pytest
 
 from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus
 from tracelens.history_intel import (
-    BisectStep,
-    HistoricalExpressionDiff,
-    SemanticBisectResult,
     SymbolEvolutionStep,
     SymbolEvolutionTimeline,
     analyze_commit_diff,

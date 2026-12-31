@@ -15,7 +15,6 @@ from tracelens.contracts import (
     DependencySpec,
     DriftAlert,
     DriftReport,
-    EpistemicStatus,
     ExecutionRecord,
     FlakinessReport,
     FlakyTestFinding,
@@ -385,14 +384,19 @@ def test_cli_stage2_subcommands_end_to_end(tmp_path, capsys):
     assert cli_main(["drift", str(repo), "--baseline", "default"]) == 0
     assert capsys.readouterr().out.strip()
 
-    # 3. `tracelens flakiness` (--static-only, -k, --filter, runs bounds validation)
+    # 3. `tracelens flakiness` (static-only by default, --execute opts in, -k, --filter, runs bounds)
     sentinel_test.unlink(missing_ok=True)
+    assert cli_main(["flakiness", str(repo), "--tests", "tests", "--json"]) == 0
+    flaky_default = json.loads(capsys.readouterr().out)
+    assert flaky_default["static_only"] is True
+    assert not sentinel_test.exists()
+
     assert cli_main(["flakiness", str(repo), "--tests", "tests", "--static-only", "--json"]) == 0
     flaky_static = json.loads(capsys.readouterr().out)
     assert flaky_static["static_only"] is True
     assert not sentinel_test.exists()
 
-    assert cli_main(["flakiness", str(repo), "--tests", "tests", "--runs", "2", "--runner", "pytest", "-k", "test_fee_ok", "--json"]) == 0
+    assert cli_main(["flakiness", str(repo), "--tests", "tests", "--execute", "--runs", "2", "--runner", "pytest", "-k", "test_fee_ok", "--json"]) == 0
     flaky_k = json.loads(capsys.readouterr().out)
     assert flaky_k["static_only"] is False
     assert flaky_k["runs_executed"] == 2

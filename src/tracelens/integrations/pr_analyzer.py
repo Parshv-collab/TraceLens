@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import os
 import re
+from dataclasses import dataclass
 from typing import Any
 
-from tracelens.contracts import InvestigationResult, SCHEMA_VERSION, _dataclass_to_dict
+from tracelens.contracts import SCHEMA_VERSION, InvestigationResult, _dataclass_to_dict
 from tracelens.correlation.graph import redact_preserving_schema
 from tracelens.dependencies.analyzer import analyze_dependencies
 from tracelens.impact.scorer import compute_predictive_impact

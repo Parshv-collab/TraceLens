@@ -575,7 +575,7 @@ def svc_flakiness(
     tests: str = "tests",
     runs: int = 3,
     runner: str = "auto",
-    static_only: bool = False,
+    static_only: bool = True,
     test_filter: str | None = None,
 ) -> dict[str, Any]:
     """Detect flaky tests and AST nondeterminism hazards."""

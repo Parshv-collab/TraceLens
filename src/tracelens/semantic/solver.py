@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import itertools
+from dataclasses import dataclass
 from typing import Any
 
 from tracelens.contracts import DomainAssumption
@@ -109,24 +109,24 @@ def _eval(node: ast.AST, env: dict[str, Any]) -> Any:
         if isinstance(node.op, ast.USub):
             return -v
     if isinstance(node, ast.BinOp):
-        l = _eval(node.left, env)
+        lhs = _eval(node.left, env)
         r = _eval(node.right, env)
         if isinstance(node.op, ast.Add):
-            return l + r
+            return lhs + r
         if isinstance(node.op, ast.Sub):
-            return l - r
+            return lhs - r
         if isinstance(node.op, ast.Mult):
-            if isinstance(l, (str, list, tuple)) and isinstance(r, int) and r > 0:
-                if len(l) * r > _MAX_REPEAT_LEN:
+            if isinstance(lhs, (str, list, tuple)) and isinstance(r, int) and r > 0:
+                if len(lhs) * r > _MAX_REPEAT_LEN:
                     raise MemoryError("Sequence repetition exceeds solver bound")
-            elif isinstance(r, (str, list, tuple)) and isinstance(l, int) and l > 0:
-                if len(r) * l > _MAX_REPEAT_LEN:
+            elif isinstance(r, (str, list, tuple)) and isinstance(lhs, int) and lhs > 0:
+                if len(r) * lhs > _MAX_REPEAT_LEN:
                     raise MemoryError("Sequence repetition exceeds solver bound")
-            return l * r
+            return lhs * r
         if isinstance(node.op, ast.FloorDiv):
-            return l // r
+            return lhs // r
         if isinstance(node.op, ast.Mod):
-            return l % r
+            return lhs % r
     if isinstance(node, ast.BoolOp):
         if isinstance(node.op, ast.And):
             val: Any = True
@@ -272,7 +272,7 @@ def candidate_values_for_var(
         max_c = max(0, assumptions.container_max_len)
         int_vals = sorted({-1, 0, 1, 2, *{c + d for c in constants for d in (-1, 0, 1)}})
         str_vals = [s for s in ["", "a", "ab", " a ", *str_constants] if len(s) <= max_s]
-        list_vals = [l for l in [[], [0], [1, 2]] if len(l) <= max_c]
+        list_vals = [lst for lst in [[], [0], [1, 2]] if len(lst) <= max_c]
         dict_vals = [d for d in [{}, {"a": 1}] if len(d) <= max_c]
         combined = _dedup_preserve([*int_vals, *str_vals, *list_vals, *dict_vals, False, True])
         if has_none:
@@ -332,18 +332,18 @@ def ast_to_z3(
             return i_int
         return -i_int
     if isinstance(node, ast.BinOp):
-        l, r = ast_to_z3(node.left, z3_vars, z3, ctx=ctx), ast_to_z3(node.right, z3_vars, z3, ctx=ctx)
-        if isinstance(node.op, ast.Add) and z3.is_string(l) and z3.is_string(r):
-            return z3.Concat(l, r)
+        lhs, r = ast_to_z3(node.left, z3_vars, z3, ctx=ctx), ast_to_z3(node.right, z3_vars, z3, ctx=ctx)
+        if isinstance(node.op, ast.Add) and z3.is_string(lhs) and z3.is_string(r):
+            return z3.Concat(lhs, r)
         if isinstance(node.op, ast.Mult):
-            if z3.is_string(l) and isinstance(node.right, ast.Constant) and type(node.right.value) is int:
+            if z3.is_string(lhs) and isinstance(node.right, ast.Constant) and type(node.right.value) is int:
                 k = node.right.value
                 if k <= 0:
                     return z3.StringVal("", ctx=ctx)
                 if k <= 16:
-                    res = l
+                    res = lhs
                     for _ in range(k - 1):
-                        res = z3.Concat(res, l)
+                        res = z3.Concat(res, lhs)
                     return res
                 raise ValueError("String mult bound too large for Z3")
             if z3.is_string(r) and isinstance(node.left, ast.Constant) and type(node.left.value) is int:
@@ -356,11 +356,11 @@ def ast_to_z3(
                         res = z3.Concat(res, r)
                     return res
                 raise ValueError("String mult bound too large for Z3")
-        if z3.is_string(l) or z3.is_string(r):
+        if z3.is_string(lhs) or z3.is_string(r):
             raise ValueError("Mixed or unsupported str BinOp for Z3")
         if not isinstance(node.op, Z3_SUPPORTED_BINOPS):
             raise ValueError(f"Unsupported binary operator for Z3: {type(node.op).__name__}")
-        li = z3.If(l, 1, 0) if z3.is_bool(l) else l
+        li = z3.If(lhs, 1, 0) if z3.is_bool(lhs) else lhs
         ri = z3.If(r, 1, 0) if z3.is_bool(r) else r
         if isinstance(node.op, ast.Add):
             return li + ri
@@ -432,35 +432,35 @@ def ast_to_z3(
     if isinstance(node, ast.Compare):
         if len(node.ops) != 1:
             raise ValueError("Chained Compare must be normalized before Z3")
-        l = ast_to_z3(node.left, z3_vars, z3, ctx=ctx)
+        lhs = ast_to_z3(node.left, z3_vars, z3, ctx=ctx)
         r = ast_to_z3(node.comparators[0], z3_vars, z3, ctx=ctx)
         op = node.ops[0]
         if isinstance(op, (ast.In, ast.NotIn)):
-            if z3.is_string(l) and z3.is_string(r):
-                c = z3.Contains(r, l)
+            if z3.is_string(lhs) and z3.is_string(r):
+                c = z3.Contains(r, lhs)
                 return c if isinstance(op, ast.In) else z3.Not(c)
             raise ValueError("Non-str In/NotIn deferred from Z3")
         if isinstance(op, (ast.Is, ast.IsNot)):
-            if z3.is_string(l) or z3.is_string(r):
+            if z3.is_string(lhs) or z3.is_string(r):
                 raise ValueError("Non-singleton 'is' identity deferred from Z3")
-            if z3.is_bool(l) and z3.is_bool(r):
-                return (l == r) if isinstance(op, ast.Is) else (l != r)
-            if z3.is_bool(l) != z3.is_bool(r):
+            if z3.is_bool(lhs) and z3.is_bool(r):
+                return (lhs == r) if isinstance(op, ast.Is) else (lhs != r)
+            if z3.is_bool(lhs) != z3.is_bool(r):
                 return z3.BoolVal(isinstance(op, ast.IsNot), ctx=ctx)
             raise ValueError("Non-singleton 'is' identity deferred from Z3")
-        if z3.is_string(l) or z3.is_string(r):
-            if z3.is_string(l) and z3.is_string(r):
+        if z3.is_string(lhs) or z3.is_string(r):
+            if z3.is_string(lhs) and z3.is_string(r):
                 if isinstance(op, ast.Eq):
-                    return l == r
+                    return lhs == r
                 if isinstance(op, ast.NotEq):
-                    return l != r
+                    return lhs != r
                 raise ValueError("String ordering deferred from Z3")
             if isinstance(op, ast.Eq):
                 return z3.BoolVal(False, ctx=ctx)
             if isinstance(op, ast.NotEq):
                 return z3.BoolVal(True, ctx=ctx)
             raise ValueError("Mixed str ordering raises TypeError")
-        li = z3.If(l, 1, 0) if z3.is_bool(l) else l
+        li = z3.If(lhs, 1, 0) if z3.is_bool(lhs) else lhs
         ri = z3.If(r, 1, 0) if z3.is_bool(r) else r
         if isinstance(op, ast.Lt):
             return li < ri
