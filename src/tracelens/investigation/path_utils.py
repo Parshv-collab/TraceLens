@@ -128,6 +128,7 @@ def build_investigation_context(
     intent_contract: ChangeIntentContract | None, export_capsule_path: str | None,
     check_drift: bool, include_flakiness: bool, run_flakiness: bool, include_dependencies: bool,
     hooks: dict[str, Callable[..., Any]], allow_sandboxed_propagation: bool = False,
+    validate_history: bool = False,
 ) -> InvestigationContext:
     """Validate inputs and construct an InvestigationContext."""
     repo_real, validated_capsule_out = _validate_repo_and_capsule(repo_root, export_capsule_path, read_only)
@@ -155,4 +156,5 @@ def build_investigation_context(
         is_git=is_git, active_contract=active_contract, validated_capsule_out=validated_capsule_out,
         hooks=hooks, extra_limitations=limitations, check_drift=check_drift,
         include_flakiness=include_flakiness, run_flakiness=run_flakiness, include_dependencies=include_dependencies,
+        validate_history=validate_history,
     )

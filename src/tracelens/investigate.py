@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tracelens.investigation.stage_correlation  # noqa: F401
+import tracelens.investigation.stage_history_validation  # noqa: F401
 import tracelens.investigation.stage_mutation_synth  # noqa: F401
 import tracelens.investigation.stage_propagation  # noqa: F401
 import tracelens.investigation.stage_runtime_semantic  # noqa: F401
@@ -65,6 +66,7 @@ def run_investigation(
     run_flakiness: bool = False,
     include_dependencies: bool = False,
     allow_sandboxed_propagation: bool = False,
+    validate_history: bool = False,
 ) -> InvestigationResult:
     """Orchestrate Departments A-F into a unified, evidence-linked InvestigationResult."""
     ctx = build_investigation_context(
@@ -76,6 +78,7 @@ def run_investigation(
         include_flakiness=include_flakiness, run_flakiness=run_flakiness,
         include_dependencies=include_dependencies,
         allow_sandboxed_propagation=allow_sandboxed_propagation,
+        validate_history=validate_history,
         hooks={
             "discover_project_incremental": discover_project_incremental,
             "discover_project": discover_project,

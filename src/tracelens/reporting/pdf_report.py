@@ -19,6 +19,7 @@ from tracelens.reporting.stage3_sections import (
     write_reproducers_pdf_section,
     write_stage3_pdf_section,
 )
+from tracelens.reporting.stage5_sections import write_stage5_pdf_section
 from tracelens.security import RedactionPolicy
 from tracelens.synthesis.test_synth import SynthesizedTest
 
@@ -292,6 +293,7 @@ def render_pdf_report(
     stage3_groups = extract_stage3_views(graph_nodes, investigation, policy)
     write_stage3_pdf_section(pdf, write_block, stage3_groups, policy)
     write_reproducers_pdf_section(pdf, write_block, investigation, policy)
+    write_stage5_pdf_section(pdf, write_block, investigation, policy)
 
     # Correlated Evidence Findings
     pdf.set_font("Helvetica", "B", 12)

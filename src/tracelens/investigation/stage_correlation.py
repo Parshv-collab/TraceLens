@@ -135,6 +135,8 @@ def _assemble_result(
         intent_assessments=intent_assessments_tuple, drift_report=drift_dict,
         flakiness_report=flak_dict, dependency_report=dep_dict, reproducers=reproducers,
         propagation_reports=prop_dicts, root_cause_groups=enrich_group_evidence_ids(raw_groups, nodes),
+        historical_validations=tuple(ctx.historical_validations),
+        historical_discovery=ctx.historical_discovery,
         schema_version=INVESTIGATION_SCHEMA_VERSION,
     )
 
@@ -210,6 +212,7 @@ def run_correlation_stage(ctx: InvestigationContext) -> None:
         intent_assessments=intent_tuple or None, predictive_impact=pred_impact,
         drift_report=drift_obj, flakiness_report=flak_obj, dependency_report=dep_obj,
         propagation_reports=ctx.propagation_reports or None, root_cause_groups=ctx.root_cause_groups or None,
+        historical_validations=ctx.historical_validations or None,
     )
     ctx.result = _assemble_result(
         ctx, correlated_report=correlated_report, classification_summary=classification_summary,

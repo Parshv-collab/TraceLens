@@ -306,14 +306,17 @@ def propose_and_verify_patch(
     if repo_root:
         checks.append(_run_repo_tests_sandboxed(sb, repo_root, file_path, patched_source, timeout_s))
 
-    beh_ok = all(c.passed for c in checks[:3] if c.applicable)
-    all_ok = all(c.passed and c.executed for c in checks if c.applicable)
+    applicable_checks = [c for c in checks if c.applicable]
+    beh_checks = [c for c in checks[:3] if c.applicable]
+    beh_ok = bool(beh_checks) and all(c.passed and c.executed for c in beh_checks)
+    all_ok = bool(applicable_checks) and all(c.passed and c.executed for c in applicable_checks)
     epistemic = PropagationEpistemic.EXPERIMENTALLY_OBSERVED if all_ok else PropagationEpistemic.UNKNOWN
-    detail = (
-        "All applicable behavioural and repository test checks passed in isolated snapshots (EXPERIMENTALLY_OBSERVED, not PROVEN)."
-        if all_ok
-        else "One or more applicable patch verification checks failed."
-    )
+    if not applicable_checks:
+        detail = "No applicable patch verification checks were provided; patch cannot be marked verified."
+    elif all_ok:
+        detail = "All applicable behavioural and repository test checks passed in isolated snapshots (EXPERIMENTALLY_OBSERVED, not PROVEN)."
+    else:
+        detail = "One or more applicable patch verification checks failed or did not execute."
     return PatchVerificationResult(
         strategy, file_path, func_name, diff, True, True, True, beh_ok, all_ok,
         epistemic, tuple(checks), detail,

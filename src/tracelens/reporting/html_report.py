@@ -22,6 +22,7 @@ from tracelens.reporting.stage3_sections import (
     render_reproducers_html_section,
     render_stage3_html_section,
 )
+from tracelens.reporting.stage5_sections import render_stage5_html_section
 from tracelens.security import RedactionPolicy
 from tracelens.synthesis.test_synth import SynthesizedTest
 
@@ -274,6 +275,7 @@ def render_html_report(
         cards.append(("Root-Cause Groups", str(len(stage3_groups)), "#f59e0b"))
     stage3_html = render_stage3_html_section(stage3_groups, policy)
     repro_html = render_reproducers_html_section(investigation, policy)
+    stage5_html = render_stage5_html_section(investigation, policy)
 
     cards_html = "".join(
         f'<div class="card"><div class="c-val" style="color:{col}">{_esc(val)}</div>'
@@ -565,6 +567,7 @@ def render_html_report(
   {intent_html}
   {stage3_html}
   {repro_html}
+  {stage5_html}
   {call_graph_html}
   {contra_html}
   {prov_graph_html}

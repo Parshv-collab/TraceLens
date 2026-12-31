@@ -461,6 +461,8 @@ class InvestigationResult:
     reproducers: tuple[dict[str, Any], ...] = ()
     propagation_reports: tuple[dict[str, Any], ...] = ()
     root_cause_groups: tuple[dict[str, Any], ...] = ()
+    historical_validations: tuple[dict[str, Any], ...] = ()
+    historical_discovery: dict[str, Any] | None = None
     schema_version: str = INVESTIGATION_SCHEMA_VERSION
 
     def to_dict(self) -> dict[str, Any]:

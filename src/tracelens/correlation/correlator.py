@@ -95,6 +95,7 @@ def build_correlated_report(
     dependency_report: Any = None,
     propagation_reports: Sequence[Any] | None = None,
     root_cause_groups: Sequence[Any] | None = None,
+    historical_validations: Sequence[Any] | None = None,
 ) -> CorrelatedReport:
     """Correlate outputs across Departments A–E into an integrity-hashed CorrelatedReport."""
     policy = RedactionPolicy()
@@ -154,6 +155,11 @@ def build_correlated_report(
         if root_cause_groups is not None
         else None
     )
+    clean_hist_vals = (
+        [redact_preserving_schema(h if isinstance(h, dict) else _as_dict(h), policy) for h in historical_validations]
+        if historical_validations is not None
+        else None
+    )
 
     graph = build_evidence_graph(
         source_change=source_change,
@@ -175,6 +181,7 @@ def build_correlated_report(
         dependency_report=clean_dependency,
         propagation_reports=clean_propagation,
         root_cause_groups=clean_root_groups,
+        historical_validations=clean_hist_vals,
     )
 
     # Index nodes and adjacency for related_evidence_ids

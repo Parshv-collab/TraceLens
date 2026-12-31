@@ -128,3 +128,41 @@ def test_execution_disabled_prevents_patch_execution() -> None:
     assert res.behavioral_checks_passed is False
     assert res.patch_verified is False
     assert res.epistemic_status == PropagationEpistemic.UNKNOWN
+
+
+def test_empty_or_unexecuted_checks_fail_closed(tmp_path: Path) -> None:
+    sb = OsSandbox()
+    if not sb.is_available():
+        pytest.skip("Bubblewrap (bwrap) unavailable on this host")
+    old_src = "def f(x: int) -> int:\n    return x + 1\n"
+    new_src = "def f(x: int) -> int:\n    return x + 2\n"
+
+    # 1. No checks applicable at all -> patch_verified must be False (no all([]) vacuously True)
+    res_empty = propose_and_verify_patch(
+        old_src, new_src, file_path="m.py", func_name="f",
+        triggering_witnesses=(), unaffected_inputs=(), additional_witnesses=(),
+        repo_root=None, allow_execution=True, sandbox=sb,
+    )
+    assert res_empty.patch_executed is True
+    assert res_empty.behavioral_checks_passed is False
+    assert res_empty.patch_verified is False
+    assert res_empty.epistemic_status == PropagationEpistemic.UNKNOWN
+
+    # 2. Applicable check exists (repo_tests), but sandbox blocks execution -> patch_verified False
+    repo = tmp_path / "repo_blocked"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "m.py").write_text(new_src, encoding="utf-8")
+    (repo / "tests" / "test_m.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+
+    class _NoExecSandbox(OsSandbox):
+        def is_available(self) -> bool:
+            return False
+
+    res_noexec = propose_and_verify_patch(
+        old_src, new_src, file_path="m.py", func_name="f",
+        triggering_witnesses=({"x": 1},), repo_root=str(repo),
+        allow_execution=True, sandbox=_NoExecSandbox(),
+    )
+    assert res_noexec.patch_executed is False
+    assert res_noexec.patch_verified is False
+    assert res_noexec.epistemic_status == PropagationEpistemic.UNKNOWN

@@ -71,6 +71,7 @@ class GraphBuildContext:
     dependency_report: Any = None
     propagation_reports: Sequence[Any] | None = None
     root_cause_groups: Sequence[Any] | None = None
+    historical_validations: Sequence[Any] | None = None
 
     nodes: list[EvidenceNode] = field(default_factory=list)
     node_ids_seen: set[str] = field(default_factory=set)

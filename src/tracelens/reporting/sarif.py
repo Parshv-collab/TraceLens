@@ -18,6 +18,7 @@ from tracelens.reporting.stage3_sections import (
     extract_reproducer_verifications,
     stage3_sarif_props,
 )
+from tracelens.reporting.stage5_sections import stage5_sarif_properties
 from tracelens.security import RedactionPolicy
 
 _RULE_DEFINITIONS: dict[str, dict[str, Any]] = {
@@ -281,6 +282,7 @@ def render_sarif(
                 "inputSha256": prov.input_sha256,
                 "limitations": [policy.redact_text(x) for x in collect_all_limitations(report, investigation)],
                 "reproducerVerifications": extract_reproducer_verifications(investigation, policy),
+                "historicalValidations": stage5_sarif_properties(investigation, policy),
             },
         }
     ]

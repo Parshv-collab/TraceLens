@@ -117,11 +117,14 @@ class InvestigationContext:
     originals: dict[str, str] = field(default_factory=dict)
     chosen_framework: str = "pytest"
 
-    # Stage C2-C4 flags
+    # Stage C2-C4 & Stage 5 flags
     check_drift: bool = False
     include_flakiness: bool = False
     run_flakiness: bool = False
     include_dependencies: bool = False
+    validate_history: bool = False
+    historical_discovery: dict[str, Any] | None = None
+    historical_validations: list[dict[str, Any]] = field(default_factory=list)
 
     # Stage F final output
     result: InvestigationResult | None = None
