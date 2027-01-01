@@ -40,11 +40,7 @@ def run_propagation_stage(ctx: InvestigationContext) -> None:
     old_tree, new_tree = _merge_stage3_snapshots(ctx)
     new_seeds, old_seeds, seed_conflicts = extract_snapshot_runtime_seeds(ctx, new_tree, old_tree)
     sb = OsSandbox()
-    exec_allowed = bool(
-        ctx.effective_policy.allow_execution
-        and ctx.effective_policy.allow_sandboxed_propagation
-        and not ctx.read_only
-    )
+    exec_allowed = bool(ctx.effective_policy.allow_execution and ctx.effective_policy.allow_sandboxed_propagation)
     if exec_allowed and not sb.is_available():
         ctx.extra_limitations.append("OS-level sandbox (bwrap) unavailable during Stage 3 propagation; caller replay disabled.")
     reports: Any = propagate_behavioural_impact(

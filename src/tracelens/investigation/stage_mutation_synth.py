@@ -53,8 +53,8 @@ def _run_mutation_phase(ctx: InvestigationContext, tests_exist: bool) -> None:
     if not ctx.run_mutation:
         ctx.extra_limitations.append("Mutation testing not run (run_mutation=False).")
         return
-    if not ctx.effective_policy.allow_execution or ctx.read_only:
-        ctx.extra_limitations.append("Mutation testing skipped: target execution disabled by read-only or execution policy.")
+    if not ctx.effective_policy.allow_execution:
+        ctx.extra_limitations.append("Mutation testing skipped: target execution disabled by execution policy.")
         return
     if not tests_exist:
         ctx.extra_limitations.append(f"Tests directory '{ctx.rel_tests}' not found; mutation testing skipped.")
@@ -96,8 +96,8 @@ def _run_mutation_phase(ctx: InvestigationContext, tests_exist: bool) -> None:
 def _run_synthesis_phase(ctx: InvestigationContext) -> None:
     if not ctx.synth_tests:
         return
-    if not ctx.effective_policy.allow_execution or ctx.read_only:
-        ctx.extra_limitations.append("Test synthesis skipped: target execution disabled by read-only or execution policy.")
+    if not ctx.effective_policy.allow_execution:
+        ctx.extra_limitations.append("Test synthesis skipped: target execution disabled by execution policy.")
         return
     seen_keys: set[tuple[str, str, str]] = set()
     if ctx.mutation_results and ctx.originals:

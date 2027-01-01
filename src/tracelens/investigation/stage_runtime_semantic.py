@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import subprocess
 from typing import Any
 
 from tracelens.contracts import ExecutionRecord, SemanticVerdict, VerdictStatus
@@ -17,7 +18,7 @@ from tracelens.runtime.domain_miner import mine_domain_assumptions
 from tracelens.runtime.history import execution_record_from_dict, load_runs, save_run
 from tracelens.runtime.tracer import run_traced
 from tracelens.sandbox import OsSandbox
-from tracelens.security import get_git_revision
+from tracelens.security import get_git_revision, validate_git_ref
 from tracelens.semantic.diff_runner import compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.source.ast_diff import diff_ast_sources
@@ -63,16 +64,37 @@ def _trace_and_record_runtime(ctx: InvestigationContext) -> None:
         _append_in_memory_run(ctx, rec)
 
 
+def _rev_matches(rt_rev: str, rev: str | None) -> bool:
+    return bool(rev and rt_rev and (rt_rev == rev or rev.startswith(rt_rev) or rt_rev.startswith(rev)))
+
+
 def _run_matches_current(r: dict[str, Any], cur_fp: str, cur_rev: str | None) -> bool:
     rt_d = r.get("runtime") if isinstance(r.get("runtime"), dict) else {}
     rt_fp = str(rt_d.get("fingerprint") or "")
     if cur_fp and rt_fp and rt_fp == cur_fp:
         return True
     prov = rt_d.get("provenance") if isinstance(rt_d.get("provenance"), dict) else {}
-    rt_rev = str(prov.get("git_revision") or "")
-    if cur_rev and rt_rev and (rt_rev == cur_rev or cur_rev.startswith(rt_rev) or rt_rev.startswith(cur_rev)):
-        return True
-    return False
+    return _rev_matches(str(prov.get("git_revision") or ""), cur_rev)
+
+
+def _run_matches_revision(r: dict[str, Any], rev: str | None) -> bool:
+    rt_d = r.get("runtime") if isinstance(r.get("runtime"), dict) else {}
+    prov = rt_d.get("provenance") if isinstance(rt_d.get("provenance"), dict) else {}
+    return _rev_matches(str(prov.get("git_revision") or ""), rev)
+
+
+def _resolve_commit_rev(repo_root: str, rev: str | None) -> str | None:
+    if not rev or rev == "HEAD":
+        return None
+    try:
+        validate_git_ref(rev)
+    except ValueError:
+        return None
+    proc = subprocess.run(
+        ["git", "-C", repo_root, "rev-parse", f"{rev}^{{commit}}"],
+        capture_output=True, text=True, check=False,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 and proc.stdout.strip() else None
 
 
 @register_stage("runtime_intelligence", order=20)
@@ -85,12 +107,19 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
     ctx.all_runs = []
     cur_fp = str(getattr(ctx.source_change, "fingerprint", "") or "")
     cur_rev = ctx.head_rev if (ctx.is_git and ctx.head_rev and ctx.head_rev != "HEAD") else (get_git_revision(ctx.repo_real) if ctx.is_git else None)
+    # A stored baseline run at the requested base revision may be kept only when
+    # a fresh head run is about to be traced for comparison.
+    base_rev = _resolve_commit_rev(ctx.repo_real, ctx.base_rev) if (ctx.run_runtime and ctx.is_git) else None
+    if ctx.base_rev == ctx.head_rev:
+        base_rev = None
     stale_count = 0
     for r in stored_runs:
         rt_d = r.get("runtime")
         if not isinstance(rt_d, dict):
             continue
-        if not _run_matches_current(r, cur_fp, cur_rev):
+        matches_current = _run_matches_current(r, cur_fp, cur_rev)
+        matches_baseline = bool(base_rev and _run_matches_revision(r, base_rev))
+        if not (matches_current or matches_baseline):
             stale_count += 1
             continue
         try:
@@ -105,10 +134,8 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
             f"Excluded {stale_count} stale runtime record(s) from prior revisions/fingerprints; "
             "stale records are not included in investigation outputs."
         )
-    if ctx.run_runtime and not ctx.read_only:
+    if ctx.run_runtime:
         _trace_and_record_runtime(ctx)
-    elif ctx.run_runtime and ctx.read_only:
-        ctx.extra_limitations.append("read_only=True: runtime tracing skipped (no target execution).")
     else:
         ctx.extra_limitations.append(
             "AST-only/static inspection default: runtime target execution not run (run_runtime=False)."
@@ -126,7 +153,7 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
         return
     head_sha = (ctx.hist.get("head_metadata") or {}).get("sha")
     sb = OsSandbox()
-    allow_sandbox = bool(ctx.effective_policy.allow_execution) and not ctx.read_only
+    allow_sandbox = bool(ctx.effective_policy.allow_execution)
     skipped_tier2 = False
     for ed in ctx.hist.get("expression_diffs", ()):
         fpath = str(ed.get("file", ""))
@@ -183,7 +210,7 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
 
 def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
     sb = OsSandbox()
-    allow_sandbox = bool(ctx.effective_policy.allow_execution) and not ctx.read_only
+    allow_sandbox = bool(ctx.effective_policy.allow_execution)
     skipped_tier2 = False
     for rel_p in sorted(ctx.changed_map):
         old_p = ctx.reverse_renames.get(rel_p, rel_p)
@@ -306,7 +333,7 @@ def _run_evolution_and_bisect(ctx: InvestigationContext) -> None:
 def run_semantic_history_stage(ctx: InvestigationContext) -> None:
     """Execute Departments B and E: semantic diff, evolution timelines, and bisect."""
     diff_fn = ctx.hooks.get("analyze_commit_diff", analyze_commit_diff)
-    allow_sandbox = bool(ctx.effective_policy.allow_execution) and not ctx.read_only
+    allow_sandbox = bool(ctx.effective_policy.allow_execution)
     if ctx.is_git and ctx.base_rev != ctx.head_rev:
         try:
             if diff_fn is analyze_commit_diff:

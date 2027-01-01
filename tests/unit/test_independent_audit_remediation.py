@@ -55,10 +55,22 @@ def _init_repo(root: Path, files: dict[str, str]) -> None:
     _git(root, "commit", "-m", "init")
 
 
-def test_c01_read_only_prevents_tier2_execution_with_allow_execution_policy(tmp_path: Path) -> None:
+def test_c01_read_only_prevents_unauthorised_tier2_execution(tmp_path: Path) -> None:
     _init_repo(tmp_path, {"pkg/__init__.py": "", "pkg/m.py": "def f(xs):\n    return sum(xs)\n"})
     (tmp_path / "pkg/m.py").write_text(
         "import time\ntime.sleep(1.2)\ndef f(xs):\n    return [x + 1 for x in xs]\n",
+        encoding="utf-8",
+    )
+    res = run_investigation(str(tmp_path), read_only=True)
+    assert all(v.solver_backend != "sandbox-diff" for v in res.semantic_verdicts)
+    assert any("Tier-2 sandbox differential fallback skipped" in lim for lim in res.limitations)
+    assert not (tmp_path / ".tracelens").exists()
+
+
+def test_c01_explicit_execution_policy_still_opts_in_under_read_only(tmp_path: Path) -> None:
+    _init_repo(tmp_path, {"pkg/__init__.py": "", "pkg/m.py": "def f(xs):\n    return sum(xs)\n"})
+    (tmp_path / "pkg/m.py").write_text(
+        "def f(xs):\n    return [x + 1 for x in xs]\n",
         encoding="utf-8",
     )
     _git(tmp_path, "add", ".")
@@ -70,8 +82,8 @@ def test_c01_read_only_prevents_tier2_execution_with_allow_execution_policy(tmp_
         read_only=True,
         policy=ExecutionPolicy(allow_execution=True),
     )
-    assert all(v.solver_backend != "sandbox-diff" for v in res.semantic_verdicts)
-    assert any("read_only=True overrides" in lim for lim in res.limitations)
+    assert any(v.solver_backend == "sandbox-diff" for v in res.semantic_verdicts)
+    assert not (tmp_path / ".tracelens").exists()
 
 
 def test_c07_validate_history_alone_enables_historical_execution(tmp_path: Path) -> None:
@@ -94,7 +106,7 @@ def test_c07_validate_history_alone_enables_historical_execution(tmp_path: Path)
         str(tmp_path),
         base_rev="HEAD~1",
         head_rev="HEAD",
-        read_only=False,
+        read_only=True,
         validate_history=True,
     )
     hv = res.to_dict().get("historical_validations") or []
