@@ -28,7 +28,7 @@ def _merge_stage3_snapshots(ctx: InvestigationContext) -> tuple[dict[str, str], 
     return old_tree, new_tree
 
 
-@register_stage("causal_propagation", order=45)
+@register_stage("causal_propagation", order=46)
 def run_propagation_stage(ctx: InvestigationContext) -> None:
     """Build extended graph intelligence, scope runtime seeds, and trace caller propagation."""
     if ctx.project_graph is None:

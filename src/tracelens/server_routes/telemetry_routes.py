@@ -113,7 +113,7 @@ def _mutation_run(ctx: RouteContext) -> tuple[int, Any]:
             tests=str(body.get("tests") or (proj["tests_dir"] if proj else "tests")),
             base=str(body.get("base") or "HEAD"),
             use_all=bool(body.get("all", body.get("use_all", False))),
-            jobs=int(body.get("jobs", 1)),
+            jobs=int(body["jobs"]) if body.get("jobs") is not None else None,
             min_score=float(body["min_score"]) if body.get("min_score") is not None else None,
             semantic=bool(body.get("semantic", False)),
             runner=str(body.get("runner") or "auto"),

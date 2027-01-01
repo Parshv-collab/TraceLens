@@ -64,10 +64,6 @@ def _extract_functions_with_spans(src: str) -> dict[str, tuple[int, int, str]]:
     return out
 
 
-def _extract_functions_map(src: str) -> dict[str, str]:
-    return {k: v[2] for k, v in _extract_functions_with_spans(src).items()}
-
-
 def _is_symbol_in_tested_set(rel_path: str, fn_name: str, tested_symbols: set[str]) -> bool:
     nf = _norm_file(rel_path) or rel_path
     bare = fn_name.rsplit(".", 1)[-1]

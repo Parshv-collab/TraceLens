@@ -10,7 +10,7 @@ from tracelens.investigation.models import module_name_from_rel, read_text_safe
 from tracelens.investigation.pipeline import InvestigationContext, register_stage
 from tracelens.mutation.coverage import _detect_runner, build_coverage_details
 from tracelens.mutation.operators import find_sites
-from tracelens.mutation.runner import compute_mutation_score, run_mutants
+from tracelens.mutation.runner import compute_mutation_score, default_mutation_jobs, run_mutants
 from tracelens.source.git_scope import is_test_file
 from tracelens.synthesis.test_synth import (
     synthesize_regression_tests_from_verdicts,
@@ -83,7 +83,7 @@ def _run_mutation_phase(ctx: InvestigationContext, tests_exist: bool) -> None:
         ]
         ctx.mutation_results = run_mutants(
             ctx.repo_real, ctx.rel_tests, items, ctx.originals, max(5.0, 3.0 * dur),
-            jobs=1, src=ctx.rel_src, semantic_check=True, runner=chosen_runner, filter_equivalent_mutants=True,
+            jobs=default_mutation_jobs(), src=ctx.rel_src, semantic_check=True, runner=chosen_runner, filter_equivalent_mutants=True,
         )
         ctx.mutation_summary = compute_mutation_score(ctx.mutation_results)
     except RuntimeError as exc:

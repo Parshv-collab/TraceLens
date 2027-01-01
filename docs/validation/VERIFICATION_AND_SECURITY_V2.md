@@ -95,7 +95,7 @@ Three concrete defects were exposed by adversarial probes and external repositor
 - **Zero new third-party dependencies** were added beyond the existing `.venv` and `pyproject.toml`:
   - Core runtime `dependencies = []` in `pyproject.toml` (100% Python standard library for Dept A, C, D, E, F core, CLI, and HTML/SARIF).
   - Existing optional/dev packages in `.venv`: `z3-solver==5.5.0.0`, `fpdf2==2.9.0` (`fonttools==4.69.1`, `pillow==13.0.0`), `hypothesis==6.179.0` (`sortedcontainers==2.4.0`), `pytest==9.2.0` (`iniconfig==2.3.1`, `packaging==26.4`, `pluggy==1.7.0`, `Pygments==2.21.1`).
-  - Optional extras `libcst>=1.1` and `networkx>=3.0` remain unrequired and are not installed in `.venv`.
+  - Unused optional extras `libcst` and `networkx` were removed from `pyproject.toml`.
 
 ### 7.2 Reliability & Reproducibility
 - **Deterministic Provenance & IDs**: `report_sha256`, `investigation_id`, `evidence_id`, `edge_id`, `contradiction_id`, and `TimelineEntry.seq` are deterministically derived from sorted canonical payloads (`sha256_json()`).

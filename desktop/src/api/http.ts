@@ -24,21 +24,43 @@ declare global {
 }
 
 const STORAGE_KEY = "tracelens.desktop.connection";
+const TOKEN_KEY = "tracelens.desktop.token";
 let connectionState: ConnectionConfig = { baseUrl: "", token: "", source: "proxy" };
 
 function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
+function isLoopbackBaseUrl(url: string): boolean {
+  if (!url) return true;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 export function setConnection(cfg: Partial<ConnectionConfig>): ConnectionConfig {
+  const requestedBase = cfg.baseUrl !== undefined ? normalizeBaseUrl(cfg.baseUrl) : connectionState.baseUrl;
+  const safeBase = isLoopbackBaseUrl(requestedBase) ? requestedBase : "";
   connectionState = {
-    baseUrl: cfg.baseUrl !== undefined ? normalizeBaseUrl(cfg.baseUrl) : connectionState.baseUrl,
-    token: cfg.token !== undefined ? cfg.token.trim() : connectionState.token,
+    baseUrl: safeBase,
+    token: safeBase ? (cfg.token !== undefined ? cfg.token.trim() : connectionState.token) : "",
     source: cfg.source ?? connectionState.source,
   };
   try {
     if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(connectionState));
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ baseUrl: connectionState.baseUrl, source: connectionState.source }),
+      );
+    }
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      if (connectionState.token) window.sessionStorage.setItem(TOKEN_KEY, connectionState.token);
+      else window.sessionStorage.removeItem(TOKEN_KEY);
     }
   } catch {
     // Ignore storage unavailability in restricted contexts
@@ -55,6 +77,9 @@ export function clearConnection(): void {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.removeItem(STORAGE_KEY);
+    }
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.removeItem(TOKEN_KEY);
     }
   } catch {
     // Ignore
@@ -79,10 +104,11 @@ export async function initConnectionFromRuntime(): Promise<ConnectionConfig> {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       const raw = window.localStorage.getItem(STORAGE_KEY);
+      const token = window.sessionStorage ? window.sessionStorage.getItem(TOKEN_KEY) : null;
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ConnectionConfig>;
-        if (typeof parsed.baseUrl === "string" || typeof parsed.token === "string") {
-          return setConnection({ baseUrl: parsed.baseUrl ?? "", token: parsed.token ?? "", source: parsed.source ?? "manual" });
+        if (isLoopbackBaseUrl(normalizeBaseUrl(parsed.baseUrl ?? "")) && (parsed.baseUrl || token)) {
+          return setConnection({ baseUrl: parsed.baseUrl ?? "", token: token ?? "", source: parsed.source ?? "manual" });
         }
       }
     }

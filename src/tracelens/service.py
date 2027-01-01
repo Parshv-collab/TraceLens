@@ -257,12 +257,16 @@ def svc_mutate(
     tests: str = "tests",
     base: str = "HEAD",
     use_all: bool = False,
-    jobs: int = 1,
+    jobs: int | None = None,
     min_score: float | None = None,
     semantic: bool = False,
     runner: str = "auto",
 ) -> dict[str, Any]:
     """Run diff-scoped or full mutation testing for a project."""
+    if jobs is None:
+        from tracelens.mutation.runner import default_mutation_jobs
+
+        jobs = default_mutation_jobs()
     if jobs < 1:
         raise ValueError("jobs must be >= 1")
     if runner not in ("auto", "unittest", "pytest"):

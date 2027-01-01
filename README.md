@@ -16,9 +16,9 @@ TraceLens is an evidence-linked Python behaviour intelligence platform integrati
 6. **Department F — Evidence Correlation & Reporting** (`tracelens.correlation`, `tracelens.reporting`): Bidirectional provenance `EvidenceGraph`, contradiction detection, timeline builder, 7-way `EpistemicStatus` & 4-way `EvidenceKind` tagging, non-conflation classifier, AI refactor verifier, and interactive HTML Time-Machine, extractable PDF, SARIF v2.1.0, and tamper-evident `.tlcapsule.json` exporters.
 7. **Central Integration (`tracelens.investigate`)**: `run_investigation()` enforces AST-only inspection by default via `ExecutionPolicy` (`allow_execution=False`) and requires explicit opt-in for target runtime tracing, mutation execution, or test synthesis.
 
-## Verified Benchmarks & Real-World OSS Validation
+## Benchmark Results & Real-World OSS Validation
 
-All numbers below come directly from executable runs in [BENCHMARK_V3.md](docs/validation/BENCHMARK_V3.md), [EXTERNAL_VALIDATION_V2.md](docs/validation/EXTERNAL_VALIDATION_V2.md), and read-only OSS repository investigations:
+All numbers below come from executable runs in [BENCHMARK_V3.md](docs/validation/BENCHMARK_V3.md), [EXTERNAL_VALIDATION_V2.md](docs/validation/EXTERNAL_VALIDATION_V2.md), and read-only OSS repository investigations. Stage 6C results are preliminary and corrected in [STAGE6C_GOAL_COMPLETION_REPORT.md](docs/validation/STAGE6C_GOAL_COMPLETION_REPORT.md); do not treat earlier "50% superiority" claims as independent benchmark conclusions.
 
 ### Controlled Ground Truth (`BENCHMARK_V3.md`)
 - **Classification Accuracy (19 ground-truth cases + `OrderFlow` 10-commit lab)**: `TP=12`, `FP=0`, `FN=0`, `TN=7` (**Precision = `1.00`**, **Recall = `1.00`**)
@@ -44,9 +44,11 @@ All numbers below come directly from executable runs in [BENCHMARK_V3.md](docs/v
 # Create virtual environment and install TraceLens with all optional extras
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,semantic,reporting,cst,graph]"
+pip install -e ".[dev,semantic,reporting]"
 
 # 0. Run the self-contained buggy-PR demo (catches a silent boundary bug that passes pytest)
+# Note: runtime/mutation subprocesses use resource limits and isolation, not a full security sandbox.
+# Tier-2 arbitrary target execution requires OsSandbox (bwrap fail-closed).
 make demo
 
 # 1. Run a read-only A–F investigation with JSON + HTML + SARIF output

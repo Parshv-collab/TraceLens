@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -157,25 +156,3 @@ def execute_caller_batch_in_sandbox(
         if tainted and cursor < len(jobs):
             recycles += 1
     return BatchExecutionSummary(results=results, container_launches=launches, container_recycles=recycles)
-
-
-def execute_caller_in_sandbox(
-    sb: OsSandbox,
-    old_tree: dict[str, str],
-    new_tree: dict[str, str],
-    caller_file: str,
-    caller_short: str,
-    trace_targets: list[str],
-    caller_input: dict[str, Any],
-) -> dict[str, Any] | None:
-    """Backward-compatible single-caller wrapper delegating to isolated batch execution."""
-    if not sb.is_available():
-        return None
-    with tempfile.TemporaryDirectory(prefix="tracelens_prop_") as snap:
-        snap_p = write_snapshot_tree(snap, old_tree, new_tree)
-        job = CallerBatchJob("single", caller_file, caller_short, tuple(trace_targets), caller_input)
-        summary = execute_caller_batch_in_sandbox(sb, snap_p, [job])
-    out = summary.results.get("single")
-    if not out or out.get("worker_error"):
-        return None
-    return out

@@ -721,3 +721,37 @@ def test_c10_changed_fixture_and_data_are_staged_consistently(tmp_path: Path) ->
     assert res["old_outcome"] == "assertion_failure"
     assert res["new_outcome"] == "pass"
     assert res["validated"] is True
+
+
+def test_a01_stage_orders_are_unique_and_deterministic() -> None:
+    import tracelens.investigate  # noqa: F401
+    from tracelens.investigation.pipeline import STAGE_REGISTRY
+
+    orders = [s.order for s in STAGE_REGISTRY]
+    assert len(orders) == len(set(orders))
+    names = [s.name for s in sorted(STAGE_REGISTRY, key=lambda s: s.order)]
+    assert names.index("history_validation") < names.index("causal_propagation")
+
+
+def test_p01_mutation_default_jobs_are_bounded_and_parallel(monkeypatch) -> None:
+    import tracelens.service as service_mod
+
+    class _Site:
+        file = "mod.py"
+        lineno = 1
+
+    called: dict[str, int] = {}
+
+    monkeypatch.setattr(service_mod, "_collect_mutation_inputs", lambda *a, **k: ("src", "tests", {"mod.py": "x"}, [_Site()]))
+    monkeypatch.setattr(service_mod, "build_coverage", lambda *a, **k: ({}, {}, 0.1))
+
+    def _fake_run_mutants(*a, **k):
+        called["jobs"] = a[5]
+        return []
+
+    monkeypatch.setattr(service_mod, "run_mutants", _fake_run_mutants)
+    res = service_mod.svc_mutate("/tmp")
+    assert res["results"] == []
+    import os
+
+    assert called["jobs"] == max(1, min(4, os.cpu_count() or 1))

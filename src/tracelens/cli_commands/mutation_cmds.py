@@ -15,7 +15,7 @@ def _cfg_mutate(p: argparse.ArgumentParser) -> None:
     p.add_argument("--tests", default="tests")
     p.add_argument("--base", default="HEAD")
     p.add_argument("--all", action="store_true")
-    p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--jobs", type=int, default=None)
     p.add_argument("--min-score", type=float)
     p.add_argument("--semantic", action="store_true")
     p.add_argument("--runner", choices=("auto", "unittest", "pytest"), default="auto")

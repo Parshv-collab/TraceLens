@@ -26,6 +26,11 @@ _PYTEST_ASSERTION_FAILURE_RE = re.compile(
 )
 
 
+def default_mutation_jobs() -> int:
+    """Bounded safe default parallelism for mutation workers."""
+    return max(1, min(4, os.cpu_count() or 1))
+
+
 def compute_mutation_score(results: list[MutationResult]) -> dict[str, Any]:
     """Compute mutation metrics without conflating crashes/timeouts with assertion kills."""
     counts = {s.value: 0 for s in MutantStatus}
