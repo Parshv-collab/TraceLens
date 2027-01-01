@@ -315,6 +315,7 @@ def validate_historical_fix(
     file_path: str,
     func_name: str,
     allow_execution: bool = False,
+    read_only: bool = False,
     sandbox: OsSandbox | None = None,
     intent_record: HistoricalIntentRecord | None = None,
     intent_contract: ChangeIntentContract | None = None,
@@ -336,6 +337,11 @@ def validate_historical_fix(
     if snap.status != "loaded" or snap.old_source is None or snap.new_source is None:
         return _unsupported_result(
             candidate, file_path, func_name, f"Snapshot '{file_path}' is '{snap.status}': {snap.limitation}",
+            intent_record=intent_record, discovery=discovery,
+        )
+    if read_only:
+        return _unsupported_result(
+            candidate, file_path, func_name, "Read-only investigation policy (read_only=True); historical snapshots not executed.",
             intent_record=intent_record, discovery=discovery,
         )
     if not allow_execution:

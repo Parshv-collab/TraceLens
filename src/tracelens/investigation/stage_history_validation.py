@@ -56,6 +56,7 @@ def run_history_validation_stage(ctx: InvestigationContext) -> None:
             val_res = validate_historical_fix(
                 disc, cand, file_path=fp, func_name=fn,
                 allow_execution=ctx.effective_policy.allow_execution,
+                read_only=ctx.read_only,
                 intent_record=intent_rec, intent_contract=ctx.active_contract,
                 redaction_policy=ctx.redaction,
             )

@@ -83,7 +83,7 @@ def test_default_investigation_skips_historical_execution_and_opt_in_integrates_
     )
     res_opt = run_investigation(
         str(repo), base_rev="HEAD~1", head_rev="HEAD",
-        policy=ExecutionPolicy(allow_execution=True),
+        policy=ExecutionPolicy(allow_execution=True), read_only=False,
         intent_contract=contract, validate_history=True,
     )
     assert res_opt.historical_validations
@@ -106,7 +106,8 @@ def test_default_investigation_skips_historical_execution_and_opt_in_integrates_
     pdf_path = tmp_path / "stage5.pdf"
     render_pdf_report(res_opt.correlated_report, str(pdf_path), investigation=res_opt)
     assert pdf_path.exists() and pdf_path.stat().st_size > 0
-    assert _dir_hashes(repo) == before
+    # read_only=False permits source-index cache writes under .tracelens; source files must not change.
+    assert {k: v for k, v in _dir_hashes(repo).items() if not k.startswith(".tracelens")} == before
 
 
 def test_cli_validate_history_redaction_contradictions_and_incomplete_history(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

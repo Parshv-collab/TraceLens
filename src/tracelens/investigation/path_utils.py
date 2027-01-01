@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import pathlib
 from typing import Any, Callable
@@ -84,21 +85,38 @@ def resolve_execution_policy(
     synth_tests: bool,
     run_flakiness: bool,
     allow_sandboxed_propagation: bool = False,
+    validate_history: bool = False,
+    read_only: bool = False,
 ) -> ExecutionPolicy:
-    """Validate or construct an ExecutionPolicy for the requested investigation flags."""
-    requested_exec = run_runtime or run_mutation or synth_tests or run_flakiness or allow_sandboxed_propagation
+    """Validate or construct an ExecutionPolicy for the requested investigation flags.
+
+    `read_only=True` always takes precedence: target execution is disabled even
+    when an explicit policy allows it or an execution flag was requested.
+    """
+    hard_requested_exec = run_runtime or run_mutation or synth_tests or run_flakiness or allow_sandboxed_propagation
+    requested_exec = hard_requested_exec or validate_history
     if policy is not None:
-        if not policy.allow_execution and requested_exec:
+        if not policy.allow_execution and hard_requested_exec:
             raise ValueError("Target code or test execution requested but disallowed by ExecutionPolicy.")
-        return policy
-    return ExecutionPolicy(
-        allow_execution=bool(requested_exec),
-        limits=ResourceLimits(),
-        allow_runtime_tracing=bool(run_runtime),
-        allow_mutation_execution=bool(run_mutation or synth_tests),
-        allow_replay_builtins=False,
-        allow_sandboxed_propagation=bool(allow_sandboxed_propagation),
-    )
+        effective = policy
+    else:
+        effective = ExecutionPolicy(
+            allow_execution=bool(requested_exec),
+            limits=ResourceLimits(),
+            allow_runtime_tracing=bool(run_runtime),
+            allow_mutation_execution=bool(run_mutation or synth_tests),
+            allow_replay_builtins=False,
+            allow_sandboxed_propagation=bool(allow_sandboxed_propagation and requested_exec),
+        )
+    if read_only:
+        effective = dataclasses.replace(
+            effective,
+            allow_execution=False,
+            allow_runtime_tracing=False,
+            allow_mutation_execution=False,
+            allow_sandboxed_propagation=False,
+        )
+    return effective
 
 
 def _validate_repo_and_capsule(
@@ -142,9 +160,14 @@ def build_investigation_context(
     effective_policy = resolve_execution_policy(
         policy, run_runtime=run_runtime, run_mutation=run_mutation, synth_tests=synth_tests,
         run_flakiness=run_flakiness, allow_sandboxed_propagation=allow_sandboxed_propagation,
+        validate_history=validate_history, read_only=read_only,
     )
     is_git = is_git_repo(repo_real)
     limitations = [f"ExecutionPolicy: allow_execution={effective_policy.allow_execution}, sandbox_claim={effective_policy.sandbox_claim}."]
+    if read_only and policy is not None and policy.allow_execution:
+        limitations.append(
+            "read_only=True overrides ExecutionPolicy.allow_execution=True; target execution disabled."
+        )
     if not is_git:
         limitations.append("Target directory is not a Git repository; historical analysis skipped.")
     return InvestigationContext(

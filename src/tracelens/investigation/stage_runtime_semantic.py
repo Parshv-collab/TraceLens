@@ -107,8 +107,10 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
         ctx.extra_limitations.append(
             f"Excluded {stale_count} stale runtime record(s) from prior revisions/fingerprints."
         )
-    if ctx.run_runtime:
+    if ctx.run_runtime and not ctx.read_only:
         _trace_and_record_runtime(ctx)
+    elif ctx.run_runtime and ctx.read_only:
+        ctx.extra_limitations.append("read_only=True: runtime tracing skipped (no target execution).")
     else:
         ctx.extra_limitations.append(
             "AST-only/static inspection default: runtime target execution not run (run_runtime=False)."
@@ -126,7 +128,7 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
         return
     head_sha = (ctx.hist.get("head_metadata") or {}).get("sha")
     sb = OsSandbox()
-    allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    allow_sandbox = bool(ctx.effective_policy.allow_execution) and not ctx.read_only
     skipped_tier2 = False
     for ed in ctx.hist.get("expression_diffs", ()):
         fpath = str(ed.get("file", ""))
@@ -183,7 +185,7 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
 
 def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
     sb = OsSandbox()
-    allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    allow_sandbox = bool(ctx.effective_policy.allow_execution) and not ctx.read_only
     skipped_tier2 = False
     for rel_p in sorted(ctx.changed_map):
         old_p = ctx.reverse_renames.get(rel_p, rel_p)
@@ -306,7 +308,7 @@ def _run_evolution_and_bisect(ctx: InvestigationContext) -> None:
 def run_semantic_history_stage(ctx: InvestigationContext) -> None:
     """Execute Departments B and E: semantic diff, evolution timelines, and bisect."""
     diff_fn = ctx.hooks.get("analyze_commit_diff", analyze_commit_diff)
-    allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    allow_sandbox = bool(ctx.effective_policy.allow_execution) and not ctx.read_only
     if ctx.is_git and ctx.base_rev != ctx.head_rev:
         try:
             if diff_fn is analyze_commit_diff:

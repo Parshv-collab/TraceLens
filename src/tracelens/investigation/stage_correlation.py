@@ -50,7 +50,8 @@ def _run_c2_c3_c4(ctx: InvestigationContext) -> tuple[Any, dict[str, Any] | None
     if ctx.run_flakiness or ctx.include_flakiness or ctx.run_mutation:
         flak_obj = analyze_flakiness(
             ctx.repo_real, tests_dir=ctx.rel_tests, runs=3, runner="auto",
-            policy=ctx.effective_policy, static_only=not ctx.run_flakiness,
+            policy=ctx.effective_policy,
+            static_only=not ctx.run_flakiness or ctx.read_only or not ctx.effective_policy.allow_execution,
         )
         flak_dict = redact_preserving_schema(flak_obj.to_dict(), ctx.redaction)
 
