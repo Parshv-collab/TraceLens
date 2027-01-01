@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import json
+import subprocess
+import tarfile
 import tempfile
 from dataclasses import dataclass
 from enum import Enum
@@ -15,7 +18,6 @@ from tracelens.history_intel.bug_discovery import (
     HistoricalCandidate,
     HistoricalDiscoveryResult,
     HistoricalSnapshotPair,
-    _run_git,
     reconstruct_commit_snapshots,
 )
 from tracelens.history_intel.intent_analyzer import HistoricalIntentRecord
@@ -28,7 +30,6 @@ from tracelens.semantic.effect_rules import BLOCKING_EFFECT_KINDS
 from tracelens.semantic.effect_scope import analyze_callable_effects, merge_effect_profiles
 from tracelens.semantic.input_explorer import explore_callable_inputs
 from tracelens.semantic.nondeterminism import StabilityClassification, classify_repeated_runs
-from tracelens.source.git_scope import get_file_at_revision
 
 _HIST_WORKER_SCRIPT = r"""
 import asyncio, contextlib, copy, importlib, inspect, io, itertools, json, math, os, re, struct, sys
@@ -233,20 +234,20 @@ def _module_name_from_path(rel_path: str) -> str:
 
 
 def _materialize_tree(repo_root: str, rev_sha: str, dest_dir: Path) -> None:
+    """Materialize the full commit tree (source, tests, configs and data fixtures)."""
     validate_git_ref(rev_sha)
-    ls_res = _run_git(repo_root, ["ls-tree", "-r", "--name-only", rev_sha])
-    if ls_res.returncode != 0:
+    res = subprocess.run(
+        ["git", "-C", repo_root, "archive", "--format=tar", rev_sha],
+        capture_output=True,
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout:
         return
-    for raw in ls_res.stdout.splitlines():
-        rel = raw.strip()
-        if not rel.endswith(".py"):
-            continue
-        validate_rel_path(rel)
-        content = get_file_at_revision(repo_root, rev_sha, rel)
-        if content is not None:
-            out_path = dest_dir / rel
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_text(content, encoding="utf-8")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(res.stdout), mode="r:") as tf:
+        for member in tf.getmembers():
+            validate_rel_path(member.name.lstrip("./"))
+        tf.extractall(dest_dir, filter="data")
 
 
 def _to_obs(

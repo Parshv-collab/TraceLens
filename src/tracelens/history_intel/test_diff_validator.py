@@ -33,14 +33,46 @@ def _stage_tree_fixtures(root, tmp_test_dir, rel_dir):
                 shutil.copy2(sp, os.path.join(dst_d, name))
         if cur and os.path.isdir(src_d):
             for fname in os.listdir(src_d):
-                if fname.endswith('.py') and not fname.startswith('test') and fname not in ('conftest.py', '__init__.py'):
-                    sp = os.path.join(src_d, fname)
-                    if os.path.isfile(sp):
-                        os.makedirs(dst_d, exist_ok=True)
-                        shutil.copy2(sp, os.path.join(dst_d, fname))
+                sp = os.path.join(src_d, fname)
+                if fname in ('__pycache__', '.pytest_cache') or fname.startswith('test'):
+                    continue
+                if os.path.isfile(sp):
+                    os.makedirs(dst_d, exist_ok=True)
+                    shutil.copy2(sp, os.path.join(dst_d, fname))
+                elif os.path.isdir(sp):
+                    # Copy test data/fixture directories from the post-fix tree.
+                    dst_sub = os.path.join(dst_d, fname)
+                    if os.path.exists(dst_sub):
+                        shutil.rmtree(dst_sub)
+                    shutil.copytree(sp, dst_sub, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         if not cur:
             break
         cur = os.path.dirname(cur)
+
+def _classify(rc, stdout, stderr):
+    text = (stdout or '') + '\n' + (stderr or '')
+    lower = text.lower()
+    if rc == 0:
+        return 'pass'
+    collection_markers = (
+        'error collecting',
+        'errors during collection',
+        'error during collection',
+        'error during setup',
+        'error in ', '1 error', 'errors in ',
+        'syntaxerror',
+        'indentationerror',
+        'modulenotfounderror',
+        'no module named',
+        'importerror',
+        'fixturenotfound',
+        'fixture did not yield',
+    )
+    if any(m in lower for m in collection_markers) or ('fixture' in lower and 'not found' in lower):
+        return 'collection_error'
+    if 'assertionerror' in lower or 'e   assert' in lower or 'fail:' in lower or 'failed:' in lower:
+        return 'assertion_failure'
+    return 'other_failure'
 
 def _run_side(tree_subdir):
     import shutil
@@ -54,7 +86,9 @@ def _run_side(tree_subdir):
         src_tp = os.path.join(new_root, tf)
         dst_tp = os.path.join(tmp_test_dir, tf)
         if os.path.isfile(src_tp):
-            _stage_tree_fixtures(root, tmp_test_dir, os.path.dirname(tf))
+            # Use the post-fix test suite and fixtures consistently on both sides;
+            # only the target source tree changes.
+            _stage_tree_fixtures(new_root, tmp_test_dir, os.path.dirname(tf))
             os.makedirs(os.path.dirname(dst_tp), exist_ok=True)
             shutil.copy2(src_tp, dst_tp)
             test_paths.append(dst_tp)
@@ -91,7 +125,15 @@ def _run_side(tree_subdir):
             except BaseException as exc:
                 eb.write(f'{type(exc).__qualname__}: {exc}\n')
                 rc = 1
-            payload = {'ok': rc == 0, 'rc': rc, 'stdout': ob.getvalue()[-2000:], 'stderr': eb.getvalue()[-2000:]}
+            out_text = ob.getvalue()
+            err_text = eb.getvalue()
+            payload = {
+                'ok': rc == 0,
+                'rc': rc,
+                'outcome': _classify(rc, out_text, err_text),
+                'stdout': out_text[-2000:],
+                'stderr': err_text[-2000:],
+            }
             os.write(w_fd, json.dumps(payload).encode('utf-8'))
             os.close(w_fd)
             os._exit(0)
@@ -163,19 +205,25 @@ def run_changed_tests_sandboxed(
     new_runs = (data.get("new") or {}).get("runs") or []
     if not old_runs or not new_runs:
         return None
-    old_oks = [bool(r.get("ok")) for r in old_runs]
-    new_oks = [bool(r.get("ok")) for r in new_runs]
-    deterministic = len(set(old_oks)) == 1 and len(set(new_oks)) == 1
-    old_fail = deterministic and (not old_oks[0])
-    new_pass = deterministic and new_oks[0]
+    old_outs = [str(r.get("outcome") or ("pass" if r.get("ok") else "other_failure")) for r in old_runs]
+    new_outs = [str(r.get("outcome") or ("pass" if r.get("ok") else "other_failure")) for r in new_runs]
+    deterministic = len(set(old_outs)) == 1 and len(set(new_outs)) == 1
+    old_outcome = old_outs[0] if deterministic else "nondeterministic"
+    new_outcome = new_outs[0] if deterministic else "nondeterministic"
+    old_fail = deterministic and old_outcome != "pass"
+    old_assertion_fail = deterministic and old_outcome == "assertion_failure"
+    new_pass = deterministic and new_outcome == "pass"
     has_doc_intent = intent_record is not None and intent_record.intent_kind == HistoricalIntentKind.DOCUMENTED_INTENT
     return {
         "test_files": test_files[:4],
         "test_names": test_names[:8],
         "deterministic": deterministic,
+        "old_outcome": old_outcome,
+        "new_outcome": new_outcome,
         "old_fail": old_fail,
+        "old_assertion_failure": old_assertion_fail,
         "new_pass": new_pass,
-        "validated": bool(old_fail and new_pass and has_doc_intent),
+        "validated": bool(old_assertion_fail and new_pass and has_doc_intent),
         "old_stdout": red.redact_text(str(old_runs[0].get("stdout") or "")),
         "old_stderr": red.redact_text(str(old_runs[0].get("stderr") or "")),
         "new_stdout": red.redact_text(str(new_runs[0].get("stdout") or "")),

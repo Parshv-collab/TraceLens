@@ -641,3 +641,83 @@ def test_b07_diff_repo_cache_rebuilds_on_tampered_marker(tmp_path: Path) -> None
     assert repo2 == repo
     assert marker.read_text(encoding="utf-8").strip() != "tampered"
     assert parent2 != head2
+
+
+def test_c10_old_collection_error_does_not_validate_historical_fix(tmp_path: Path) -> None:
+    import subprocess as sp
+
+    from tracelens.history_intel.bug_discovery import discover_historical_fix_candidates
+    from tracelens.history_intel.fix_validator import _materialize_tree
+    from tracelens.history_intel.intent_analyzer import analyze_historical_intent
+    from tracelens.history_intel.test_diff_validator import run_changed_tests_sandboxed
+    from tracelens.sandbox import OsSandbox
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "t@t")
+    _git(repo, "config", "user.name", "T")
+    (repo / "app.py").write_text("def f(:\n    return 1\n", encoding="utf-8")
+    (repo / "test_app.py").write_text("def test_f():\n    from app import f\n    assert f() == 0\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-m", "init"], check=True, capture_output=True)
+    (repo / "app.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    (repo / "test_app.py").write_text("def test_f():\n    from app import f\n    assert f() == 1\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-m", "fix: repair syntax"], check=True, capture_output=True)
+    disc = discover_historical_fix_candidates(str(repo), base_rev="HEAD~1", head_rev="HEAD")
+    cand = disc.candidates[0]
+    intent = analyze_historical_intent(disc, cand)
+    res = run_changed_tests_sandboxed(
+        disc, cand, "app.py", "f", intent_record=intent, sandbox=OsSandbox(),
+        materialize_fn=_materialize_tree,
+    )
+    assert res is not None
+    assert res["validated"] is False
+    assert res["old_outcome"] == "collection_error"
+
+
+def test_c10_changed_fixture_and_data_are_staged_consistently(tmp_path: Path) -> None:
+    import subprocess as sp
+
+    from tracelens.history_intel.bug_discovery import discover_historical_fix_candidates
+    from tracelens.history_intel.fix_validator import _materialize_tree
+    from tracelens.history_intel.intent_analyzer import analyze_historical_intent
+    from tracelens.history_intel.test_diff_validator import run_changed_tests_sandboxed
+    from tracelens.sandbox import OsSandbox
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "t@t")
+    _git(repo, "config", "user.name", "T")
+    (repo / "app.py").write_text("def val(x):\n    return x\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "conftest.py").write_text(
+        "import pathlib, pytest\n@pytest.fixture\ndef expected():\n    return int(pathlib.Path(__file__).with_name('data').joinpath('expected.txt').read_text())\n",
+        encoding="utf-8",
+    )
+    (repo / "tests" / "test_app.py").write_text("def test_val(expected):\n    from app import val\n    assert val(10) == 10\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-m", "init"], check=True, capture_output=True)
+    (repo / "app.py").write_text("def val(x):\n    return x + 1\n", encoding="utf-8")
+    (repo / "tests" / "data").mkdir(exist_ok=True)
+    (repo / "tests" / "data" / "expected.txt").write_text("11\n", encoding="utf-8")
+    (repo / "tests" / "conftest.py").write_text(
+        "import pathlib, pytest\n@pytest.fixture\ndef expected():\n    return int(pathlib.Path(__file__).with_name('data').joinpath('expected.txt').read_text())\n",
+        encoding="utf-8",
+    )
+    (repo / "tests" / "test_app.py").write_text("def test_val(expected):\n    from app import val\n    assert val(10) == expected\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-m", "fix: val adds one"], check=True, capture_output=True)
+    disc = discover_historical_fix_candidates(str(repo), base_rev="HEAD~1", head_rev="HEAD")
+    cand = disc.candidates[0]
+    intent = analyze_historical_intent(disc, cand)
+    res = run_changed_tests_sandboxed(
+        disc, cand, "app.py", "val", intent_record=intent, sandbox=OsSandbox(),
+        materialize_fn=_materialize_tree,
+    )
+    assert res is not None
+    assert res["old_outcome"] == "assertion_failure"
+    assert res["new_outcome"] == "pass"
+    assert res["validated"] is True
