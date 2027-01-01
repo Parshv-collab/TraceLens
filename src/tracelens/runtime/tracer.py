@@ -694,8 +694,42 @@ def run_traced(
                     *(args or []),
                 ]
             if interactive:
-                process = subprocess.run(cmd, cwd=root, env=environment)
-                exit_status = process.returncode
+                preexec = make_posix_rlimit_preexec(lim)
+                process = subprocess.Popen(
+                    cmd,
+                    cwd=root,
+                    env=environment,
+                    start_new_session=True,
+                    preexec_fn=preexec,
+                )
+                try:
+                    try:
+                        exit_status = process.wait(timeout=lim.timeout_s)
+                    except subprocess.TimeoutExpired:
+                        timed_out = True
+                        missing_event_reasons.append("timed_out")
+                        try:
+                            os.killpg(process.pid, signal.SIGTERM)
+                        except OSError:
+                            process.terminate()
+                        try:
+                            process.wait(timeout=0.5)
+                        except subprocess.TimeoutExpired:
+                            try:
+                                os.killpg(process.pid, signal.SIGKILL)
+                            except OSError:
+                                process.kill()
+                            try:
+                                process.wait(timeout=0.5)
+                            except subprocess.TimeoutExpired:
+                                pass
+                        exit_status = process.returncode if process.returncode is not None else -1
+                except KeyboardInterrupt:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except OSError:
+                        process.kill()
+                    raise
                 missing_event_reasons.append("interactive_tty_unhashed_stdio")
             else:
                 preexec = make_posix_rlimit_preexec(lim)

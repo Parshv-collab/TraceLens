@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -19,8 +20,9 @@ from tracelens.history_intel.fix_validator import HistoricalFixVerdict, validate
 from tracelens.investigate import run_investigation
 from tracelens.investigation.reproducer import _build_repro_script
 from tracelens.runtime.history import save_run
+from tracelens.runtime.tracer import run_traced
 from tracelens.sandbox import OsSandbox
-from tracelens.security import ExecutionPolicy, RedactionPolicy
+from tracelens.security import ExecutionPolicy, RedactionPolicy, ResourceLimits
 from tracelens.semantic.cfg_compare import compare_functions_cfg
 from tracelens.semantic.diff_runner import _decode_worker_verdict, compare_callables_sandboxed
 from tracelens.semantic.engine import compare_expressions
@@ -444,3 +446,13 @@ def test_c08_unrelated_explicit_raise_does_not_change_message_policy() -> None:
         'def g() -> None:\n    raise ValueError("old")\n',
         'def g() -> None:\n    raise ValueError("new")\n',
     ).status == VerdictStatus.DIFFERENT
+
+
+def test_c11_interactive_tracing_enforces_timeout(tmp_path: Path) -> None:
+    (tmp_path / "entry.py").write_text("import time\ntime.sleep(3)\n", encoding="utf-8")
+    t0 = time.monotonic()
+    rec = run_traced(
+        str(tmp_path), entry="entry.py", limits=ResourceLimits(timeout_s=0.4), interactive=True
+    )
+    assert (time.monotonic() - t0) < 2.0
+    assert rec.timed_out is True
