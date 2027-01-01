@@ -456,3 +456,188 @@ def test_c11_interactive_tracing_enforces_timeout(tmp_path: Path) -> None:
     )
     assert (time.monotonic() - t0) < 2.0
     assert rec.timed_out is True
+
+
+def test_b01_stage6c_appmap_collection_errors_are_not_tp() -> None:
+    import json
+    from pathlib import Path
+
+    base = Path("docs/validation/artifacts_stage6c")
+    results = json.loads((base / "stage6c_results.json").read_text(encoding="utf-8"))
+    records = {r["case_id"]: r for r in results["records"]["AppMap"]}
+    for cid in ("C6-01", "C6-06"):
+        raw = (base / "raw_runs/appmap" / f"{cid}.txt").read_text(encoding="utf-8")
+        assert "ModuleNotFoundError" in raw
+        assert records[cid]["predicted_positive"] is False
+        assert records[cid]["status"] == "error"
+        assert records[cid]["applicable"] is False
+        assert records[cid]["core_evidence_fields"] == []
+
+
+def test_b01_appmap_collection_error_classifier() -> None:
+    from benchmarks.stage6b.adapters import _pytest_collection_error
+
+    assert _pytest_collection_error("1 error during collection\nModuleNotFoundError: No module named 'pretend'", 2)
+    assert _pytest_collection_error("ERROR collecting tests/test_x.py", 1)
+    assert not _pytest_collection_error("1 failed\nAssertionError: expected 1", 1)
+    assert not _pytest_collection_error("", 0)
+
+
+def test_b02_tracelens_unknown_with_graph_gets_only_explanation() -> None:
+    from benchmarks.stage6b.adapters import _score_tl_core
+
+    inv = {
+        "nodes": [{"id": "n1"}],
+        "edges": [{"src": "n1", "dst": "n2"}],
+        "reproducers": [{"script": "print(1)"}],
+        "historical_validations": [
+            {
+                "classification": "UNVERIFIED_HISTORICAL_FIX",
+                "contract_violated": False,
+                "reproducer_inputs": {"x": 1},
+                "pre_fix_observations": [{"executed": True}],
+                "post_fix_observations": [{"executed": True}],
+                "evidence_summary": "unverified",
+            }
+        ],
+    }
+    assert _score_tl_core(inv, {"status": "UNKNOWN", "reason": "no verdict"}) == ("explanation",)
+    assert _score_tl_core(inv, {"status": "UNSUPPORTED", "reason": "unsupported"}) == ("explanation",)
+    assert _score_tl_core({"nodes": [{"id": "n1"}]}, {"status": "DIFFERENT", "reason": "diff"}) == (
+        "execution_path",
+        "explanation",
+    )
+
+
+def test_b03_unverified_historical_intent_is_not_regression(monkeypatch) -> None:
+    from benchmarks.stage6b import adapters
+    from benchmarks.stage6b.models import DatasetSplit, GroundTruthLabel, Stage6BCase
+
+    case = Stage6BCase(
+        case_id="C6-06", repo_name="packaging", repo_url="u", fix_sha="f", parent_sha="p",
+        split=DatasetSplit.HELD_OUT, title="t", ground_truth=GroundTruthLabel.CONFIRMED_REGRESSION,
+        ground_truth_evidence="e", target_file="src/packaging/specifiers.py", target_func="__eq__",
+        module_name="packaging.specifiers", is_method=True,
+    )
+    inv_d = {
+        "semantic_verdicts": [{"status": "UNSUPPORTED", "reason": "Method call unsupported"}],
+        "historical_validations": [
+            {
+                "classification": "UNVERIFIED_HISTORICAL_FIX",
+                "contract_violated": False,
+                "intent_kind": "DOCUMENTED_INTENT",
+                "reproducer_inputs": {"other": "a"},
+                "pre_fix_observations": [{"executed": True}],
+                "post_fix_observations": [{"executed": True}],
+                "evidence_summary": "diverged but no contract violated",
+            }
+        ],
+        "reproducers": [],
+        "nodes": [{"id": "n"}],
+        "edges": [],
+    }
+
+    class _Inv:
+        def to_dict(self):
+            return inv_d
+
+    monkeypatch.setattr(adapters, "run_investigation", lambda *a, **k: _Inv())
+    rec = adapters.run_tracelens_case(case, cache_root=Path("/nonexistent"))
+    assert rec.status != "regression"
+    assert rec.predicted_positive is False
+    assert rec.reproducer_valid is not True
+    assert rec.core_evidence_fields == ("explanation",)
+    assert rec.metadata["historical_classification"] == "UNVERIFIED_HISTORICAL_FIX"
+    assert rec.metadata["v_status"] == "UNSUPPORTED"
+
+
+def test_b04_scoring_excludes_error_timeout_unsupported_not_evaluated() -> None:
+    from benchmarks.stage6b.models import DatasetSplit, GroundTruthLabel, Stage6BCase, ToolRunRecord
+    from benchmarks.stage6b.scoring import compute_metrics
+
+    def _case(cid: str, gt: GroundTruthLabel) -> Stage6BCase:
+        return Stage6BCase(
+            case_id=cid, repo_name="r", repo_url="u", fix_sha="f", parent_sha="p",
+            split=DatasetSplit.HELD_OUT, title=cid, ground_truth=gt,
+            ground_truth_evidence="e", target_file="f.py", target_func="f", module_name="m",
+        )
+
+    case_neg = _case("N1", GroundTruthLabel.EQUIVALENT)
+    base = dict(
+        tool_name="CrossHair", tool_version="1", case_id="N1", split="held_out",
+        predicted_positive=False, witness=None, reproducer_valid=None,
+        core_evidence_fields=("explanation",), core_evidence_completeness=1 / 6,
+        extended_fields=(), runtime_s=0.1, peak_memory_kb=0.0,
+    )
+    records = [
+        ToolRunRecord(status="error", applicable=True, **base),
+        ToolRunRecord(status="timeout", applicable=True, timed_out=True, **base),
+        ToolRunRecord(status="unsupported", applicable=False, **base),
+        ToolRunRecord(status="not_evaluated", applicable=False, **base),
+    ]
+    m = compute_metrics([case_neg], records)
+    assert m.applicable_cases == 0
+    assert m.tn == 0 and m.fp == 0
+    assert m.precision == 0.0 and m.f1 == 0.0
+
+    # A real prediction still scores normally.
+    rec_ok = ToolRunRecord(status="equivalent", applicable=True, **base)
+    m2 = compute_metrics([case_neg], [rec_ok])
+    assert m2.applicable_cases == 1 and m2.tn == 1 and m2.precision == 0.0
+
+
+def test_b06_pynguin_missing_binary_is_not_evaluated() -> None:
+    from benchmarks.stage6b.adapters import run_pynguin_case
+    from benchmarks.stage6b.models import DatasetSplit, GroundTruthLabel, Stage6BCase
+
+    case = Stage6BCase(
+        case_id="C6-01", repo_name="packaging", repo_url="u", fix_sha="f", parent_sha="p",
+        split=DatasetSplit.HELD_OUT, title="t", ground_truth=GroundTruthLabel.CONFIRMED_REGRESSION,
+        ground_truth_evidence="e", target_file="f.py", target_func="f", module_name="m",
+    )
+    rec = run_pynguin_case(case, pynguin_bin="/nonexistent/pynguin")
+    assert rec.status == "not_evaluated"
+    assert rec.applicable is False
+    assert rec.predicted_positive is False
+    assert rec.core_evidence_fields == ()
+
+
+def test_b07_ensure_oss_repo_rejects_wrong_origin(tmp_path: Path) -> None:
+    import subprocess as sp
+
+    from benchmarks.stage6b.dataset import ensure_oss_repo
+
+    src = tmp_path / "src_repo"
+    src.mkdir()
+    _git(src, "init")
+    (src / "a.txt").write_text("x", encoding="utf-8")
+    _git(src, "add", ".")
+    sp.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-m", "init"], check=True, capture_output=True)
+    cache = tmp_path / "cache"
+    repo = ensure_oss_repo("demo", str(src), cache_root=cache)
+    assert (repo / ".git").is_dir()
+    sp.run(["git", "-C", str(repo), "remote", "set-url", "origin", str(tmp_path / "other")], check=True, capture_output=True)
+    try:
+        ensure_oss_repo("demo", str(src), cache_root=cache)
+    except RuntimeError as exc:
+        assert "origin" in str(exc)
+    else:
+        raise AssertionError("wrong cache origin was accepted")
+
+
+def test_b07_diff_repo_cache_rebuilds_on_tampered_marker(tmp_path: Path) -> None:
+    from benchmarks.stage6c.dataset import _materialize_diff_repo
+
+    cache = tmp_path / "cache"
+    old = {"calc.py": "def f():\n    return 1\n"}
+    new = {"calc.py": "def f():\n    return 2\n"}
+    tests = {"test_calc.py": "from calc import f\ndef test_f():\n    assert f() == 2\n"}
+    repo, parent, head = _materialize_diff_repo(cache, "demo_diff", old, new, tests)
+    assert parent != head
+    marker = repo / ".tracelens_diff_manifest"
+    assert marker.is_file()
+    marker.write_text("tampered\n", encoding="utf-8")
+    repo2, parent2, head2 = _materialize_diff_repo(cache, "demo_diff", old, new, tests)
+    assert repo2 == repo
+    assert marker.read_text(encoding="utf-8").strip() != "tampered"
+    assert parent2 != head2

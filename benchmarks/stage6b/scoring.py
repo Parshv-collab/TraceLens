@@ -30,7 +30,13 @@ def compute_metrics(
 ) -> ComparatorMetrics:
     """Compute confusion matrix, F1, actionable yield, and equalized evidence completeness."""
     case_map = {c.case_id: c for c in cases}
-    applicable = [r for r in records if r.applicable]
+    # Error/timeout/unsupported/not-evaluated runs are excluded from the confusion matrix
+    # rather than being counted as correct rejections (true negatives).
+    excluded_statuses = {"error", "timeout", "unsupported", "not_evaluated"}
+    applicable = [
+        r for r in records
+        if r.applicable and not r.timed_out and r.status not in excluded_statuses
+    ]
     tp = fp = fn = tn = 0
     actionable_yield = 0
     false_equiv = 0
@@ -54,11 +60,13 @@ def compute_metrics(
             else:
                 tn += 1
 
-    prec = tp / (tp + fp) if (tp + fp) > 0 else (1.0 if tp == 0 and fp == 0 else 0.0)
+    evaluated = bool(applicable)
+    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     rec_val = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    f1 = (2 * prec * rec_val / (prec + rec_val)) if (prec + rec_val) > 0 else 0.0
+    f1 = (2 * prec * rec_val / (prec + rec_val)) if evaluated and (prec + rec_val) > 0 else 0.0
 
     repro_checked = [r for r in applicable if r.reproducer_valid is not None]
+    # n_app counts only records with an evaluable prediction; excluded records are separate.
     repro_rate = (
         sum(1 for r in repro_checked if r.reproducer_valid) / len(repro_checked)
         if repro_checked
@@ -106,9 +114,14 @@ def compute_matched_comparison(
     cmp_records: list[ToolRunRecord],
 ) -> dict[str, Any]:
     """Compare TraceLens vs a competitor on the exact subset where both are applicable."""
+    excluded_statuses = {"error", "timeout", "unsupported", "not_evaluated"}
+
+    def _evaluable(rec: ToolRunRecord) -> bool:
+        return rec.applicable and not rec.timed_out and rec.status not in excluded_statuses
+
     tl_map = {r.case_id: r for r in tl_records}
     cmp_map = {r.case_id: r for r in cmp_records}
-    shared_ids = [c.case_id for c in cases if tl_map[c.case_id].applicable and cmp_map[c.case_id].applicable]
+    shared_ids = [c.case_id for c in cases if _evaluable(tl_map[c.case_id]) and _evaluable(cmp_map[c.case_id])]
     shared_cases = [c for c in cases if c.case_id in shared_ids]
     tl_m = compute_metrics(shared_cases, [tl_map[i] for i in shared_ids])
     cmp_m = compute_metrics(shared_cases, [cmp_map[i] for i in shared_ids])

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,19 +14,51 @@ from typing import Any
 from benchmarks.stage6b.dataset import ensure_oss_repo
 from benchmarks.stage6b.models import DatasetSplit, GroundTruthLabel, Stage6BCase
 
-STAGE6C_CACHE_ROOT = Path("/tmp/stage6c_oss")
+STAGE6C_CACHE_ROOT = Path(os.environ.get("TRACELENS_STAGE6C_CACHE_ROOT", "/tmp/stage6c_oss"))
 
 
 def _rev_parse(repo_dir: Path, rev: str) -> str:
     return subprocess.check_output(["git", "-C", str(repo_dir), "rev-parse", rev], text=True).strip()
 
 
+def _diff_manifest_hash(
+    old_files: dict[str, str], new_files: dict[str, str], test_files: dict[str, str]
+) -> str:
+    h = hashlib.sha256()
+    for label, files in (("old", old_files), ("new", new_files), ("test", test_files)):
+        for rel in sorted(files):
+            h.update(label.encode())
+            h.update(b"\0")
+            h.update(rel.encode())
+            h.update(b"\0")
+            h.update(files[rel].encode())
+            h.update(b"\0")
+    return h.hexdigest()
+
+
 def _materialize_diff_repo(
     cache_root: Path, repo_name: str, old_files: dict[str, str], new_files: dict[str, str], test_files: dict[str, str],
 ) -> tuple[Path, str, str]:
     repo_dir = cache_root / repo_name
-    if (repo_dir / ".git").is_dir():
-        return repo_dir, _rev_parse(repo_dir, "HEAD~1"), _rev_parse(repo_dir, "HEAD")
+    marker = repo_dir / ".tracelens_diff_manifest"
+    expected = _diff_manifest_hash(old_files, new_files, test_files)
+    if (repo_dir / ".git").is_dir() and marker.is_file() and marker.read_text(encoding="utf-8").strip() == expected:
+        try:
+            old_sha = _rev_parse(repo_dir, "HEAD~1")
+            new_sha = _rev_parse(repo_dir, "HEAD")
+            old_subject = subprocess.check_output(
+                ["git", "-C", str(repo_dir), "log", "-1", "--format=%s", old_sha], text=True
+            ).strip()
+            new_subject = subprocess.check_output(
+                ["git", "-C", str(repo_dir), "log", "-1", "--format=%s", new_sha], text=True
+            ).strip()
+            if old_sha != new_sha and old_subject == "v1: baseline" and new_subject.startswith("v2: candidate change"):
+                return repo_dir, old_sha, new_sha
+        except subprocess.CalledProcessError:
+            pass
+    # Missing, stale or tampered synthetic cache: rebuild from the pinned sources.
+    if repo_dir.exists():
+        shutil.rmtree(repo_dir)
     repo_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "-C", str(repo_dir), "init", "-b", "main"], check=True, capture_output=True)
     subprocess.run(["git", "-C", str(repo_dir), "config", "user.email", "bench@tracelens.local"], check=True, capture_output=True)
@@ -38,6 +73,8 @@ def _materialize_diff_repo(
         p = repo_dir / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo_dir), "add", "."], check=True, capture_output=True)
+    marker.write_text(expected + "\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(repo_dir), "add", "."], check=True, capture_output=True)
     subprocess.run(["git", "-C", str(repo_dir), "commit", "--allow-empty", "-m", "v2: candidate change"], check=True, capture_output=True)
     return repo_dir, _rev_parse(repo_dir, "HEAD~1"), _rev_parse(repo_dir, "HEAD")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,14 +11,36 @@ from typing import Any
 
 from benchmarks.stage6b.models import DatasetSplit, GroundTruthLabel, Stage6BCase
 
-OSS_CACHE_ROOT = Path("/tmp/stage6b_oss")
+OSS_CACHE_ROOT = Path(os.environ.get("TRACELENS_STAGE6B_CACHE_ROOT", "/tmp/stage6b_oss"))
+
+
+def _git_origin_url(repo_dir: Path) -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(repo_dir), "remote", "get-url", "origin"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
 
 
 def ensure_oss_repo(repo_name: str, repo_url: str, cache_root: Path = OSS_CACHE_ROOT) -> Path:
-    """Return local clone path for an external OSS repo, cloning if absent."""
+    """Return local clone path for an external OSS repo, cloning if absent.
+
+    Existing caches are accepted only when their origin matches ``repo_url``;
+    a wrong or corrupt cache entry fails instead of silently changing the dataset.
+    """
     repo_dir = cache_root / repo_name
     if (repo_dir / ".git").is_dir():
+        origin = _git_origin_url(repo_dir)
+        if origin.rstrip("/") != repo_url.rstrip("/"):
+            raise RuntimeError(
+                f"Cache repo {repo_dir} has origin {origin!r}, expected {repo_url!r}"
+            )
         return repo_dir
+    if repo_dir.exists():
+        raise RuntimeError(f"Cache path {repo_dir} exists but is not a git repository")
     cache_root.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["git", "clone", "--quiet", repo_url, str(repo_dir)],

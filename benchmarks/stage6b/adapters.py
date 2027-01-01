@@ -48,22 +48,47 @@ def _remove_worktree(repo_dir: Path, dest: Path) -> None:
 
 
 def _score_tl_core(inv_d: dict[str, Any], chosen: dict[str, Any] | None) -> tuple[str, ...]:
-    present: list[str] = []
+    presented: set[str] = set()
+    status = str((chosen or {}).get("status") or "UNKNOWN").upper()
     hv = (inv_d.get("historical_validations") or [{}])[0] if inv_d.get("historical_validations") else {}
-    if (chosen and chosen.get("verified_witness") is not None) or hv.get("reproducer_inputs") is not None:
-        present.append("concrete_input")
+    hist_cls = str(hv.get("classification") or "")
+    hist_established = (
+        hist_cls in ("VALIDATED_HISTORICAL_FIX", "PARTIALLY_VALIDATED")
+        and bool(hv.get("contract_violated"))
+    )
     ro = (chosen or {}).get("replay_outcome") or {}
-    if ro.get("old_value_repr") is not None or ro.get("old_exception") is not None or hv.get("pre_fix_observations"):
-        present.append("before_observation")
-    if ro.get("new_value_repr") is not None or ro.get("new_exception") is not None or hv.get("post_fix_observations"):
-        present.append("after_observation")
-    if inv_d.get("nodes") or inv_d.get("edges"):
-        present.append("execution_path")
-    if (chosen and chosen.get("reason")) or hv.get("evidence_summary"):
-        present.append("explanation")
-    if inv_d.get("reproducers") or hv.get("repro_script"):
-        present.append("reproduction_instructions")
-    return tuple(f for f in CORE_EVIDENCE_FIELDS if f in present)
+    if status == "DIFFERENT":
+        if (chosen or {}).get("verified_witness") is not None:
+            presented.add("concrete_input")
+        if ro.get("old_value_repr") is not None or ro.get("old_exception") is not None:
+            presented.add("before_observation")
+        if ro.get("new_value_repr") is not None or ro.get("new_exception") is not None:
+            presented.add("after_observation")
+        if (chosen or {}).get("reason"):
+            presented.add("explanation")
+        if inv_d.get("reproducers"):
+            presented.add("reproduction_instructions")
+    elif hist_established:
+        if hv.get("reproducer_inputs") is not None:
+            presented.add("concrete_input")
+        if any(o.get("executed") for o in (hv.get("pre_fix_observations") or ())):
+            presented.add("before_observation")
+        if any(o.get("executed") for o in (hv.get("post_fix_observations") or ())):
+            presented.add("after_observation")
+        if hv.get("evidence_summary"):
+            presented.add("explanation")
+        if hv.get("repro_script"):
+            presented.add("reproduction_instructions")
+    elif status == "EQUIVALENT":
+        if (chosen or {}).get("reason"):
+            presented.add("explanation")
+    else:
+        # UNKNOWN/UNSUPPORTED/ERROR do not establish observed evidence beyond a reason.
+        if (chosen or {}).get("reason"):
+            presented.add("explanation")
+    if status in ("DIFFERENT", "EQUIVALENT") and (inv_d.get("nodes") or inv_d.get("edges")):
+        presented.add("execution_path")
+    return tuple(f for f in CORE_EVIDENCE_FIELDS if f in presented)
 
 
 def _score_tl_extended(inv_d: dict[str, Any]) -> tuple[str, ...]:
@@ -136,12 +161,18 @@ def run_tracelens_case(
         if witness is None and hist_vals and hist_vals[0].get("reproducer_inputs") is not None:
             witness = hist_vals[0].get("reproducer_inputs")
 
-        hist_intent = ((hist_vals[0].get("intent_record") or {}).get("intent_kind") if hist_vals else None)
+        hist_established = (
+            hist_cls in ("VALIDATED_HISTORICAL_FIX", "PARTIALLY_VALIDATED")
+            and bool(hist_vals and hist_vals[0].get("contract_violated"))
+        )
+        hist_executed = bool(
+            hist_vals
+            and any(o.get("executed") for o in (hist_vals[0].get("pre_fix_observations") or ()))
+            and any(o.get("executed") for o in (hist_vals[0].get("post_fix_observations") or ()))
+        )
         if v_status == "DIFFERENT" and witness is not None:
             status, pred_pos = "regression", True
-        elif hist_cls in ("VALIDATED_HISTORICAL_FIX", "PARTIALLY_VALIDATED") and witness is not None:
-            status, pred_pos = "regression", True
-        elif hist_cls == "UNVERIFIED_HISTORICAL_FIX" and witness is not None and hist_intent == "DOCUMENTED_INTENT":
+        elif hist_established and witness is not None:
             status, pred_pos = "regression", True
         elif v_status == "EQUIVALENT":
             status, pred_pos = "equivalent", False
@@ -156,8 +187,10 @@ def run_tracelens_case(
             ver = reps[0].get("verification") or {}
             if ver.get("executed"):
                 repro_ok = bool(ver.get("demonstrated_difference"))
-        elif pred_pos and witness is not None:
-            repro_ok = True
+            elif pred_pos:
+                repro_ok = False
+        elif pred_pos:
+            repro_ok = bool(hist_established and hist_executed and witness is not None)
 
         core_ev = _score_tl_core(inv_d, chosen)
         ext_ev = _score_tl_extended(inv_d)
@@ -219,12 +252,23 @@ def find_crosshair_bin() -> str | None:
 
 
 def find_appmap_python() -> str | None:
-    c = "/tmp/stage6_appmap_venv/bin/python"
-    return c if Path(c).is_file() else None
+    env = os.environ.get("TRACELENS_APPMAP_PYTHON")
+    if env:
+        return env if Path(env).is_file() else None
+    for c in ("/tmp/stage6_appmap_venv/bin/python", shutil.which("appmap-python")):
+        if c and Path(c).is_file():
+            return str(c)
+    return None
 
 
 def find_pynguin_bin() -> str | None:
-    for c in ("/tmp/stage6_pynguin_venv/bin/pynguin", shutil.which("pynguin")):
+    env = os.environ.get("TRACELENS_PYNGUIN_BIN")
+    candidates: tuple[str | None, ...]
+    if env:
+        candidates = (env,)
+    else:
+        candidates = ("/tmp/stage6_pynguin_venv/bin/pynguin", shutil.which("pynguin"))
+    for c in candidates:
         if c and Path(c).is_file():
             return str(c)
     return None
@@ -247,7 +291,7 @@ def run_crosshair_case(
             tool_version="0.0.104" if ch_bin else "unavailable",
             case_id=av["case_id"],
             split=case.split.value,
-            status="unsupported",
+            status="not_evaluated" if ch_bin is None else "unsupported",
             applicable=False,
             predicted_positive=False,
             witness=None,
@@ -304,17 +348,18 @@ def run_crosshair_case(
                 ev = ("explanation",)
             elif proc.returncode != 0:
                 st, pred = "error", False
-                ev = ("explanation",)
+                ev = ()
             else:
                 st, pred = "unknown", False
                 ev = ("explanation",)
+            scored = st not in ("error", "timed_out", "not_evaluated")
             return ToolRunRecord(
                 tool_name="CrossHair",
                 tool_version="0.0.104",
                 case_id=av["case_id"],
                 split=case.split.value,
                 status=st,
-                applicable=True,
+                applicable=scored,
                 predicted_positive=pred,
                 witness=witness,
                 reproducer_valid=True if diff_found else None,
@@ -336,7 +381,7 @@ def run_crosshair_case(
                 case_id=av["case_id"],
                 split=case.split.value,
                 status="timeout",
-                applicable=True,
+                applicable=False,
                 predicted_positive=False,
                 witness=None,
                 reproducer_valid=None,
@@ -353,6 +398,21 @@ def run_crosshair_case(
             _remove_worktree(repo_dir, new_wt)
 
 
+def _pytest_collection_error(output: str, returncode: int) -> bool:
+    if returncode == 0:
+        return False
+    lowered = output.lower()
+    markers = (
+        "error collecting",
+        "errors during collection",
+        "error during collection",
+        "importerror while loading conftest",
+        "modulenotfounderror",
+        "no module named",
+    )
+    return any(marker in lowered for marker in markers)
+
+
 def run_appmap_case(
     case: Stage6BCase,
     *,
@@ -360,16 +420,16 @@ def run_appmap_case(
     cache_root: Path = OSS_CACHE_ROOT,
     artifact_dir: Path | None = None,
 ) -> ToolRunRecord:
-    """Run AppMap pytest recording on test-bearing OSS repos."""
+    """Differentially run AppMap pytest recording on parent and fix snapshots."""
     av = case.adapter_view()
     py_bin = appmap_python or find_appmap_python()
-    if py_bin is None or not av["test_file"]:
+    if py_bin is None or not Path(py_bin).is_file() or not av["test_file"]:
         return ToolRunRecord(
             tool_name="AppMap",
             tool_version="4.0.0" if py_bin else "unavailable",
             case_id=av["case_id"],
             split=case.split.value,
-            status="unsupported",
+            status="not_evaluated" if py_bin is None else "unsupported",
             applicable=False,
             predicted_positive=False,
             witness=None,
@@ -384,9 +444,12 @@ def run_appmap_case(
     repo_dir = cache_root / av["repo_name"]
     t0 = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix=f"am_s6b_{av['case_id']}_") as td:
-        wt = Path(td) / "wt"
-        _extract_worktree(repo_dir, av["head_rev"], wt)
-        try:
+        wt_old = Path(td) / "wt_old"
+        wt_new = Path(td) / "wt_new"
+        _extract_worktree(repo_dir, av["base_rev"], wt_old)
+        _extract_worktree(repo_dir, av["head_rev"], wt_new)
+
+        def _run_side(wt: Path) -> tuple[int, list[Path], str]:
             pkg = av["module_name"].split(".")[0]
             (wt / "appmap.yml").write_text(f"name: {av['case_id']}\npackages:\n  - path: {pkg}\n", encoding="utf-8")
             env = {**os.environ, "APPMAP": "true", "PYTHONPATH": str(wt / "src") if (wt / "src").is_dir() else str(wt)}
@@ -398,36 +461,64 @@ def run_appmap_case(
                 text=True,
                 timeout=25,
             )
+            map_dir = wt / "tmp" / "appmap" / "pytest"
+            maps = list(map_dir.glob("*.appmap.json")) if map_dir.is_dir() else []
+            return proc.returncode, maps, (proc.stdout + "\n" + proc.stderr).strip()
+
+        try:
+            old_rc, old_maps, old_out = _run_side(wt_old)
+            new_rc, new_maps, new_out = _run_side(wt_new)
             rt = time.perf_counter() - t0
-            maps = list((wt / "tmp" / "appmap" / "pytest").glob("*.appmap.json")) if (wt / "tmp" / "appmap" / "pytest").is_dir() else []
-            out = (proc.stdout + "\n" + proc.stderr).strip() + f"\nappmap_files={len(maps)}"
+            out = (
+                f"parent_rc={old_rc}\n{old_out}\n---\n"
+                f"head_rc={new_rc}\n{new_out}\nappmap_files={len(new_maps)}"
+            )
             raw_path = _save_raw(artifact_dir, "appmap", av["case_id"], out)
-            ev = ["reproduction_instructions"]
-            if maps:
-                ev.append("execution_path")
-            if proc.returncode != 0:
-                ev.append("after_observation")
-            # AppMap records head_rev test execution; it does not auto-diff parent vs fix commits.
-            st = "unknown" if proc.returncode == 0 else "regression"
-            pred = proc.returncode != 0
+            collection_error = _pytest_collection_error(old_out, old_rc) or _pytest_collection_error(new_out, new_rc)
+            ev_set: set[str] = set()
+            if collection_error:
+                st, pred, applicable = "error", False, False
+                error_detail = "pytest collection/import error on parent or fix snapshot"
+            elif new_rc != 0 and old_rc == 0:
+                st, pred, applicable = "regression", True, True
+                ev_set.update(("reproduction_instructions", "before_observation", "after_observation"))
+                if new_maps:
+                    ev_set.add("execution_path")
+                error_detail = ""
+            elif new_rc == 0 and old_rc == 0:
+                st, pred, applicable = "equivalent", False, True
+                ev_set.add("explanation")
+                error_detail = ""
+            else:
+                st, pred, applicable = "unknown", False, True
+                ev_set.add("explanation")
+                error_detail = ""
+            ev = tuple(f for f in CORE_EVIDENCE_FIELDS if f in ev_set)
             return ToolRunRecord(
                 tool_name="AppMap",
                 tool_version="4.0.0",
                 case_id=av["case_id"],
                 split=case.split.value,
                 status=st,
-                applicable=True,
+                applicable=applicable,
                 predicted_positive=pred,
                 witness=None,
                 reproducer_valid=None,
-                core_evidence_fields=tuple(ev),
+                core_evidence_fields=ev,
                 core_evidence_completeness=len(ev) / len(CORE_EVIDENCE_FIELDS),
                 extended_fields=(),
                 runtime_s=rt,
                 peak_memory_kb=0.0,
-                exit_code=proc.returncode,
+                exit_code=new_rc,
                 raw_artifact_path=raw_path,
-                metadata={"appmap_recordings": len(maps)},
+                error_detail=error_detail,
+                metadata={
+                    "appmap_recordings": len(new_maps),
+                    "parent_recordings": len(old_maps),
+                    "parent_returncode": old_rc,
+                    "head_returncode": new_rc,
+                    "collection_error": collection_error,
+                },
             )
         except subprocess.TimeoutExpired:
             rt = time.perf_counter() - t0
@@ -438,7 +529,7 @@ def run_appmap_case(
                 case_id=av["case_id"],
                 split=case.split.value,
                 status="timeout",
-                applicable=True,
+                applicable=False,
                 predicted_positive=False,
                 witness=None,
                 reproducer_valid=None,
@@ -451,7 +542,8 @@ def run_appmap_case(
                 raw_artifact_path=raw_path,
             )
         finally:
-            _remove_worktree(repo_dir, wt)
+            _remove_worktree(repo_dir, wt_old)
+            _remove_worktree(repo_dir, wt_new)
 
 
 def run_pynguin_case(
@@ -464,13 +556,13 @@ def run_pynguin_case(
     """Run Pynguin test generation on head_rev and cross-check generated tests on parent_rev."""
     av = case.adapter_view()
     pg_bin = pynguin_bin or find_pynguin_bin()
-    if pg_bin is None:
+    if pg_bin is None or not Path(pg_bin).is_file():
         return ToolRunRecord(
             tool_name="Pynguin",
             tool_version="unavailable",
             case_id=av["case_id"],
             split=case.split.value,
-            status="unsupported",
+            status="not_evaluated",
             applicable=False,
             predicted_positive=False,
             witness=None,
@@ -565,7 +657,7 @@ def run_pynguin_case(
                 case_id=av["case_id"],
                 split=case.split.value,
                 status="timeout",
-                applicable=True,
+                applicable=False,
                 predicted_positive=False,
                 witness=None,
                 reproducer_valid=None,
