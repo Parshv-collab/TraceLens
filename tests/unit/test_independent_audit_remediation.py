@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from tracelens.contracts import DomainAssumption, VerdictStatus
 from tracelens.investigate import run_investigation
 from tracelens.investigation.reproducer import _build_repro_script
+from tracelens.sandbox import OsSandbox
 from tracelens.security import ExecutionPolicy
+from tracelens.semantic.diff_runner import _decode_worker_verdict, compare_callables_sandboxed
 
 
 def _git(root: Path, *args: str) -> str:
@@ -177,3 +180,50 @@ def test_c05_exception_reproducer_checks_message(tmp_path: Path, monkeypatch: py
     exec(compile(wrong_script, "<exc-repro-wrong>", "exec"), ns2)
     with pytest.raises(AssertionError):
         ns2["test_minimal_repro"]()
+
+
+def test_c13_tier2_raising_property_and_printing_constructors() -> None:
+    sb = OsSandbox()
+    if not sb.is_available():
+        pytest.skip("Bubblewrap (bwrap) unavailable on this host")
+    old = (
+        "class Box:\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        raise ValueError('old')\n"
+    )
+    new = (
+        "class Box:\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        return 2\n"
+    )
+    assert compare_callables_sandboxed(old, new, func_name="Box.val", sandbox=sb).status == VerdictStatus.DIFFERENT
+
+    old_print = (
+        "class Box:\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        print('noisy')\n"
+        "        return 1\n"
+    )
+    assert compare_callables_sandboxed(old_print, new, func_name="Box.val", sandbox=sb).status == VerdictStatus.DIFFERENT
+
+    old_init = (
+        "class A:\n"
+        "    def __init__(self):\n"
+        "        print('init')\n"
+        "        self.x = 1\n"
+        "    def m(self):\n"
+        "        return self.x\n"
+    )
+    new_init = old_init.replace("self.x = 1", "self.x = 2")
+    assert compare_callables_sandboxed(old_init, new_init, func_name="A.m", sandbox=sb).status == VerdictStatus.DIFFERENT
+
+
+def test_c13_malformed_worker_output_is_controlled() -> None:
+    verdict = _decode_worker_verdict(
+        "def f(x):\n    return x\n", "def f(x):\n    return x + 1\n", DomainAssumption(),
+        "not json at all", [{"inputs": {"x": 1}}],
+    )
+    assert verdict.status == VerdictStatus.UNSUPPORTED

@@ -36,7 +36,7 @@ try:
             sys.path.insert(0, '/sandbox/snap')
             import mod_old, mod_new
 except BaseException as imp_exc:
-    print(json.dumps({'error': f'Module import failed in isolated snapshot: {type(imp_exc).__name__}: {imp_exc}'}))
+    print('__TRACELENS_RESULT__' + json.dumps({'error': f'Module import failed in isolated snapshot: {type(imp_exc).__name__}: {imp_exc}'}))
     sys.exit(0)
 
 class _TLStrProxy:
@@ -79,25 +79,25 @@ def _val_tok(v):
     return [type(v).__qualname__, re.sub(r'0x[0-9a-fA-F]+', '0xADDR', repr(v))]
 
 def _invoke_once(mod, pos_names, kwonly_names, sample):
-    fn = _resolve(mod)
-    if fn is None:
-        return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'Callable {fname} not found', 'exc': f'AttributeError: Callable {fname} not found', 'stdout': '', 'stderr': ''}
-    pos_args = [_decode_probe_val(copy.deepcopy(sample[p])) for p in pos_names if p in sample]
-    kw_args = {k: _decode_probe_val(copy.deepcopy(sample[k])) for k in kwonly_names if k in sample}
     ob, eb = io.StringIO(), io.StringIO()
     try:
-        if kind == 'property_zero_arg':
-            res = fn
-            if inspect.iscoroutine(res):
-                res = asyncio.run(res)
-            return {'ok': True, 'repr': repr(res), 'type': type(res).__name__, 'val_token': _val_tok(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
         with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
-            res = fn(*pos_args, **kw_args)
-            if inspect.iscoroutine(res):
-                res = asyncio.run(res)
-            elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
-                res = list(itertools.islice(res, max_items))
-        return {'ok': True, 'repr': repr(res), 'type': type(res).__name__, 'val_token': _val_tok(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
+            fn = _resolve(mod)
+            if fn is None:
+                return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'Callable {fname} not found', 'exc': f'AttributeError: Callable {fname} not found', 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
+            pos_args = [_decode_probe_val(copy.deepcopy(sample[p])) for p in pos_names if p in sample]
+            kw_args = {k: _decode_probe_val(copy.deepcopy(sample[k])) for k in kwonly_names if k in sample}
+            if kind == 'property_zero_arg':
+                res = fn
+                if inspect.iscoroutine(res):
+                    res = asyncio.run(res)
+            else:
+                res = fn(*pos_args, **kw_args)
+                if inspect.iscoroutine(res):
+                    res = asyncio.run(res)
+                elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
+                    res = list(itertools.islice(res, max_items))
+            return {'ok': True, 'repr': repr(res), 'type': type(res).__name__, 'val_token': _val_tok(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
     except BaseException as exc:
         et, em = type(exc).__qualname__, str(exc)
         return {'ok': False, 'exc_type': et, 'exc_msg': em, 'exc': f'{et}: {em}', 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
@@ -156,7 +156,7 @@ for item in cfg['cases']:
             if len(witnesses) >= max_witnesses:
                 break
 
-print(json.dumps({
+print('__TRACELENS_RESULT__' + json.dumps({
     'diverged': bool(witnesses),
     'witnesses': witnesses,
     'nondet_cases': nondet_cases,
@@ -306,11 +306,38 @@ def _decode_nondet_verdict(
     )
 
 
+def _parse_worker_output(raw_stdout: str) -> dict[str, Any] | None:
+    marker = "__TRACELENS_RESULT__"
+    candidates: list[str] = []
+    if marker in raw_stdout:
+        candidates.append(raw_stdout.rsplit(marker, 1)[1].strip())
+    stripped = raw_stdout.strip()
+    if stripped:
+        candidates.append(stripped)
+    for line in reversed(raw_stdout.splitlines()):
+        if line.strip():
+            candidates.append(line.strip())
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    return None
+
+
 def _decode_worker_verdict(
     src_old: str, src_new: str, dom: DomainAssumption, raw_stdout: str, cases: list[dict[str, Any]],
     *, eff_prof: FunctionEffectProfile | None = None,
 ) -> SemanticVerdict:
-    out = json.loads(raw_stdout.strip())
+    out = _parse_worker_output(raw_stdout)
+    if out is None:
+        return _mk_tier2_verdict(
+            src_old, src_new, dom, VerdictStatus.UNSUPPORTED,
+            "Tier 2 sandbox worker produced malformed JSON output; verdict unavailable.",
+            input_origin=InputOrigin.UNEXECUTABLE,
+        )
     if out.get("error"):
         return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNSUPPORTED, str(out["error"]), input_origin=InputOrigin.UNEXECUTABLE)
     checked = int(out.get("checked", 0))
