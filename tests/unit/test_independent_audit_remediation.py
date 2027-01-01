@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tracelens.contracts import DomainAssumption, VerdictStatus
+from tracelens.contracts import DomainAssumption, ReplayOutcome, SemanticVerdict, VerdictStatus
 from tracelens.history_intel.bug_discovery import discover_historical_fix_candidates
 from tracelens.history_intel.fix_validator import HistoricalFixVerdict, validate_historical_fix
 from tracelens.investigate import run_investigation
@@ -18,6 +18,11 @@ from tracelens.semantic.cfg_compare import compare_functions_cfg
 from tracelens.semantic.diff_runner import _decode_worker_verdict, compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.semantic.replay import replay_function_in_subprocess
+from tracelens.synthesis.test_synth import (
+    SynthesizedTest,
+    render_test_file,
+    synthesize_regression_tests_from_verdicts,
+)
 
 
 def _git(root: Path, *args: str) -> str:
@@ -324,3 +329,50 @@ def test_c17_historical_property_fix_is_not_a_typeerror_false_negative(tmp_path:
     assert result.classification != HistoricalFixVerdict.FIX_NOT_CONFIRMED
     for obs in [*result.pre_fix_observations, *result.post_fix_observations]:
         assert "not callable" not in (obs.exception_msg or "")
+
+
+def test_c18_synthesis_property_and_posonly_and_verified_rendering() -> None:
+    old_prop = (
+        "class Box:\n"
+        "    def __init__(self):\n"
+        "        self._v = 1\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        return self._v\n"
+    )
+    new_prop = old_prop.replace("self._v = 1", "self._v = 2")
+    prop_verdict = SemanticVerdict(
+        expr_old=old_prop, expr_new=new_prop, status=VerdictStatus.DIFFERENT, reason="audit",
+        verified_witness={},
+        replay_outcome=ReplayOutcome(inputs={}, diverged=True, old_value_repr="1", new_value_repr="2"),
+    )
+    prop_tests = synthesize_regression_tests_from_verdicts(
+        [prop_verdict], "box", function_name="Box.val", class_name="Box",
+        old_source=old_prop, new_source=new_prop, framework="pytest",
+    )
+    assert all("pytest.raises(TypeError)" not in t.code for t in prop_tests)
+    assert any(t.verified_kills_mutant and "obj.val" in t.code for t in prop_tests)
+
+    old_fn = "def f(x, /):\n    return x\n"
+    new_fn = "def f(x, /):\n    return x + 1\n"
+    fn_verdict = SemanticVerdict(
+        expr_old=old_fn, expr_new=new_fn, status=VerdictStatus.DIFFERENT, reason="audit",
+        verified_witness={"x": 0},
+        replay_outcome=ReplayOutcome(inputs={"x": 0}, diverged=True, old_value_repr="0", new_value_repr="1"),
+    )
+    fn_tests = synthesize_regression_tests_from_verdicts(
+        [fn_verdict], "pos", function_name="f",
+        old_source=old_fn, new_source=new_fn, framework="pytest",
+    )
+    assert all("pytest.raises(TypeError)" not in t.code for t in fn_tests)
+    assert any(t.verified_kills_mutant and "f(0)" in t.code for t in fn_tests)
+    rendered = render_test_file(fn_tests)
+    assert "pytest.raises(TypeError)" not in rendered
+
+    unverified = SynthesizedTest(
+        name="test_unverified", file="x.py", lineno=1, function_name="f", witness={},
+        code="def test_unverified():\n    assert True\n", framework="pytest",
+        verified_passes_original=True, verified_kills_mutant=False,
+    )
+    assert "test_unverified" not in render_test_file([unverified])
+    assert "test_unverified" in render_test_file([unverified], include_unverified=True)

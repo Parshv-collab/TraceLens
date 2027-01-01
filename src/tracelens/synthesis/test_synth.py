@@ -47,9 +47,10 @@ class _CallableSpec:
     params: tuple[str, ...]
     init_params: tuple[str, ...]
     init_all_params: tuple[str, ...]
-    method_kind: str  # "function" | "instance" | "staticmethod" | "classmethod"
+    method_kind: str  # "function" | "instance" | "staticmethod" | "classmethod" | "property"
     lineno: int
     end_lineno: int
+    posonly: tuple[str, ...] = ()
 
     @property
     def qualname(self) -> str:
@@ -91,6 +92,7 @@ def _discover_callables(src: str) -> list[_CallableSpec]:
             if node.args.vararg or node.args.kwarg or node.args.kwonlyargs:
                 continue
             params = tuple(a.arg for a in node.args.posonlyargs + node.args.args)
+            posonly = tuple(a.arg for a in node.args.posonlyargs)
             end_ln = getattr(node, "end_lineno", node.lineno) or node.lineno
             specs.append(
                 _CallableSpec(
@@ -102,6 +104,7 @@ def _discover_callables(src: str) -> list[_CallableSpec]:
                     method_kind="function",
                     lineno=node.lineno,
                     end_lineno=end_ln,
+                    posonly=posonly,
                 )
             )
         elif isinstance(node, ast.ClassDef):
@@ -113,15 +116,20 @@ def _discover_callables(src: str) -> list[_CallableSpec]:
                     continue
                 decs = _decorator_names(item)
                 raw_params = [a.arg for a in item.args.posonlyargs + item.args.args]
+                raw_posonly = [a.arg for a in item.args.posonlyargs]
                 if "staticmethod" in decs:
                     mkind = "staticmethod"
                     mparams = tuple(raw_params)
                 elif "classmethod" in decs:
                     mkind = "classmethod"
                     mparams = tuple(raw_params[1:] if raw_params and raw_params[0] == "cls" else raw_params)
+                elif "property" in decs:
+                    mkind = "property"
+                    mparams = tuple(raw_params[1:] if raw_params and raw_params[0] == "self" else raw_params)
                 else:
                     mkind = "instance"
                     mparams = tuple(raw_params[1:] if raw_params and raw_params[0] == "self" else raw_params)
+                mposonly = tuple(p for p in raw_posonly if p in mparams)
                 end_ln = getattr(item, "end_lineno", item.lineno) or item.lineno
                 specs.append(
                     _CallableSpec(
@@ -133,6 +141,7 @@ def _discover_callables(src: str) -> list[_CallableSpec]:
                         method_kind=mkind,
                         lineno=item.lineno,
                         end_lineno=end_ln,
+                        posonly=mposonly,
                     )
                 )
     return specs
@@ -150,7 +159,7 @@ def _resolve_init_kwargs(
     witness: dict[str, Any],
     class_init_args: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
-    if spec.method_kind != "instance":
+    if spec.method_kind not in ("instance", "property"):
         return {}
     if class_init_args:
         if spec.class_name and isinstance(class_init_args.get(spec.class_name), dict):
@@ -209,18 +218,21 @@ def _eval_callable_in_subprocess(
     script = (
         "import importlib, json, sys\n"
         "p = json.loads(sys.argv[1])\n"
-        "m = importlib.import_module(p['mod'])\n"
-        "if p['cls']:\n"
-        "    klass = getattr(m, p['cls'])\n"
-        "    if p['mkind'] in ('staticmethod', 'classmethod'):\n"
-        "        fn = getattr(klass, p['fn'])\n"
-        "    else:\n"
-        "        inst = klass(**p['init_kw'])\n"
-        "        fn = getattr(inst, p['fn'])\n"
-        "else:\n"
-        "    fn = getattr(m, p['fn'])\n"
         "try:\n"
-        "    v = fn(**p['kw'])\n"
+        "    m = importlib.import_module(p['mod'])\n"
+        "    if p['cls']:\n"
+        "        klass = getattr(m, p['cls'])\n"
+        "        if p['mkind'] in ('staticmethod', 'classmethod'):\n"
+        "            fn = getattr(klass, p['fn'])\n"
+        "        else:\n"
+        "            inst = klass(**p['init_kw'])\n"
+        "            fn = getattr(inst, p['fn'])\n"
+        "    else:\n"
+        "        fn = getattr(m, p['fn'])\n"
+        "    if p['mkind'] == 'property':\n"
+        "        v = fn\n"
+        "    else:\n"
+        "        v = fn(*p['pos'], **p['kw'])\n"
         "    print(json.dumps({'ok': True, 'repr': repr(v), 'type': type(v).__name__}))\n"
         "except BaseException as e:\n"
         "    print(json.dumps({'ok': False, 'exc': type(e).__name__}))\n"
@@ -234,7 +246,8 @@ def _eval_callable_in_subprocess(
         "fn": spec.func_name,
         "mkind": spec.method_kind,
         "init_kw": init_kw,
-        "kw": method_kw,
+        "pos": [method_kw[p] for p in spec.params if p in spec.posonly],
+        "kw": {p: method_kw[p] for p in spec.params if p not in spec.posonly},
     }
     from tracelens._frozen import python_script_cmd
     proc = subprocess.run(
@@ -301,7 +314,9 @@ def _build_test_code(
     test_name: str,
     framework: str,
 ) -> str | None:
-    call_args = ", ".join(f"{p}={method_kw[p]!r}" for p in spec.params)
+    posonly_args = [f"{method_kw[p]!r}" for p in spec.params if p in spec.posonly and p in method_kw]
+    kw_args = [f"{p}={method_kw[p]!r}" for p in spec.params if p not in spec.posonly and p in method_kw]
+    call_args = ", ".join([*posonly_args, *kw_args])
     if spec.class_name is None:
         imp_line = f"from {mod_name} import {spec.func_name}"
         setup_lines: list[str] = []
@@ -314,7 +329,10 @@ def _build_test_code(
         imp_line = f"from {mod_name} import {spec.class_name}"
         init_args = ", ".join(f"{k}={v!r}" for k, v in init_kw.items())
         setup_lines = [f"obj = {spec.class_name}({init_args})"]
-        call_expr = f"obj.{spec.func_name}({call_args})"
+        if spec.method_kind == "property":
+            call_expr = f"obj.{spec.func_name}"
+        else:
+            call_expr = f"obj.{spec.func_name}({call_args})"
 
     if ok and expected_repr is not None:
         if not _is_literal_repr(expected_repr):
@@ -752,12 +770,22 @@ def synthesize_targeted_mutants_from_witness(
     return targeted
 
 
-def render_test_file(tests: list[SynthesizedTest], framework: str = "pytest") -> str:
-    """Render verified synthesized tests into a single Python test file."""
+def render_test_file(
+    tests: list[SynthesizedTest], framework: str = "pytest", *, include_unverified: bool = False,
+) -> str:
+    """Render verified synthesized tests into a single Python test file.
+
+    By default only tests that pass the original and kill the contrasting revision
+    are rendered. Pass `include_unverified=True` to render explicit unverified tests.
+    """
     header = (
         '"""Auto-synthesized regression tests generated and verified by TraceLens."""\n\n'
         + ("import unittest\n\n" if framework == "unittest" else "")
     )
-    chunks = [t.code for t in tests if t.verified_passes_original]
+    if include_unverified:
+        selected = [t for t in tests if t.verified_passes_original]
+    else:
+        selected = [t for t in tests if t.verified_passes_original and t.verified_kills_mutant]
+    chunks = [t.code for t in selected]
     footer = '\n\nif __name__ == "__main__":\n    unittest.main()\n' if framework == "unittest" else ""
     return header + "\n\n".join(chunks) + footer
