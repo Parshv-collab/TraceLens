@@ -5,7 +5,10 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from tracelens.investigate import run_investigation
+from tracelens.investigation.reproducer import _build_repro_script
 from tracelens.security import ExecutionPolicy
 
 
@@ -73,3 +76,104 @@ def test_c07_validate_history_alone_enables_historical_execution(tmp_path: Path)
     hv = res.to_dict().get("historical_validations") or []
     assert hv
     assert "Execution disabled by policy" not in (hv[0].get("evidence_summary") or "")
+
+
+def test_c02_method_property_reproducer_uses_instance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _init_repo(
+        tmp_path,
+        {
+            "pkgbox/__init__.py": "",
+            "pkgbox/box.py": (
+                "class Box:\n"
+                "    def __init__(self):\n"
+                "        self._v = 1\n"
+                "    @property\n"
+                "    def val(self):\n"
+                "        return self._v\n"
+            ),
+        },
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    replay = {
+        "old_value_repr": "1",
+        "new_value_repr": "2",
+        "old_exception": None,
+        "new_exception": None,
+        "diverged": True,
+        "error": None,
+    }
+    script = _build_repro_script("pkgbox/box.py", "Box.val", {"self___v": 0}, replay)
+    assert "from pkgbox.box import val" not in script
+    ns: dict = {}
+    exec(compile(script, "<method-repro>", "exec"), ns)
+    ns["test_minimal_repro"]()
+
+
+def test_c03_json_literals_are_valid_python(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _init_repo(
+        tmp_path,
+        {
+            "pkgjson/__init__.py": "",
+            "pkgjson/mod.py": "def fn(x=None, y=True, z='hello'):\n    return (x, y, z)\n",
+        },
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    replay = {
+        "old_value_repr": "(None, True, 'hello')",
+        "new_value_repr": "(1, True, 'hello')",
+        "old_exception": None,
+        "new_exception": None,
+        "diverged": True,
+        "error": None,
+    }
+    script = _build_repro_script("pkgjson/mod.py", "fn", {"x": None, "y": True, "z": "hello"}, replay)
+    ns: dict = {}
+    exec(compile(script, "<json-repro>", "exec"), ns)
+    ns["test_minimal_repro"]()
+
+
+def test_c04_positional_only_parameters_are_positional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _init_repo(
+        tmp_path,
+        {"pkgpos/__init__.py": "", "pkgpos/pos.py": "def f(x, /):\n    return x\n"},
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    replay = {
+        "old_value_repr": "0",
+        "new_value_repr": "1",
+        "old_exception": None,
+        "new_exception": None,
+        "diverged": True,
+        "error": None,
+    }
+    script = _build_repro_script("pkgpos/pos.py", "f", {"x": 0}, replay)
+    ns: dict = {}
+    exec(compile(script, "<posonly-repro>", "exec"), ns)
+    ns["test_minimal_repro"]()
+
+
+def test_c05_exception_reproducer_checks_message(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _init_repo(
+        tmp_path,
+        {"pkgexc/__init__.py": "", "pkgexc/mod.py": "def f(x):\n    raise ValueError('bad')\n"},
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    replay = {
+        "old_value_repr": None,
+        "new_value_repr": "0",
+        "old_exception": "ValueError: bad",
+        "new_exception": None,
+        "diverged": True,
+        "error": None,
+    }
+    script = _build_repro_script("pkgexc/mod.py", "f", {"x": 1}, replay)
+    ns: dict = {}
+    exec(compile(script, "<exc-repro>", "exec"), ns)
+    ns["test_minimal_repro"]()
+
+    wrong = dict(replay, old_exception="ValueError: different")
+    wrong_script = _build_repro_script("pkgexc/mod.py", "f", {"x": 1}, wrong)
+    ns2: dict = {}
+    exec(compile(wrong_script, "<exc-repro-wrong>", "exec"), ns2)
+    with pytest.raises(AssertionError):
+        ns2["test_minimal_repro"]()

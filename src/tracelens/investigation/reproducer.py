@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 import difflib
 import json
+import math
+import os
+import sys
 from typing import Any, Sequence
 
 from tracelens.synthesis.repro_verifier import verify_reproducer
@@ -43,6 +47,165 @@ def _extract_dep_changes(dependency_report: dict[str, Any] | None) -> list[str]:
     return out[:8]
 
 
+def _py_literal(value: Any) -> str:
+    """Render a witness value as a valid Python literal (never JSON tokens)."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return repr(value)
+    if isinstance(value, float):
+        if math.isnan(value):
+            return "float('nan')"
+        if math.isinf(value):
+            return "float('inf')" if value > 0 else "float('-inf')"
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_py_literal(item) for item in value) + "]"
+    if isinstance(value, tuple):
+        inner = ", ".join(_py_literal(item) for item in value)
+        return f"({inner},)" if len(value) == 1 else f"({inner})"
+    if isinstance(value, dict):
+        return "{" + ", ".join(
+            f"{_py_literal(k)}: {_py_literal(v)}" for k, v in value.items()
+        ) + "}"
+    if isinstance(value, set):
+        if not value:
+            return "set()"
+        return "{" + ", ".join(sorted((_py_literal(item) for item in value))) + "}"
+    return repr(value)
+
+
+def _read_target_source(file_path: str, module_name: str) -> str | None:
+    module_rel = module_name.replace(".", os.sep) + ".py"
+    candidates = [file_path]
+    for entry in sys.path:
+        if entry:
+            candidates.append(os.path.join(entry, module_rel))
+            candidates.append(os.path.join(entry, file_path))
+        else:
+            candidates.append(module_rel)
+    for candidate in candidates:
+        try:
+            if os.path.isfile(candidate):
+                with open(candidate, encoding="utf-8") as handle:
+                    return handle.read()
+        except OSError:
+            continue
+    return None
+
+
+def _decorator_names(decorators: list[ast.expr]) -> set[str]:
+    names: set[str] = set()
+    for dec in decorators:
+        if isinstance(dec, ast.Name):
+            names.add(dec.id)
+        elif isinstance(dec, ast.Attribute):
+            names.add(dec.attr)
+    return names
+
+
+def _locate_target_ast(
+    file_path: str, module_name: str, func_name: str,
+) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef | None, str, str | None]:
+    """Return (function node, callable kind, class name) for the target when source is available."""
+    source = _read_target_source(file_path, module_name)
+    if source is None:
+        return None, "function", None
+    try:
+        mod = ast.parse(source)
+    except SyntaxError:
+        return None, "function", None
+    parts = func_name.split(".")
+    if len(parts) == 1:
+        for node in mod.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == parts[0]:
+                return node, "function", None
+        return None, "function", None
+    cls_name, method_name = parts[0], parts[-1]
+    for node in mod.body:
+        if isinstance(node, ast.ClassDef) and node.name == cls_name:
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == method_name:
+                    decs = _decorator_names(item.decorator_list)
+                    if "property" in decs:
+                        kind = "property"
+                    elif "classmethod" in decs:
+                        kind = "classmethod"
+                    elif "staticmethod" in decs:
+                        kind = "staticmethod"
+                    else:
+                        kind = "instance"
+                    return item, kind, cls_name
+    return None, "method", cls_name
+
+
+def _render_invocation(
+    receiver: str,
+    func_name: str,
+    witness: dict[str, Any],
+    fn_node: ast.FunctionDef | ast.AsyncFunctionDef | None,
+    kind: str,
+) -> str:
+    if "." not in func_name:
+        callee = func_name.split(".")[-1]
+    else:
+        method = func_name.split(".")[-1]
+        callee = f"{receiver}.{method}"
+    if kind == "property":
+        return callee
+    call_witness = {k: v for k, v in witness.items() if not k.startswith("self__")}
+    pos_args: list[str] = []
+    kw_args: list[str] = []
+    if fn_node is not None:
+        args_node = fn_node.args
+        posonly = [a.arg for a in args_node.posonlyargs]
+        regular = [a.arg for a in args_node.args]
+        kwonly = [a.arg for a in args_node.kwonlyargs]
+        if kind in ("instance", "property", "classmethod"):
+            if posonly:
+                posonly = posonly[1:]
+            elif regular:
+                regular = regular[1:]
+        combined = [*posonly, *regular]
+        defaults = args_node.defaults
+        default_map: dict[str, str] = {}
+        if defaults:
+            for param, default in zip(combined[-len(defaults):], defaults):
+                default_map[param] = ast.unparse(default)
+        for name in posonly:
+            if name in call_witness:
+                pos_args.append(_py_literal(call_witness.pop(name)))
+            elif name in default_map:
+                pos_args.append(default_map[name])
+            else:
+                break
+        for name in regular:
+            if name in call_witness:
+                kw_args.append(f"{name}={_py_literal(call_witness.pop(name))}")
+            elif name in default_map:
+                pass
+        for name in kwonly:
+            if name in call_witness:
+                kw_args.append(f"{name}={_py_literal(call_witness.pop(name))}")
+        for key, value in call_witness.items():
+            if key.isidentifier():
+                kw_args.append(f"{key}={_py_literal(value)}")
+    else:
+        for key, value in call_witness.items():
+            if key.isidentifier():
+                kw_args.append(f"{key}={_py_literal(value)}")
+    all_args = ", ".join([*pos_args, *kw_args])
+    return f"{callee}({all_args})"
+
+
+def _exception_message(exc_str: str) -> tuple[str, str | None]:
+    raw = str(exc_str)
+    if ":" in raw:
+        cls_name, msg = raw.split(":", 1)
+        cls_name = cls_name.strip() or "Exception"
+        msg = msg.strip()
+        return cls_name, (msg or None)
+    return raw.strip() or "Exception", None
+
+
 def _build_repro_script(
     file_path: str,
     func_name: str,
@@ -53,51 +216,80 @@ def _build_repro_script(
     module_name = file_path.removesuffix(".py").replace("/", ".").lstrip(".")
     if module_name.startswith("src."):
         module_name = module_name[4:]
-    short_fn = func_name.split(".")[-1]
-    kwargs_literal = ", ".join(f"{k}={json.dumps(v)}" for k, v in witness.items())
+    fn_node, kind, class_name = _locate_target_ast(file_path, module_name, func_name)
     old_exc, new_exc = replay.get("old_exception"), replay.get("new_exception")
     expected = replay.get("old_value_repr") or repr(old_exc)
     actual = replay.get("new_value_repr") or repr(new_exc)
+    setup_lines: list[str] = []
+    receiver = func_name.split(".")[-1]
+    import_line: str
+    if class_name is not None:
+        import_line = f"from {module_name} import {class_name}"
+        receiver = "obj" if kind != "classmethod" and kind != "staticmethod" else class_name
+        if kind in ("instance", "property"):
+            setup_lines.append(f"    obj = {class_name}()")
+            for key, value in witness.items():
+                if not key.startswith("self__"):
+                    continue
+                attr = key[6:]
+                if not attr.isidentifier():
+                    continue
+                setup_lines.append(f"    if not hasattr(obj, {attr!r}):")
+                setup_lines.append(f"        obj.{attr} = {_py_literal(value)}")
+        elif kind == "classmethod":
+            setup_lines.append(f"    obj = {class_name}")
+            receiver = class_name
+        else:
+            receiver = class_name
+    else:
+        import_line = f"from {module_name} import {func_name.split('.')[-1]}"
+        receiver = func_name.split(".")[-1]
+    invocation = _render_invocation(receiver, func_name, witness, fn_node, kind)
     header = (
         f'"""Minimal reproducer for {file_path}::{func_name}."""\n'
-        f"from {module_name} import {short_fn}\n\n"
+        f"{import_line}\n\n"
         "def test_minimal_repro() -> None:\n"
-        f"    # Verified witness: {json.dumps(witness)}\n"
+        f"    # Verified witness: {json.dumps(witness, default=str)}\n"
         f"    # Old behaviour: {expected} | New behaviour: {actual}\n"
+        + ("\n".join(setup_lines) + "\n" if setup_lines else "")
     )
     if old_exc and not new_exc:
-        exc_cls = str(old_exc).split(":", 1)[0].strip() or "Exception"
-        return (
-            header
-            + "    try:\n"
-            + f"        result = {short_fn}({kwargs_literal})\n"
-            + "    except Exception as exc:\n"
-            + f"        assert type(exc).__name__ == {json.dumps(exc_cls)}\n"
-            + "        return\n"
-            + f"    raise AssertionError({json.dumps(f'Expected {old_exc}, but returned ') } + repr(result))\n"
+        exc_cls, exc_msg = _exception_message(str(old_exc))
+        body = (
+            "    try:\n"
+            f"        result = {invocation}\n"
+            "    except BaseException as exc:\n"
+            f"        assert type(exc).__name__ == {_py_literal(exc_cls)}\n"
         )
+        if exc_msg is not None:
+            body += f"        assert str(exc) == {_py_literal(exc_msg)}, repr(exc)\n"
+        body += (
+            "        return\n"
+            f"    raise AssertionError({_py_literal(f'Expected {old_exc}, but returned ')} + repr(result))\n"
+        )
+        return header + body
     if new_exc and not old_exc:
         return (
             header
-            + f"    result = {short_fn}({kwargs_literal})\n"
-            + f"    assert repr(result) == {json.dumps(str(expected))}, repr(result)\n"
+            + f"    result = {invocation}\n"
+            + f"    assert repr(result) == {_py_literal(str(expected))}, repr(result)\n"
         )
     if old_exc and new_exc:
-        exc_cls = str(old_exc).split(":", 1)[0].strip() or "Exception"
+        exc_cls, _ = _exception_message(str(old_exc))
         return (
             header
             + "    try:\n"
-            + f"        result = {short_fn}({kwargs_literal})\n"
-            + "    except Exception as exc:\n"
-            + f"        assert f'{{type(exc).__name__}}: {{exc}}' == {json.dumps(str(old_exc))}, repr(exc)\n"
+            + f"        result = {invocation}\n"
+            + "    except BaseException as exc:\n"
+            + f"        assert f'{{type(exc).__name__}}: {{exc}}' == {_py_literal(str(old_exc))}, repr(exc)\n"
             + "        return\n"
-            + f"    raise AssertionError({json.dumps(f'Expected {exc_cls}, got ') } + repr(result))\n"
+            + f"    raise AssertionError({_py_literal(f'Expected {exc_cls}, got ')} + repr(result))\n"
         )
     return (
         header
-        + f"    result = {short_fn}({kwargs_literal})\n"
-        + f"    assert repr(result) == {json.dumps(str(expected))}, (\n"
-        + f"        'Regression: expected ' + {json.dumps(str(expected))} + ', got ' + repr(result)\n"
+        + f"    result = {invocation}\n"
+        + f"    assert repr(result) == {_py_literal(str(expected))}, (\n"
+        + f"        'Regression: expected ' + {_py_literal(str(expected))} + ', got ' + repr(result)\n"
         + "    )\n"
     )
 
