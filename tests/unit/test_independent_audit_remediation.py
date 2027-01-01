@@ -23,6 +23,7 @@ from tracelens.sandbox import OsSandbox
 from tracelens.security import ExecutionPolicy, RedactionPolicy
 from tracelens.semantic.cfg_compare import compare_functions_cfg
 from tracelens.semantic.diff_runner import _decode_worker_verdict, compare_callables_sandboxed
+from tracelens.semantic.engine import compare_expressions
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.semantic.replay import replay_function_in_subprocess
 from tracelens.source.discovery import discover_project
@@ -418,3 +419,28 @@ def test_c09_redaction_uses_token_boundaries() -> None:
         assert policy.is_sensitive_name(name) is False, name
     for name in ("token", "secret", "auth_token", "oauth", "password", "api_key", "privateKey"):
         assert policy.is_sensitive_name(name) is True, name
+
+
+def test_c08_unrelated_explicit_raise_does_not_change_message_policy() -> None:
+    old = (
+        "def f(x: bool) -> int:\n"
+        "    if x is False:\n"
+        '        raise ValueError("x")\n'
+        '    return x < "a"\n'
+    )
+    new = (
+        "def f(x: bool) -> int:\n"
+        "    if x is False:\n"
+        '        raise ValueError("x")\n'
+        '    return x > "a"\n'
+    )
+    dom = DomainAssumption(var_types={"x": "bool"}, allow_str_container=True)
+    cfg = compare_functions_cfg(old, new, dom)
+    expr = compare_expressions('x < "a"', 'x > "a"', dom)
+    assert cfg.status == expr.status
+
+    # Explicit raise message changes remain behaviourally significant.
+    assert compare_functions_cfg(
+        'def g() -> None:\n    raise ValueError("old")\n',
+        'def g() -> None:\n    raise ValueError("new")\n',
+    ).status == VerdictStatus.DIFFERENT

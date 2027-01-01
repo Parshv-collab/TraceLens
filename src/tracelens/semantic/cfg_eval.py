@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from tracelens.semantic.cfg_models import (
@@ -31,6 +31,7 @@ class _ExecCtx:
     local_env: dict[str, Any]
     iter_budget: int
     hit_cap: bool = False
+    explicit_exc_ids: set[int] = field(default_factory=set)
 
     def eval_expr(self, e: ast.expr) -> Any:
         ok, val = eval_python_ast(ast.Expression(body=e), self.local_env)
@@ -64,9 +65,13 @@ def _exec_raise(ctx: _ExecCtx, st: ast.Raise, active_exc: BaseException | None) 
             raise RuntimeError("No active exception to re-raise")
         raise active_exc
     if isinstance(st.exc, ast.Name):
-        raise _EXC_MAP[st.exc.id]()
+        exc = _EXC_MAP[st.exc.id]()
+        ctx.explicit_exc_ids.add(id(exc))
+        raise exc
     if isinstance(st.exc, ast.Call) and isinstance(st.exc.func, ast.Name):
-        raise _EXC_MAP[st.exc.func.id](*[ctx.eval_expr(a) for a in st.exc.args])
+        exc = _EXC_MAP[st.exc.func.id](*[ctx.eval_expr(a) for a in st.exc.args])
+        ctx.explicit_exc_ids.add(id(exc))
+        raise exc
     raise RuntimeError("Unsupported raise")
 
 
@@ -185,15 +190,23 @@ def _exec_while(ctx: _ExecCtx, st: ast.While, active_exc: BaseException | None) 
         ctx.exec_stmts(st.orelse, active_exc)
 
 
-def eval_func_ast(fn_node: ast.FunctionDef, env: dict[str, Any], max_loop_iters: int) -> tuple[bool, Any, bool]:
-    """Execute a validated FunctionDef with exact Python semantics."""
+def eval_func_ast_with_provenance(
+    fn_node: ast.FunctionDef, env: dict[str, Any], max_loop_iters: int,
+) -> tuple[bool, Any, bool, bool]:
+    """Execute FunctionDef returning (ok, value, hit_cap, exception_was_explicit_raise)."""
     ctx = _ExecCtx(local_env={k: copy.deepcopy(v) for k, v in env.items()}, iter_budget=max(max_loop_iters, 64))
     try:
         ctx.exec_stmts(fn_node.body)
-        return True, None, ctx.hit_cap
+        return True, None, ctx.hit_cap, False
     except ReturnSignal as ret:
-        return True, ret.value, ctx.hit_cap
+        return True, ret.value, ctx.hit_cap, False
     except LoopCapSignal:
-        return False, "LoopCapExceeded", True
+        return False, "LoopCapExceeded", True, False
     except BaseException as exc:
-        return False, f"{type(exc).__name__}: {exc}", ctx.hit_cap
+        return False, f"{type(exc).__name__}: {exc}", ctx.hit_cap, id(exc) in ctx.explicit_exc_ids
+
+
+def eval_func_ast(fn_node: ast.FunctionDef, env: dict[str, Any], max_loop_iters: int) -> tuple[bool, Any, bool]:
+    """Execute a validated FunctionDef with exact Python semantics."""
+    ok, val, cap, _explicit = eval_func_ast_with_provenance(fn_node, env, max_loop_iters)
+    return ok, val, cap

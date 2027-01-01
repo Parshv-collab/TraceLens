@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from tracelens.contracts import DomainAssumption, ReplayOutcome, SemanticVerdict, VerdictStatus
-from tracelens.semantic.cfg_eval import eval_func_ast
+from tracelens.semantic.cfg_eval import eval_func_ast_with_provenance
 from tracelens.semantic.cfg_lifter import lift_function_cfg_detailed
 from tracelens.semantic.cfg_models import LiftedCfgDetails
 from tracelens.semantic.cfg_z3 import try_z3_cfg_solve
@@ -40,6 +40,17 @@ class _CfgCmpMeta:
     params: tuple[str, ...] = ()
     defaults: tuple[str | None, ...] = ()
     compare_exc_msg: bool = False
+
+
+def _outcomes_diverge(
+    o1: tuple[bool, Any], o1_explicit: bool, o2: tuple[bool, Any], o2_explicit: bool,
+) -> bool:
+    """Compare outcomes, using message equality only for explicitly raised exceptions."""
+    if o1[0] != o2[0]:
+        return True
+    if not o1[0] and (o1_explicit or o2_explicit) and "LoopCapExceeded" not in (str(o1[1]), str(o2[1])):
+        return outcomes_diverge(o1, o2, compare_exc_message=True)
+    return outcomes_diverge(o1, o2, compare_exc_message=False)
 
 
 def _mk_verdict(
@@ -104,9 +115,9 @@ def _check_zero_params_and_z3(
     d_old: LiftedCfgDetails, d_new: LiftedCfgDetails, all_vars: tuple[str, ...], meta: _CfgCmpMeta,
 ) -> SemanticVerdict | None:
     if not all_vars:
-        o1_ok, o1_val, cap1 = eval_func_ast(d_old.extracted.fn_node, {}, meta.dom.max_loop_iterations)
-        o2_ok, o2_val, cap2 = eval_func_ast(d_new.extracted.fn_node, {}, meta.dom.max_loop_iterations)
-        if not (cap1 or cap2) and outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val), compare_exc_message=meta.compare_exc_msg):
+        o1_ok, o1_val, cap1, ex1 = eval_func_ast_with_provenance(d_old.extracted.fn_node, {}, meta.dom.max_loop_iterations)
+        o2_ok, o2_val, cap2, ex2 = eval_func_ast_with_provenance(d_new.extracted.fn_node, {}, meta.dom.max_loop_iterations)
+        if not (cap1 or cap2) and _outcomes_diverge((o1_ok, o1_val), ex1, (o2_ok, o2_val), ex2):
             return _verify_candidate(meta, {}, "cfg-const")
         if not meta.bounded_cap and not (cap1 or cap2):
             return _mk_verdict(meta, VerdictStatus.EQUIVALENT, "Zero-parameter functions evaluate identically across proven CFG.", backend="cfg-const")
@@ -130,12 +141,12 @@ def _probe_combos(
             all_exhaustive, any_truncated = False, True
             break
         env = dict(zip(all_vars, combo))
-        o1_ok, o1_val, cap1 = eval_func_ast(d_old.extracted.fn_node, env, meta.dom.max_loop_iterations)
-        o2_ok, o2_val, cap2 = eval_func_ast(d_new.extracted.fn_node, env, meta.dom.max_loop_iterations)
+        o1_ok, o1_val, cap1, ex1 = eval_func_ast_with_provenance(d_old.extracted.fn_node, env, meta.dom.max_loop_iterations)
+        o2_ok, o2_val, cap2, ex2 = eval_func_ast_with_provenance(d_new.extracted.fn_node, env, meta.dom.max_loop_iterations)
         checked += 1
         if cap1 or cap2:
             any_runtime_cap = True
-        elif outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val), compare_exc_message=meta.compare_exc_msg):
+        elif _outcomes_diverge((o1_ok, o1_val), ex1, (o2_ok, o2_val), ex2):
             if (v := _verify_candidate(meta, env, "cfg-boundary")).status == VerdictStatus.DIFFERENT:
                 return v, checked, any_runtime_cap, all_exhaustive, any_truncated
     return None, checked, any_runtime_cap, all_exhaustive, any_truncated
@@ -160,12 +171,12 @@ def _run_bounded_probes(
             return hit
         if not all_ex:
             for env in _deterministic_random_probes(per_var, all_vars):
-                o1_ok, o1_val, cap1 = eval_func_ast(d_old.extracted.fn_node, env, meta.dom.max_loop_iterations)
-                o2_ok, o2_val, cap2 = eval_func_ast(d_new.extracted.fn_node, env, meta.dom.max_loop_iterations)
+                o1_ok, o1_val, cap1, ex1 = eval_func_ast_with_provenance(d_old.extracted.fn_node, env, meta.dom.max_loop_iterations)
+                o2_ok, o2_val, cap2, ex2 = eval_func_ast_with_provenance(d_new.extracted.fn_node, env, meta.dom.max_loop_iterations)
                 checked += 1
                 if cap1 or cap2:
                     any_cap = True
-                elif outcomes_diverge((o1_ok, o1_val), (o2_ok, o2_val), compare_exc_message=meta.compare_exc_msg) and (v := _verify_candidate(meta, env, "cfg-probe")).status == VerdictStatus.DIFFERENT:
+                elif _outcomes_diverge((o1_ok, o1_val), ex1, (o2_ok, o2_val), ex2) and (v := _verify_candidate(meta, env, "cfg-probe")).status == VerdictStatus.DIFFERENT:
                     return v
     if all_ex and checked == total_space and not any_cap and not meta.bounded_cap and not any_trunc:
         suffix = " (bounded_exhaustive=True)." if meta.dom.bounded_exhaustive else "."
@@ -210,17 +221,13 @@ def compare_functions_cfg(
         if (merged_types != dom.var_types or (has_untyped and not dom.allow_str_container))
         else dom
     )
-    has_explicit_raise = any(
-        isinstance(n, ast.Raise)
-        for n in itertools.chain(ast.walk(d_old.extracted.fn_node), ast.walk(d_new.extracted.fn_node))
-    )
     meta = _CfgCmpMeta(
         old_src=func_old_src.strip(), new_src=func_new_src.strip(), dom=eff_dom,
         dom_summary=format_domain_summary(dom, extra=f"bounded_by_loop_cap={bounded_cap}; loop_bound_proven={loop_proven}"),
         path_count=max(len(p_old.paths), len(p_new.paths)), exc_modelled=exc_mod, bounded_cap=bounded_cap, loop_proven=loop_proven,
         name_old=p_old.name, name_new=p_new.name, is_method=p_old.is_method or p_new.is_method,
         allow_safe_builtins=p_old.uses_str_or_container or p_new.uses_str_or_container or is_str_container_enabled(dom) or exc_mod,
-        params=d_old.extracted.params, defaults=d_old.extracted.defaults, compare_exc_msg=has_explicit_raise,
+        params=d_old.extracted.params, defaults=d_old.extracted.defaults,
     )
     if p_old.params != p_new.params:
         return _mk_verdict(meta, VerdictStatus.UNSUPPORTED, f"Parameter signatures differ: {p_old.params} vs {p_new.params}")
