@@ -7,17 +7,25 @@ from pathlib import Path
 
 import pytest
 
-from tracelens.contracts import DomainAssumption, ReplayOutcome, SemanticVerdict, VerdictStatus
+from tracelens.contracts import (
+    DomainAssumption,
+    ExecutionRecord,
+    ReplayOutcome,
+    SemanticVerdict,
+    VerdictStatus,
+)
 from tracelens.history_intel.bug_discovery import discover_historical_fix_candidates
 from tracelens.history_intel.fix_validator import HistoricalFixVerdict, validate_historical_fix
 from tracelens.investigate import run_investigation
 from tracelens.investigation.reproducer import _build_repro_script
+from tracelens.runtime.history import save_run
 from tracelens.sandbox import OsSandbox
-from tracelens.security import ExecutionPolicy
+from tracelens.security import ExecutionPolicy, RedactionPolicy
 from tracelens.semantic.cfg_compare import compare_functions_cfg
 from tracelens.semantic.diff_runner import _decode_worker_verdict, compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.semantic.replay import replay_function_in_subprocess
+from tracelens.source.discovery import discover_project
 from tracelens.synthesis.test_synth import (
     SynthesizedTest,
     render_test_file,
@@ -376,3 +384,37 @@ def test_c18_synthesis_property_and_posonly_and_verified_rendering() -> None:
     )
     assert "test_unverified" not in render_test_file([unverified])
     assert "test_unverified" in render_test_file([unverified], include_unverified=True)
+
+
+def test_c06_stale_runtime_record_is_excluded_from_payload(tmp_path: Path) -> None:
+    _init_repo(
+        tmp_path,
+        {"pkg/__init__.py": "", "pkg/m.py": "def f(x: int) -> int:\n    return 1 if x > 0 else 0\n"},
+    )
+    sc = discover_project(str(tmp_path))
+    rec = ExecutionRecord(
+        run_id="run-0001", timestamp_utc="2026-01-01T00:00:00Z", entry="pkg/m.py", mode="script",
+        fingerprint=sc.fingerprint, exit_status=1, complete=True, truncated=False, timed_out=False,
+        interrupted=False, stdout_sha256=None, stderr_sha256=None, inputs={},
+        exceptions=(
+            {"file": "pkg/m.py", "func": "f", "type": "ZeroDivisionError", "message": "stale old failure", "uncaught": True},
+        ),
+    )
+    save_run(str(tmp_path), sc, rec)
+    (tmp_path / "pkg/m.py").write_text(
+        "def f(x: int) -> int:\n    return 2 if x > 0 else 0\n", encoding="utf-8"
+    )
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "fix")
+    res = run_investigation(str(tmp_path), base_rev="HEAD~1", head_rev="HEAD", read_only=False)
+    data = res.to_dict()
+    assert len(data["runtime_records"]) == 0
+    assert any("stale runtime record" in lim for lim in res.limitations)
+
+
+def test_c09_redaction_uses_token_boundaries() -> None:
+    policy = RedactionPolicy()
+    for name in ("tokenizer", "secretary", "path_tokenizer", "author", "author_name"):
+        assert policy.is_sensitive_name(name) is False, name
+    for name in ("token", "secret", "auth_token", "oauth", "password", "api_key", "privateKey"):
+        assert policy.is_sensitive_name(name) is True, name

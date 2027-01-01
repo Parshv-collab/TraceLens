@@ -180,12 +180,18 @@ class RedactionPolicy:
 
     def is_sensitive_name(self, name: str) -> bool:
         camel_split = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).lower()
-        tokens = {tok for tok in re.split(r"[^a-z0-9]+", camel_split) if tok}
+        tokens = [tok for tok in re.split(r"[^a-z0-9]+", camel_split) if tok]
+        token_set = set(tokens)
         for word in self.secret_name_words:
             if word == "auth":
-                if "auth" in tokens or "oauth" in tokens:
+                if "auth" in token_set or "oauth" in token_set:
                     return True
-            elif word in camel_split:
+                continue
+            word_parts = tuple(tok for tok in re.split(r"[^a-z0-9]+", word.lower()) if tok)
+            if not word_parts:
+                continue
+            width = len(word_parts)
+            if any(tuple(tokens[i:i + width]) == word_parts for i in range(len(tokens) - width + 1)):
                 return True
         return False
 

@@ -82,7 +82,7 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
         stored_runs = load_runs(ctx.repo_real)
     except (OSError, ValueError):
         stored_runs = []
-    ctx.all_runs = list(stored_runs)
+    ctx.all_runs = []
     cur_fp = str(getattr(ctx.source_change, "fingerprint", "") or "")
     cur_rev = ctx.head_rev if (ctx.is_git and ctx.head_rev and ctx.head_rev != "HEAD") else (get_git_revision(ctx.repo_real) if ctx.is_git else None)
     stale_count = 0
@@ -92,20 +92,18 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
             continue
         if not _run_matches_current(r, cur_fp, cur_rev):
             stale_count += 1
-            try:
-                ctx.runtime_records.append(execution_record_from_dict(rt_d))
-            except ValueError:
-                pass
             continue
         try:
             rec_obj = execution_record_from_dict(rt_d)
-            ctx.runtime_records.append(rec_obj)
-            ctx.current_runtime_records.append(rec_obj)
         except ValueError:
-            pass
+            continue
+        ctx.all_runs.append(r)
+        ctx.runtime_records.append(rec_obj)
+        ctx.current_runtime_records.append(rec_obj)
     if stale_count:
         ctx.extra_limitations.append(
-            f"Excluded {stale_count} stale runtime record(s) from prior revisions/fingerprints."
+            f"Excluded {stale_count} stale runtime record(s) from prior revisions/fingerprints; "
+            "stale records are not included in investigation outputs."
         )
     if ctx.run_runtime and not ctx.read_only:
         _trace_and_record_runtime(ctx)
