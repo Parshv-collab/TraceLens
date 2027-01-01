@@ -66,6 +66,17 @@ def _val_tok(v):
         return ['dict', sorted(([_val_tok(k), _val_tok(val)] for k, val in v.items()), key=lambda p: json.dumps(p, sort_keys=True))]
     return [type(v).__qualname__, re.sub(r'0x[0-9a-fA-F]+', '0xADDR', repr(v))]
 
+def _resolve(mod):
+    if '.' not in fname:
+        return getattr(mod, fname, None)
+    cname, mname = fname.split('.', 1)
+    cls = getattr(mod, cname, None)
+    if cls is None:
+        return None
+    if kind in ('instance_zero_arg', 'property_zero_arg'):
+        return getattr(cls(), mname, None)
+    return getattr(cls, mname, None)
+
 def _run_side(tree_subdir):
     r_fd, w_fd = os.pipe()
     pid = os.fork()
@@ -82,32 +93,29 @@ def _run_side(tree_subdir):
             os.write(w_fd, json.dumps(out).encode('utf-8'))
             os.close(w_fd)
             os._exit(0)
-        if '.' not in fname:
-            fn = getattr(mod, fname, None)
-        else:
-            cname, mname = fname.split('.', 1)
-            cls = getattr(mod, cname, None)
-            fn = getattr(cls(), mname, None) if (cls is not None and kind in ('instance_zero_arg', 'property_zero_arg')) else (getattr(cls, mname, None) if cls is not None else None)
-        if fn is None:
-            out = {'error': f'Callable {fname} not found in {mod_name}'}
-            os.write(w_fd, json.dumps(out).encode('utf-8'))
-            os.close(w_fd)
-            os._exit(0)
         per_case = []
         for item in cases:
             runs = []
             for _ in range(repeat_runs):
                 inp = item['inputs']
-                pos_args = [_decode_probe_val(copy.deepcopy(inp[p])) for p in pos_names if p in inp]
-                kw_args = {_decode_probe_val(k): _decode_probe_val(copy.deepcopy(inp[k])) for k in kwonly_names if k in inp}
                 ob, eb = io.StringIO(), io.StringIO()
                 try:
                     with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
-                        res = fn(*pos_args, **kw_args)
-                        if inspect.iscoroutine(res):
-                            res = asyncio.run(res)
-                        elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
-                            res = list(itertools.islice(res, max_items))
+                        pos_args = [_decode_probe_val(copy.deepcopy(inp[p])) for p in pos_names if p in inp]
+                        kw_args = {_decode_probe_val(k): _decode_probe_val(copy.deepcopy(inp[k])) for k in kwonly_names if k in inp}
+                        fn = _resolve(mod)
+                        if fn is None:
+                            raise AttributeError(f'Callable {fname} not found in {mod_name}')
+                        if kind == 'property_zero_arg':
+                            res = fn
+                            if inspect.iscoroutine(res):
+                                res = asyncio.run(res)
+                        else:
+                            res = fn(*pos_args, **kw_args)
+                            if inspect.iscoroutine(res):
+                                res = asyncio.run(res)
+                            elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
+                                res = list(itertools.islice(res, max_items))
                     runs.append({'ok': True, 'val_token': _val_tok(res), 'repr': repr(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()})
                 except BaseException as exc:
                     runs.append({'ok': False, 'exc_type': type(exc).__qualname__, 'exc_msg': str(exc), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()})
@@ -128,7 +136,7 @@ def _run_side(tree_subdir):
 
 old_res = _run_side('old_tree')
 new_res = _run_side('new_tree')
-print(json.dumps({'old': old_res, 'new': new_res}, default=repr))
+print('__TRACELENS_RESULT__' + json.dumps({'old': old_res, 'new': new_res}, default=repr))
 """
 
 
@@ -257,6 +265,27 @@ def _to_obs(
         stderr=redaction.redact_text(str(raw.get("stderr") or "")),
         executed=True,
     )
+
+
+def _parse_historical_worker_output(raw_stdout: str) -> dict[str, Any] | None:
+    marker = "__TRACELENS_RESULT__"
+    candidates: list[str] = []
+    if marker in raw_stdout:
+        candidates.append(raw_stdout.rsplit(marker, 1)[1].strip())
+    stripped = raw_stdout.strip()
+    if stripped:
+        candidates.append(stripped)
+    for line in reversed(raw_stdout.splitlines()):
+        if line.strip():
+            candidates.append(line.strip())
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    return None
 
 
 def _unsupported_result(
@@ -432,7 +461,12 @@ def validate_historical_fix(
             candidate, file_path, func_name, f"Historical sandbox worker failed (rc={res.returncode}).",
             verdict=HistoricalFixVerdict.HISTORICAL_ANALYSIS_ERROR, intent_record=intent_record, discovery=discovery,
         )
-    raw = json.loads(res.stdout.strip())
+    raw = _parse_historical_worker_output(res.stdout)
+    if raw is None:
+        return _unsupported_result(
+            candidate, file_path, func_name, "Historical sandbox worker produced malformed JSON output.",
+            verdict=HistoricalFixVerdict.HISTORICAL_ANALYSIS_ERROR, intent_record=intent_record, discovery=discovery,
+        )
     old_side, new_side = raw.get("old") or {}, raw.get("new") or {}
     for side_label, side in (("pre-fix", old_side), ("post-fix", new_side)):
         if side.get("import_error"):

@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from tracelens.contracts import DomainAssumption, VerdictStatus
+from tracelens.history_intel.bug_discovery import discover_historical_fix_candidates
+from tracelens.history_intel.fix_validator import HistoricalFixVerdict, validate_historical_fix
 from tracelens.investigate import run_investigation
 from tracelens.investigation.reproducer import _build_repro_script
 from tracelens.sandbox import OsSandbox
@@ -280,3 +282,45 @@ def test_c16_replay_handles_property_and_classmethod_state() -> None:
         "        return cls.__name__ + '!'\n"
     )
     assert replay_function_in_subprocess(old_cls, new_cls, "tag", {}, is_method=True).diverged is True
+
+
+def test_c17_historical_property_fix_is_not_a_typeerror_false_negative(tmp_path: Path) -> None:
+    root = tmp_path
+    _git(root, "init")
+    _git(root, "config", "user.email", "audit@example.com")
+    _git(root, "config", "user.name", "Audit")
+    (root / "box.py").write_text(
+        "class Box:\n"
+        "    def __init__(self):\n"
+        "        self._v = 1\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        return self._v\n",
+        encoding="utf-8",
+    )
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "base")
+    (root / "box.py").write_text(
+        "class Box:\n"
+        "    def __init__(self):\n"
+        "        self._v = 1\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        return self._v + 1\n",
+        encoding="utf-8",
+    )
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "fix: property value")
+    disc = discover_historical_fix_candidates(str(root), base_rev="HEAD~1", head_rev="HEAD")
+    assert disc.candidates
+    result = validate_historical_fix(
+        disc,
+        disc.candidates[0],
+        file_path="box.py",
+        func_name="Box.val",
+        allow_execution=True,
+        sandbox=OsSandbox(),
+    )
+    assert result.classification != HistoricalFixVerdict.FIX_NOT_CONFIRMED
+    for obs in [*result.pre_fix_observations, *result.post_fix_observations]:
+        assert "not callable" not in (obs.exception_msg or "")
