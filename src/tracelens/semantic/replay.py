@@ -131,7 +131,7 @@ print(json.dumps({
 
 
 _FUNC_REPLAY_SCRIPT = r"""
-import ast, copy, json, sys
+import ast, copy, itertools, json, sys
 
 SAFE_BUILTINS = {
     "len": len,
@@ -152,7 +152,16 @@ SAFE_BUILTINS = {
     "ZeroDivisionError": ZeroDivisionError,
     "KeyError": KeyError,
     "IndexError": IndexError,
+    "AttributeError": AttributeError,
+    "StopIteration": StopIteration,
     "Exception": Exception,
+    "property": property,
+    "classmethod": classmethod,
+    "staticmethod": staticmethod,
+    "object": object,
+    "type": type,
+    "super": super,
+    "__build_class__": __build_class__,
 }
 
 def decode_val(obj):
@@ -171,16 +180,75 @@ def decode_val(obj):
 class _DummySelf:
     pass
 
-def _extract_fn_ast(src, target_name):
+_TRUNC = "__TL_TRUNCATED__"
+
+def _materialize(val, limit=16):
+    if isinstance(val, (str, bytes, bytearray, list, tuple, dict, set)):
+        return val
+    if hasattr(val, "__next__") and hasattr(val, "__iter__"):
+        out = []
+        for item in itertools.islice(val, limit):
+            out.append(_materialize(item, limit))
+        if len(out) >= limit:
+            try:
+                next(val)
+                out.append(_TRUNC)
+            except StopIteration:
+                pass
+        return out
+    return val
+
+def _dec_names(node):
+    names = set()
+    for dec in node.decorator_list:
+        if isinstance(dec, ast.Name):
+            names.add(dec.id)
+        elif isinstance(dec, ast.Attribute):
+            names.add(dec.attr)
+    return names
+
+def _find_target(src, target_name):
     mod = ast.parse(src)
+    short = target_name.split(".")[-1] if target_name else target_name
     for node in mod.body:
-        if isinstance(node, ast.FunctionDef) and (not target_name or node.name == target_name):
-            return copy.deepcopy(node), node.name
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (not target_name or node.name in (target_name, short)):
+            return copy.deepcopy(node), node.name, None, False
         if isinstance(node, ast.ClassDef):
             for sub in node.body:
-                if isinstance(sub, ast.FunctionDef) and (not target_name or sub.name == target_name):
-                    return copy.deepcopy(sub), sub.name
+                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and (not target_name or sub.name in (target_name, short)):
+                    return copy.deepcopy(sub), sub.name, copy.deepcopy(node), True
     raise ValueError(f"Function '{target_name}' not found in source")
+
+def _default_value(node, builtins_dict):
+    try:
+        return ast.literal_eval(node)
+    except Exception:
+        ns = {"__builtins__": dict(builtins_dict)}
+        return eval(compile(ast.Expression(body=copy.deepcopy(node)), "<default>", "eval"), ns)
+
+def _arg_bind(fn_node, raw, drop_receiver, builtins_dict):
+    posonly = [a.arg for a in fn_node.args.posonlyargs]
+    regular = [a.arg for a in fn_node.args.args]
+    combined = [*posonly, *regular]
+    defaults = {}
+    if fn_node.args.defaults:
+        for p, d in zip(combined[-len(fn_node.args.defaults):], fn_node.args.defaults):
+            defaults[p] = d
+    if drop_receiver and combined:
+        if posonly:
+            posonly = posonly[1:]
+        else:
+            regular = regular[1:]
+    call_kwargs = {k: copy.deepcopy(v) for k, v in raw.items() if not k.startswith("self__")}
+    pos_args = []
+    for name in posonly:
+        if name in call_kwargs:
+            pos_args.append(call_kwargs.pop(name))
+        elif name in defaults:
+            pos_args.append(_default_value(defaults[name], builtins_dict))
+        else:
+            break
+    return pos_args, call_kwargs
 
 payload = json.loads(sys.argv[1])
 func_old_src = payload["func_old_src"]
@@ -193,29 +261,64 @@ builtins_dict = dict(SAFE_BUILTINS) if payload.get("allow_safe_builtins") else {
 
 def run_fn(src, fname):
     try:
-        fn_node, actual_name = _extract_fn_ast(src, fname)
-        # Strip decorators like @staticmethod / @classmethod / @property so exec requires no special globals.
-        decorators = [ast.unparse(d) for d in fn_node.decorator_list]
-        fn_node.decorator_list = []
-        fn_mod = ast.Module(body=[fn_node], type_ignores=[])
-        ast.fix_missing_locations(fn_mod)
-        ns = {"__builtins__": dict(builtins_dict)}
-        exec(compile(fn_mod, "<func>", "exec"), ns)
-        fn = ns[actual_name]
-        call_kwargs = {k: copy.deepcopy(v) for k, v in raw_inputs.items() if not k.startswith("self__")}
-        arg_names = [a.arg for a in fn_node.args.posonlyargs + fn_node.args.args]
-        uses_self_arg = (
-            is_method
-            or ("staticmethod" not in decorators and arg_names and arg_names[0] in ("self", "cls"))
-        )
-        if uses_self_arg and arg_names and arg_names[0] in ("self", "cls") and arg_names[0] not in call_kwargs:
-            dummy = _DummySelf()
-            for k, v in raw_inputs.items():
-                if k.startswith("self__"):
-                    setattr(dummy, k[6:], copy.deepcopy(v))
-            val = fn(dummy, **call_kwargs)
+        fn_node, actual_name, class_node, in_class = _find_target(src, fname)
+        decorators = _dec_names(fn_node)
+        if class_node is not None:
+            if "property" in decorators:
+                kind = "property"
+            elif "classmethod" in decorators:
+                kind = "classmethod"
+            elif "staticmethod" in decorators:
+                kind = "staticmethod"
+            else:
+                kind = "instance"
+            for item in class_node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name != actual_name:
+                    item.decorator_list = []
+            mod_node = ast.Module(body=[class_node], type_ignores=[])
+            ast.fix_missing_locations(mod_node)
+            ns = {"__builtins__": dict(builtins_dict), "__name__": "<replay>"}
+            exec(compile(mod_node, "<class>", "exec"), ns)
+            cls = ns[class_node.name]
+            drop_receiver = kind in ("instance", "classmethod", "property")
+            pos_args, call_kwargs = _arg_bind(fn_node, raw_inputs, drop_receiver, builtins_dict)
+            if kind in ("staticmethod", "classmethod"):
+                val = getattr(cls, actual_name)(*pos_args, **call_kwargs)
+            else:
+                try:
+                    receiver = cls()
+                except Exception:
+                    receiver = object.__new__(cls)
+                for k, v in raw_inputs.items():
+                    if k.startswith("self__"):
+                        setattr(receiver, k[6:], copy.deepcopy(v))
+                if kind == "property":
+                    val = getattr(receiver, actual_name)
+                else:
+                    val = getattr(receiver, actual_name)(*pos_args, **call_kwargs)
         else:
-            val = fn(**call_kwargs)
+            arg_names = [a.arg for a in fn_node.args.posonlyargs + fn_node.args.args]
+            uses_self_arg = (
+                is_method
+                or ("staticmethod" not in decorators and arg_names and arg_names[0] in ("self", "cls"))
+            )
+            fn_node.decorator_list = []
+            fn_mod = ast.Module(body=[fn_node], type_ignores=[])
+            ast.fix_missing_locations(fn_mod)
+            ns = {"__builtins__": dict(builtins_dict), "__name__": "<replay>"}
+            exec(compile(fn_mod, "<func>", "exec"), ns)
+            fn = ns[actual_name]
+            if uses_self_arg and arg_names and arg_names[0] in ("self", "cls"):
+                pos_args, call_kwargs = _arg_bind(fn_node, raw_inputs, True, builtins_dict)
+                dummy = _DummySelf()
+                for k, v in raw_inputs.items():
+                    if k.startswith("self__"):
+                        setattr(dummy, k[6:], copy.deepcopy(v))
+                val = fn(dummy, *pos_args, **call_kwargs)
+            else:
+                pos_args, call_kwargs = _arg_bind(fn_node, raw_inputs, False, builtins_dict)
+                val = fn(*pos_args, **call_kwargs)
+        val = _materialize(val)
         return {"ok": True, "repr": repr(val), "val": val}
     except BaseException as exc:
         return {"ok": False, "exc": f"{type(exc).__name__}: {exc}"}

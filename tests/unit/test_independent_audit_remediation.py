@@ -12,7 +12,10 @@ from tracelens.investigate import run_investigation
 from tracelens.investigation.reproducer import _build_repro_script
 from tracelens.sandbox import OsSandbox
 from tracelens.security import ExecutionPolicy
+from tracelens.semantic.cfg_compare import compare_functions_cfg
 from tracelens.semantic.diff_runner import _decode_worker_verdict, compare_callables_sandboxed
+from tracelens.semantic.function_lift import compare_functions
+from tracelens.semantic.replay import replay_function_in_subprocess
 
 
 def _git(root: Path, *args: str) -> str:
@@ -227,3 +230,53 @@ def test_c13_malformed_worker_output_is_controlled() -> None:
         "not json at all", [{"inputs": {"x": 1}}],
     )
     assert verdict.status == VerdictStatus.UNSUPPORTED
+
+
+def test_c14_replay_and_cfg_positional_only_parameters() -> None:
+    old = "def f(x, /):\n    return x\n"
+    new = "def f(x, /):\n    return x + 1\n"
+    outcome = replay_function_in_subprocess(old, new, "f", {"x": 1})
+    assert outcome.diverged is True
+    assert outcome.old_exception is None and outcome.new_exception is None
+
+    old_def = "def f(x, /, y=1):\n    return x + y\n"
+    new_def = "def f(x, /, y=2):\n    return x + y\n"
+    assert compare_functions_cfg(old_def, new_def).status == VerdictStatus.DIFFERENT
+    assert compare_functions(old_def, new_def).status == VerdictStatus.DIFFERENT
+
+
+def test_c15_replay_generators_compare_materialized_values() -> None:
+    same = "def g():\n    yield 1\n"
+    assert replay_function_in_subprocess(same, same, "g", {}).diverged is False
+    changed = "def g():\n    yield 2\n"
+    assert replay_function_in_subprocess(same, changed, "g", {}).diverged is True
+    infinite = "def g():\n    while True:\n        yield 1\n"
+    outcome = replay_function_in_subprocess(infinite, infinite, "g", {})
+    assert outcome.diverged is False
+
+
+def test_c16_replay_handles_property_and_classmethod_state() -> None:
+    old_prop = (
+        "class Box:\n"
+        "    def __init__(self):\n"
+        "        self._v = 1\n"
+        "    @property\n"
+        "    def val(self):\n"
+        "        return self._v\n"
+    )
+    new_prop = old_prop.replace("self._v = 1", "self._v = 2")
+    assert replay_function_in_subprocess(old_prop, new_prop, "val", {}, is_method=True).diverged is True
+
+    old_cls = (
+        "class A:\n"
+        "    @classmethod\n"
+        "    def tag(cls):\n"
+        "        return cls.__name__\n"
+    )
+    new_cls = (
+        "class A:\n"
+        "    @classmethod\n"
+        "    def tag(cls):\n"
+        "        return cls.__name__ + '!'\n"
+    )
+    assert replay_function_in_subprocess(old_cls, new_cls, "tag", {}, is_method=True).diverged is True
