@@ -166,7 +166,7 @@ Frozen adapter timeouts and search limits (not changed during this run):
 | TraceLens | none in adapter (investigation completes or raises) | sandboxed semantic/reproducer limits inside engine |
 | CrossHair | 20 s per case | `--per_condition_timeout 3` |
 | AppMap | 25 s per pytest snapshot | pytest run under AppMap 4.0.0 |
-| Pynguin | 20 s per generation run; 15 s per pytest snapshot | `--maximum-search-time 6` |
+| Pynguin | 20 s per generation run in an isolated process group; 15 s per pytest snapshot | `--maximum-search-time 6` |
 
 These limits are frozen as implemented before the run. Differences are
 reported as a limitation because the tools have different native execution
@@ -178,7 +178,7 @@ tool runs use isolated temporary worktrees or copies.
 
 ## 6. Output and validation
 
-The runner writes:
+The runner clears stale `raw_runs` files, then writes:
 
 - `docs/validation/artifacts_stage6c/ground_truth_verification.json`
 - `docs/validation/artifacts_stage6c/stage6c_results.json`

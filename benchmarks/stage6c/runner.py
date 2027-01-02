@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,6 +48,9 @@ def run_stage6c(
     cache_root: Path = STAGE6C_CACHE_ROOT,
 ) -> dict[str, Any]:
     artifact_dir.mkdir(parents=True, exist_ok=True)
+    raw_root = artifact_dir / "raw_runs"
+    if raw_root.exists():
+        shutil.rmtree(raw_root)
     cases = build_stage6c_dataset(cache_root=cache_root)
     gt = verify_stage6c_ground_truth(cases, cache_root=cache_root)
     (artifact_dir / "ground_truth_verification.json").write_text(json.dumps(gt, indent=2), encoding="utf-8")

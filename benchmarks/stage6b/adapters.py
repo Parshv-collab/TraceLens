@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -608,6 +609,41 @@ def _verify_pynguin_environment(pg_bin: str) -> tuple[str | None, str]:
     return (lines[-1] if lines else "unknown"), ""
 
 
+def _run_pynguin_process(
+    cmd: list[str], *, cwd: str, env: dict[str, str], timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """Run Pynguin in its own process group and kill any lingering workers."""
+    proc = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+            return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            stdout, stderr = proc.communicate()
+            raise subprocess.TimeoutExpired(
+                cmd, timeout, output=(stdout or "") + (stderr or "")
+            ) from None
+    finally:
+        # Pynguin uses multiprocessing; ensure no worker outlives a timeout or a
+        # normal exit and skews later per-tool runtime comparisons.
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
 def run_pynguin_case(
     case: Stage6BCase,
     *,
@@ -670,7 +706,7 @@ def run_pynguin_case(
             src_new = new_wt / "src" if (new_wt / "src").is_dir() else new_wt
             src_old = old_wt / "src" if (old_wt / "src").is_dir() else old_wt
             env = {**os.environ, "PYNGUIN_DANGER_AWARE": "1"}
-            proc = subprocess.run(
+            proc = _run_pynguin_process(
                 [
                     pg_bin,
                     "--project-path", str(src_new),
@@ -680,8 +716,6 @@ def run_pynguin_case(
                 ],
                 cwd=str(root),
                 env=env,
-                capture_output=True,
-                text=True,
                 timeout=20,
             )
             gen_files = list(gen_dir.glob("test_*.py"))
@@ -729,9 +763,10 @@ def run_pynguin_case(
                 exit_code=proc.returncode,
                 raw_artifact_path=raw_path,
             )
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as exc:
             rt = time.perf_counter() - t0
-            raw_path = _save_raw(artifact_dir, "pynguin", av["case_id"], "TIMEOUT")
+            partial = str(getattr(exc, "output", "") or "")
+            raw_path = _save_raw(artifact_dir, "pynguin", av["case_id"], f"TIMEOUT\n{partial}")
             return ToolRunRecord(
                 tool_name="Pynguin",
                 tool_version=pg_version or "unknown",
