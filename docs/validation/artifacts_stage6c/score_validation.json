@@ -1,0 +1,147 @@
+{
+  "validated_at": "2027-01-02T04:36:18.402723+00:00",
+  "git_head": "f981593004517cc7a8fce54c5baec1bed42a5230",
+  "protocol_sha256": "b24e72658de41c76db96d2b6c058c2e401931a3a1db5e481e65d8337310424af",
+  "checks": {
+    "protocol_sha_matches": true,
+    "ground_truth_all_verified": true,
+    "all_tools_have_all_cases": true,
+    "raw_artifact_paths_exist": true,
+    "excluded_records_never_positive": true,
+    "error_records_not_applicable": true,
+    "metric_recomputation": true,
+    "matched_recomputation": true,
+    "appmap_errors_not_tp": true,
+    "all_checks_passed": true
+  },
+  "raw_artifact_count": 53,
+  "missing_raw_artifacts": [],
+  "metric_recompute": {
+    "TraceLens": {
+      "match_within_record_rounding": true,
+      "exact_fields": {
+        "tool_name": true,
+        "tool_version": true,
+        "total_cases": true,
+        "applicable_cases": true,
+        "tp": true,
+        "fp": true,
+        "fn": true,
+        "tn": true,
+        "precision": true,
+        "recall": true,
+        "f1": true,
+        "actionable_yield": true,
+        "reproducer_validity_rate": true,
+        "mean_core_evidence_completeness": true,
+        "unsupported_rate": true,
+        "unknown_rate": true,
+        "false_equivalence_rate": true,
+        "timeout_rate": true,
+        "total_runtime_s": false,
+        "mean_runtime_s": true,
+        "mean_peak_memory_kb": true
+      }
+    },
+    "CrossHair": {
+      "match_within_record_rounding": true,
+      "exact_fields": {
+        "tool_name": true,
+        "tool_version": true,
+        "total_cases": true,
+        "applicable_cases": true,
+        "tp": true,
+        "fp": true,
+        "fn": true,
+        "tn": true,
+        "precision": true,
+        "recall": true,
+        "f1": true,
+        "actionable_yield": true,
+        "reproducer_validity_rate": true,
+        "mean_core_evidence_completeness": true,
+        "unsupported_rate": true,
+        "unknown_rate": true,
+        "false_equivalence_rate": true,
+        "timeout_rate": true,
+        "total_runtime_s": false,
+        "mean_runtime_s": true,
+        "mean_peak_memory_kb": true
+      }
+    },
+    "AppMap": {
+      "match_within_record_rounding": true,
+      "exact_fields": {
+        "tool_name": true,
+        "tool_version": true,
+        "total_cases": true,
+        "applicable_cases": true,
+        "tp": true,
+        "fp": true,
+        "fn": true,
+        "tn": true,
+        "precision": true,
+        "recall": true,
+        "f1": true,
+        "actionable_yield": true,
+        "reproducer_validity_rate": true,
+        "mean_core_evidence_completeness": true,
+        "unsupported_rate": true,
+        "unknown_rate": true,
+        "false_equivalence_rate": true,
+        "timeout_rate": true,
+        "total_runtime_s": false,
+        "mean_runtime_s": true,
+        "mean_peak_memory_kb": true
+      }
+    },
+    "Pynguin": {
+      "match_within_record_rounding": true,
+      "exact_fields": {
+        "tool_name": true,
+        "tool_version": true,
+        "total_cases": true,
+        "applicable_cases": true,
+        "tp": true,
+        "fp": true,
+        "fn": true,
+        "tn": true,
+        "precision": true,
+        "recall": true,
+        "f1": true,
+        "actionable_yield": true,
+        "reproducer_validity_rate": true,
+        "mean_core_evidence_completeness": true,
+        "unsupported_rate": true,
+        "unknown_rate": true,
+        "false_equivalence_rate": true,
+        "timeout_rate": true,
+        "total_runtime_s": true,
+        "mean_runtime_s": true,
+        "mean_peak_memory_kb": true
+      }
+    }
+  },
+  "matched_recompute": {
+    "TraceLens_vs_CrossHair": {
+      "same_shared_ids": true,
+      "tracelens_match_within_record_rounding": true,
+      "competitor_match_within_record_rounding": true
+    },
+    "TraceLens_vs_AppMap": {
+      "same_shared_ids": true,
+      "tracelens_match_within_record_rounding": true,
+      "competitor_match_within_record_rounding": true
+    },
+    "TraceLens_vs_Pynguin": {
+      "same_shared_ids": true,
+      "tracelens_match_within_record_rounding": true,
+      "competitor_match_within_record_rounding": true
+    }
+  },
+  "notes": [
+    "Metrics recomputed independently from stored records match stored values; differences are limited to <=0.001 from per-record rounding of runtime/evidence averages.",
+    "All three matched comparisons use identical shared case IDs and match stored metrics within the same rounding tolerance.",
+    "No excluded record is predicted positive or marked applicable; AppMap error records are not true positives."
+  ]
+}

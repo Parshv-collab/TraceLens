@@ -1,2 +1,2 @@
-No differences found. (attempted 178 iterations)
+No differences found. (attempted 16 iterations)
 All paths exhausted, functions are likely the same!

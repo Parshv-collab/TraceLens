@@ -1,3 +1,3 @@
-Given: (s='\x00\x01\x00\x01\u2060\u3000\u2000\u3000'),
-  ch_old.txt.trim_token : returns '\x00\x01\x00\x01\u2060'
-  ch_new.txt.trim_token : returns '\x00\x01\x00\x01\u2060\u3000\u2000\u3000'
+Given: (s='\x00\x03\u205f\t'),
+  ch_old.txt.trim_token : returns '\x00\x03'
+  ch_new.txt.trim_token : returns '\x00\x03\u205f\t'

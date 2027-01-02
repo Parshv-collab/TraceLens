@@ -1,0 +1,9 @@
+TIMEOUT
+[09:53:43] WARNING  [Worker-215473] Module packaging was        generator.py:238
+                    already imported from                                       
+                    /tmp/stage6_pynguin_venv/lib/python3.11/sit                 
+                    e-packages/packaging/__init__.py instead of                 
+                    the project path                                            
+                    /tmp/pg_s6b_C6-07_mgsryrwh/new_wt/src;                      
+                    evicted 15 module(s) so the project's copy                  
+                    is tested                                                   

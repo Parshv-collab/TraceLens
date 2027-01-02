@@ -1,0 +1,20 @@
+[09:46:57] WARNING  [Worker-204736] Module packaging was        generator.py:238
+                    already imported from                                       
+                    /tmp/stage6_pynguin_venv/lib/python3.11/sit                 
+                    e-packages/packaging/__init__.py instead of                 
+                    the project path                                            
+                    /tmp/pg_s6b_C6-03_qiynz2nk/new_wt/src;                      
+                    evicted 15 module(s) so the project's copy                  
+                    is tested                                                   
+[09:47:05] WARNING  [Worker-206550] Unpicklable       subprocess_executor.py:672
+                    exceptions, final results might                             
+                    differ from classic execution                               
+                    with same seed:                                             
+                    [ParserSyntaxError()]                                       
+           WARNING  [Worker-206550] Unpicklable       subprocess_executor.py:672
+                    exceptions, final results might                             
+                    differ from classic execution                               
+                    with same seed:                                             
+                    [ParserSyntaxError()]
+generated_files=['test__tokenizer.py']
+pytest_new=0 pytest_old=0

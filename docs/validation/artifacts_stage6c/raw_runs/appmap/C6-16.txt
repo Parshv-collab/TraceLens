@@ -1,3 +1,8 @@
+parent_rc=0
 .                                                                        [100%]
 1 passed in 0.02s
+---
+head_rc=0
+.                                                                        [100%]
+1 passed in 0.03s
 appmap_files=1

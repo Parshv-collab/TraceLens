@@ -1,0 +1,8 @@
+TIMEOUT
+[09:58:19] WARNING  [Worker-221861] Module more_itertools was   generator.py:238
+                    already imported from                                       
+                    /tmp/stage6_pynguin_venv/lib/python3.11/sit                 
+                    e-packages/setuptools/_vendor/more_itertool                 
+                    s/__init__.py instead of the project path                   
+                    /tmp/pg_s6b_C6-09_4bze4p69/new_wt; evicted                  
+                    3 module(s) so the project's copy is tested                 
