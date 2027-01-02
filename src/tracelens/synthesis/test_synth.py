@@ -20,6 +20,7 @@ from tracelens.contracts import (
     SemanticVerdict,
     VerdictStatus,
 )
+from tracelens.mutation._fast_exec import ForkedTestRunner, can_use_forked_executor
 from tracelens.mutation.operators import find_sites, make_mutant
 from tracelens.security import RedactionPolicy, ResourceLimits, make_posix_rlimit_preexec, safe_resolve_under
 from tracelens.source.discovery import ROOT_SKIP, SKIP_DIRS
@@ -267,25 +268,35 @@ def _eval_callable_in_subprocess(
     return bool(data["ok"]), data.get("repr"), data.get("type"), data.get("exc")
 
 
-def _run_test_file(work_dir: str, test_file: str, framework: str, src_dir: str) -> bool:
+def _synth_test_env_and_args(
+    work_dir: str, test_file: str, framework: str, src_dir: str
+) -> tuple[dict[str, str], list[str]]:
     pp = os.pathsep.join(os.path.join(work_dir, d) for d in (".", src_dir))
     cache_dir = os.path.join(work_dir, "_tl_synth_cache")
-    env = RedactionPolicy().sanitize_env(
-        overrides={"PYTHONPATH": pp, "PYTHONPYCACHEPREFIX": cache_dir}
-    )
-    lim = ResourceLimits(timeout_s=10.0, max_memory_mb=512)
-    from tracelens._frozen import python_module_cmd
+    env = RedactionPolicy().sanitize_env(overrides={"PYTHONPATH": pp})
     if framework == "pytest":
-        cmd = python_module_cmd(
-            "pytest",
-            "-q",
-            "--no-header",
-            "-o",
-            f"cache_dir={cache_dir}/pytest",
-            test_file,
-        )
+        args = ["-q", "--no-header", "-o", f"cache_dir={cache_dir}/pytest", test_file]
     else:
-        cmd = python_module_cmd("unittest", test_file)
+        args = [test_file]
+    return env, args
+
+
+def _run_test_file(
+    work_dir: str,
+    test_file: str,
+    framework: str,
+    src_dir: str,
+    *,
+    fast_runner: ForkedTestRunner | None = None,
+) -> bool:
+    env, args = _synth_test_env_and_args(work_dir, test_file, framework, src_dir)
+    lim = ResourceLimits(timeout_s=10.0, max_memory_mb=512)
+    if fast_runner is not None:
+        fast_res = fast_runner.run(args, timeout_s=lim.timeout_s)
+        if fast_res is not None:
+            return fast_res[0] == 0
+    from tracelens._frozen import python_module_cmd
+    cmd = python_module_cmd(framework, *args)
     proc = subprocess.run(
         cmd,
         cwd=work_dir,
@@ -397,68 +408,82 @@ def synthesize_tests_from_mutations(
     with tempfile.TemporaryDirectory(prefix="tl_synth_") as tmp:
         work_dir = os.path.join(tmp, "repo")
         shutil.copytree(root_abs, work_dir, ignore=ignore)
-
-        for idx, mr in enumerate(candidates, 1):
-            rel = mr.site.file
-            orig_src = originals.get(rel)
-            if not orig_src:
-                continue
-            spec = _find_enclosing_callable(orig_src, mr.site.lineno)
-            if spec is None:
-                continue
-            witness = dict(mr.semantic_verdict.verified_witness or {})
-            if not all(p in witness for p in spec.params):
-                continue
-            init_kw = _resolve_init_kwargs(spec, witness, class_init_args)
-            if init_kw is None:
-                continue
-
-            mod_name = _module_name_from_rel(rel, src_dir)
-            method_kw = {p: witness[p] for p in spec.params}
-            ok, expected_repr, _type_name, exc_name = _eval_callable_in_subprocess(
-                work_dir, mod_name, spec, init_kw, method_kw, src_dir
+        fast_runner: ForkedTestRunner | None = None
+        if can_use_forked_executor():
+            s_env, _ = _synth_test_env_and_args(work_dir, "", framework, src_dir)
+            fast_runner = ForkedTestRunner(
+                framework, work_dir, s_env, ResourceLimits(timeout_s=10.0, max_memory_mb=512)
             )
-            test_name = f"test_synthesized_{_sanitize_ident(spec.qualname)}_line_{mr.site.lineno}_{idx}"
-            code = _build_test_code(
-                mod_name, spec, init_kw, method_kw, ok, expected_repr, exc_name, test_name, framework
-            )
-            if code is None:
-                continue
 
-            synth_rel = f"_tracelens_synth_{idx}.py"
-            synth_path = os.path.join(work_dir, synth_rel)
-            with open(synth_path, "w", encoding="utf-8") as fh:
-                fh.write(code)
+        try:
+            for idx, mr in enumerate(candidates, 1):
+                rel = mr.site.file
+                orig_src = originals.get(rel)
+                if not orig_src:
+                    continue
+                spec = _find_enclosing_callable(orig_src, mr.site.lineno)
+                if spec is None:
+                    continue
+                witness = dict(mr.semantic_verdict.verified_witness or {})
+                if not all(p in witness for p in spec.params):
+                    continue
+                init_kw = _resolve_init_kwargs(spec, witness, class_init_args)
+                if init_kw is None:
+                    continue
 
-            passes_orig = _run_test_file(work_dir, synth_rel, framework, src_dir)
-            kills_mut = False
-            mut_res = make_mutant(orig_src, mr.site)
-            if passes_orig and mut_res is not None:
-                target = safe_resolve_under(work_dir, rel)
-                try:
-                    with open(target, "w", encoding="utf-8") as fh:
-                        fh.write(mut_res[0])
-                    kills_mut = not _run_test_file(work_dir, synth_rel, framework, src_dir)
-                finally:
-                    with open(target, "w", encoding="utf-8") as fh:
-                        fh.write(orig_src)
-
-            if os.path.exists(synth_path):
-                os.remove(synth_path)
-
-            synthesized.append(
-                SynthesizedTest(
-                    name=test_name,
-                    file=rel,
-                    lineno=mr.site.lineno,
-                    function_name=spec.qualname,
-                    witness=witness,
-                    code=code,
-                    framework=framework,
-                    verified_passes_original=passes_orig,
-                    verified_kills_mutant=kills_mut,
+                mod_name = _module_name_from_rel(rel, src_dir)
+                method_kw = {p: witness[p] for p in spec.params}
+                ok, expected_repr, _type_name, exc_name = _eval_callable_in_subprocess(
+                    work_dir, mod_name, spec, init_kw, method_kw, src_dir
                 )
-            )
+                test_name = f"test_synthesized_{_sanitize_ident(spec.qualname)}_line_{mr.site.lineno}_{idx}"
+                code = _build_test_code(
+                    mod_name, spec, init_kw, method_kw, ok, expected_repr, exc_name, test_name, framework
+                )
+                if code is None:
+                    continue
+
+                synth_rel = f"_tracelens_synth_{idx}.py"
+                synth_path = os.path.join(work_dir, synth_rel)
+                with open(synth_path, "w", encoding="utf-8") as fh:
+                    fh.write(code)
+
+                passes_orig = _run_test_file(
+                    work_dir, synth_rel, framework, src_dir, fast_runner=fast_runner
+                )
+                kills_mut = False
+                mut_res = make_mutant(orig_src, mr.site)
+                if passes_orig and mut_res is not None:
+                    target = safe_resolve_under(work_dir, rel)
+                    try:
+                        with open(target, "w", encoding="utf-8") as fh:
+                            fh.write(mut_res[0])
+                        kills_mut = not _run_test_file(
+                            work_dir, synth_rel, framework, src_dir, fast_runner=fast_runner
+                        )
+                    finally:
+                        with open(target, "w", encoding="utf-8") as fh:
+                            fh.write(orig_src)
+
+                if os.path.exists(synth_path):
+                    os.remove(synth_path)
+
+                synthesized.append(
+                    SynthesizedTest(
+                        name=test_name,
+                        file=rel,
+                        lineno=mr.site.lineno,
+                        function_name=spec.qualname,
+                        witness=witness,
+                        code=code,
+                        framework=framework,
+                        verified_passes_original=passes_orig,
+                        verified_kills_mutant=kills_mut,
+                    )
+                )
+        finally:
+            if fast_runner is not None:
+                fast_runner.close()
 
     return synthesized
 
@@ -582,61 +607,76 @@ def synthesize_regression_tests_from_verdicts(
             else:
                 contrast_source = new_source
 
-        for idx, verdict in enumerate(candidates, 1):
-            witness = dict(verdict.verified_witness or {})
-            spec = _resolve_callable_for_verdict(
-                disk_source,
-                witness,
-                function_name=function_name,
-                class_name=class_name,
-                lineno=lineno,
+        fast_runner: ForkedTestRunner | None = None
+        if can_use_forked_executor():
+            s_env, _ = _synth_test_env_and_args(work_dir, "", framework, src_dir)
+            fast_runner = ForkedTestRunner(
+                framework, work_dir, s_env, ResourceLimits(timeout_s=10.0, max_memory_mb=512)
             )
-            if spec is None or not all(p in witness for p in spec.params):
-                continue
-            init_kw = _resolve_init_kwargs(spec, witness, class_init_args)
-            if init_kw is None:
-                continue
 
-            method_kw = {p: witness[p] for p in spec.params}
-            ok, expected_repr, _type_name, exc_name = _eval_callable_in_subprocess(
-                work_dir, module_name, spec, init_kw, method_kw, src_dir
-            )
-            test_name = f"test_regression_{_sanitize_ident(spec.qualname)}_line_{spec.lineno}_{idx}"
-            code = _build_test_code(
-                module_name, spec, init_kw, method_kw, ok, expected_repr, exc_name, test_name, framework
-            )
-            if code is None:
-                continue
-
-            synth_rel = f"_tracelens_reg_{idx}.py"
-            synth_path = os.path.join(work_dir, synth_rel)
-            pathlib.Path(synth_path).write_text(code, encoding="utf-8")
-
-            passes_orig = _run_test_file(work_dir, synth_rel, framework, src_dir)
-            kills_contrast = False
-            if passes_orig and contrast_source is not None:
-                try:
-                    pathlib.Path(target_path).write_text(contrast_source, encoding="utf-8")
-                    kills_contrast = not _run_test_file(work_dir, synth_rel, framework, src_dir)
-                finally:
-                    pathlib.Path(target_path).write_text(disk_source, encoding="utf-8")
-
-            if os.path.exists(synth_path):
-                os.remove(synth_path)
-
-            synthesized.append(
-                SynthesizedTest(
-                    name=test_name,
-                    file=rel_guess,
-                    lineno=spec.lineno,
-                    function_name=spec.qualname,
-                    witness=witness,
-                    code=code,
-                    framework=framework,
-                    verified_passes_original=passes_orig,
-                    verified_kills_mutant=kills_contrast,
+        try:
+            for idx, verdict in enumerate(candidates, 1):
+                witness = dict(verdict.verified_witness or {})
+                spec = _resolve_callable_for_verdict(
+                    disk_source,
+                    witness,
+                    function_name=function_name,
+                    class_name=class_name,
+                    lineno=lineno,
                 )
-            )
+                if spec is None or not all(p in witness for p in spec.params):
+                    continue
+                init_kw = _resolve_init_kwargs(spec, witness, class_init_args)
+                if init_kw is None:
+                    continue
+
+                method_kw = {p: witness[p] for p in spec.params}
+                ok, expected_repr, _type_name, exc_name = _eval_callable_in_subprocess(
+                    work_dir, module_name, spec, init_kw, method_kw, src_dir
+                )
+                test_name = f"test_regression_{_sanitize_ident(spec.qualname)}_line_{spec.lineno}_{idx}"
+                code = _build_test_code(
+                    module_name, spec, init_kw, method_kw, ok, expected_repr, exc_name, test_name, framework
+                )
+                if code is None:
+                    continue
+
+                synth_rel = f"_tracelens_reg_{idx}.py"
+                synth_path = os.path.join(work_dir, synth_rel)
+                pathlib.Path(synth_path).write_text(code, encoding="utf-8")
+
+                passes_orig = _run_test_file(
+                    work_dir, synth_rel, framework, src_dir, fast_runner=fast_runner
+                )
+                kills_contrast = False
+                if passes_orig and contrast_source is not None:
+                    try:
+                        pathlib.Path(target_path).write_text(contrast_source, encoding="utf-8")
+                        kills_contrast = not _run_test_file(
+                            work_dir, synth_rel, framework, src_dir, fast_runner=fast_runner
+                        )
+                    finally:
+                        pathlib.Path(target_path).write_text(disk_source, encoding="utf-8")
+
+                if os.path.exists(synth_path):
+                    os.remove(synth_path)
+
+                synthesized.append(
+                    SynthesizedTest(
+                        name=test_name,
+                        file=rel_guess,
+                        lineno=spec.lineno,
+                        function_name=spec.qualname,
+                        witness=witness,
+                        code=code,
+                        framework=framework,
+                        verified_passes_original=passes_orig,
+                        verified_kills_mutant=kills_contrast,
+                    )
+                )
+        finally:
+            if fast_runner is not None:
+                fast_runner.close()
 
     return synthesized
 

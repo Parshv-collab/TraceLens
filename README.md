@@ -59,17 +59,25 @@ PYTHONPATH=src .venv/bin/python -m tracelens serve --host 127.0.0.1 --port 8765
 cd desktop && npm run dev
 ```
 
-## Verification Commands & Test Counts
+## Verification Commands & Test Tiers
+
+See [TEST_EXECUTION_PERFORMANCE_REPORT.md](docs/validation/TEST_EXECUTION_PERFORMANCE_REPORT.md) for measured timings and before/after benchmarks across all 4 tiers.
 
 ```bash
-# One-command full verification (Ruff + Pytest + Desktop Vitest/Build + Rust cargo test + VS Code)
+# Fast smoke verification (Tier 1: lint + imports, CLI, AST-only investigation, reports, security)
+.venv/bin/ruff check src tests benchmarks && PYTHONPATH=src:. .venv/bin/pytest -m smoke -q
+
+# Fast regression verification (Tier 2: all unit + security suites)
+PYTHONPATH=src:. .venv/bin/pytest tests/unit/ tests/security/ -n 8 -q
+
+# Integration verification (Tier 3: all integration + 6 department suites)
+PYTHONPATH=src:. .venv/bin/pytest tests/integration/ tests/departments/ -n 8 -q
+
+# Complete Python release verification (Tier 4: all unit/security/integration/dept/mutation/E2E/benchmark tests)
+PYTHONPATH=src:. .venv/bin/pytest -n 8 -q
+
+# Full cross-language release verification (Ruff + Pytest + Desktop Vitest/Build + Rust cargo test + VS Code)
 ./scripts/verify_all.sh
-
-# Python full suite
-.venv/bin/pytest -n 8 -q
-
-# Python linter on refactored modules (0 errors)
-.venv/bin/ruff check src/tracelens/path_guards.py src/tracelens/cli.py src/tracelens/cli_commands/ src/tracelens/server.py src/tracelens/server_routes/ src/tracelens/investigate.py src/tracelens/investigation/ src/tracelens/dependencies/ src/tracelens/semantic/cfg*.py src/tracelens/correlation/graph*.py src/tracelens/correlation/pass_*.py src/tracelens/correlation/contradictions.py src/tracelens/correlation/timeline.py src/tracelens/correlation/registry.py
 
 # Desktop frontend typecheck, Vitest (4 passed), & production build
 cd desktop && npm run typecheck && npm test && npm run build

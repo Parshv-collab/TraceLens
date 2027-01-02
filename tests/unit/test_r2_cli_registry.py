@@ -33,6 +33,7 @@ ALL_SUBCOMMANDS = (
 )
 
 
+@pytest.mark.smoke
 @pytest.mark.parametrize("subcmd", ALL_SUBCOMMANDS)
 def test_all_subcommands_help_exits_zero(subcmd: str) -> None:
     """Every registered CLI subcommand must expose --help and exit 0."""
@@ -41,6 +42,7 @@ def test_all_subcommands_help_exits_zero(subcmd: str) -> None:
     assert exc_info.value.code == 0
 
 
+@pytest.mark.smoke
 def test_unknown_subcommand_returns_2() -> None:
     assert cli_main(["no-such-command"]) == 2
 

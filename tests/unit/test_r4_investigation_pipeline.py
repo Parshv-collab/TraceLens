@@ -139,6 +139,7 @@ def test_run_investigation_uncommitted_working_tree_diff(tmp_path: pathlib.Path)
     assert any(v.status == VerdictStatus.DIFFERENT for v in res.semantic_verdicts)
 
 
+@pytest.mark.smoke
 def test_run_investigation_non_git_dir_degrades_gracefully(tmp_path: pathlib.Path) -> None:
     nongit = tmp_path / "nongit"
     nongit.mkdir()

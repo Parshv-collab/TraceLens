@@ -92,6 +92,13 @@ DEFAULT_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     ),
 )
 
+_DEFAULT_COMBINED_SECRET_RE = re.compile(
+    "|".join(
+        f"(?i:{p.pattern[4:]})" if p.pattern.startswith("(?i)") else f"(?:{p.pattern})"
+        for p in DEFAULT_SECRET_PATTERNS
+    )
+)
+
 
 def sha256_bytes(data: bytes) -> str:
     """Return hex SHA-256 digest of raw bytes."""
@@ -214,6 +221,11 @@ class RedactionPolicy:
 
     def redact_text(self, text: str) -> str:
         """Scrub known secret patterns from arbitrary text."""
+        if not text:
+            return text
+        if self.secret_patterns == DEFAULT_SECRET_PATTERNS:
+            if len(text) < 9 or _DEFAULT_COMBINED_SECRET_RE.search(text) is None:
+                return text
         out = text
         for pat in self.secret_patterns:
             out = pat.sub(self.redacted_marker, out)

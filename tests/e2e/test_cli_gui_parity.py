@@ -9,6 +9,8 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
+
 from tracelens import service as svc
 from tracelens.cli import main as cli_main
 
@@ -143,6 +145,7 @@ def _build_parity_repo(tmp_path: pathlib.Path) -> tuple[pathlib.Path, str, str, 
     return repo, c1, c2, c3
 
 
+@pytest.mark.release
 def test_cli_service_and_http_parity_all_18_operations(tmp_path, capsys, monkeypatch):
     repo, c1, c2, c3 = _build_parity_repo(tmp_path)
     db_path = tmp_path / "parity.db"

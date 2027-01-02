@@ -662,7 +662,6 @@ def run_traced(
         environment = pol.sanitize_env(
             overrides={
                 **env_map,
-                "PYTHONPYCACHEPREFIX": temp_directory,
                 "PYTHONPATH": pp,
                 "TRACELENS_TRACE_CONFIG": trace_config_path,
             }

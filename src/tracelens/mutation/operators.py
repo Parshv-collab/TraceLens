@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import ast
+import functools
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
-from tracelens.contracts import MutantStatus, MutationResult, MutationSite, VerdictStatus
+from tracelens.contracts import DomainAssumption, MutantStatus, MutationResult, MutationSite, VerdictStatus
+from tracelens.security import sha256_json, sha256_text
 
 OP_SWAP: dict[type[ast.AST], type[ast.AST]] = {
     ast.Lt: ast.LtE,
@@ -335,34 +339,53 @@ def _node_matches_kind(node: ast.AST, kind: str, arg: int | None) -> bool:
     return False
 
 
-def _find_enclosing_function_sources(orig_src: str, mut_src: str, lineno: int) -> tuple[str, str, str] | None:
-    """Return (func_name, orig_func_src, mut_func_src) for the innermost function enclosing lineno."""
-    try:
-        orig_tree = ast.parse(orig_src)
-        mut_tree = ast.parse(mut_src)
-    except SyntaxError:
-        return None
+_EQ_CACHE_LOCK = threading.Lock()
+_EQ_CACHE: OrderedDict[tuple[str, str, str, str, str], Any] = OrderedDict()
+_EQ_CACHE_MAX = 2048
 
-    best: ast.FunctionDef | None = None
-    for node in ast.walk(orig_tree):
+
+@functools.lru_cache(maxsize=256)
+def _extract_orig_function_spans(orig_src: str) -> tuple[tuple[str, int, int, str], ...]:
+    """Parse and unparse all FunctionDef nodes in orig_src once per source string."""
+    try:
+        tree = ast.parse(orig_src)
+    except SyntaxError:
+        return ()
+    spans: list[tuple[str, int, int, str]] = []
+    for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
             end = getattr(node, "end_lineno", node.lineno) or node.lineno
-            if node.lineno <= lineno <= end:
-                if best is None or node.lineno >= best.lineno:
-                    best = node
+            spans.append((node.name, node.lineno, end, ast.unparse(node)))
+    return tuple(spans)
+
+
+def _find_enclosing_function_sources(orig_src: str, mut_src: str, lineno: int) -> tuple[str, str, str] | None:
+    """Return (func_name, orig_func_src, mut_func_src) for the innermost function enclosing lineno."""
+    spans = _extract_orig_function_spans(orig_src)
+    if not spans:
+        return None
+    best: tuple[str, int, int, str] | None = None
+    for name, start, end, unparsed in spans:
+        if start <= lineno <= end:
+            if best is None or start >= best[1]:
+                best = (name, start, end, unparsed)
     if best is None:
+        return None
+    try:
+        mut_tree = ast.parse(mut_src)
+    except SyntaxError:
         return None
 
     # Match the corresponding FunctionDef in mut_tree by name and closest start lineno.
     mut_matches = [
         n
         for n in ast.walk(mut_tree)
-        if isinstance(n, ast.FunctionDef) and n.name == best.name
+        if isinstance(n, ast.FunctionDef) and n.name == best[0]
     ]
     if not mut_matches:
         return None
-    mut_fn = min(mut_matches, key=lambda n: abs(n.lineno - best.lineno))
-    return best.name, ast.unparse(best), ast.unparse(mut_fn)
+    mut_fn = min(mut_matches, key=lambda n: abs(n.lineno - best[1]))
+    return best[0], best[3], ast.unparse(mut_fn)
 
 
 def check_mutant_equivalence(
@@ -386,28 +409,58 @@ def check_mutant_equivalence(
     except Exception:
         return None
 
-    fn_verdict = None
     enc = _find_enclosing_function_sources(src, mut_src, site.lineno)
-    if enc is not None:
-        _fn_name, orig_fn_src, mut_fn_src = enc
-        try:
-            fn_verdict = compare_functions(orig_fn_src, mut_fn_src, assumptions=assumptions)
-            if fn_verdict.status in (VerdictStatus.EQUIVALENT, VerdictStatus.DIFFERENT):
-                return fn_verdict
-        except Exception:
-            fn_verdict = None
+    can_cache = (
+        (assumptions is None or isinstance(assumptions, DomainAssumption))
+        and getattr(compare_expressions, "__module__", "") == "tracelens.semantic.engine"
+        and getattr(compare_functions, "__module__", "") == "tracelens.semantic.function_lift"
+    )
+    cache_key: tuple[str, str, str, str, str] | None = None
+    if can_cache:
+        dom_obj = assumptions if isinstance(assumptions, DomainAssumption) else DomainAssumption()
+        cache_key = (
+            sha256_text(enc[1] if enc is not None else ""),
+            sha256_text(enc[2] if enc is not None else ""),
+            sha256_text(expr_old or ""),
+            sha256_text(expr_new or ""),
+            sha256_json(dom_obj.to_dict()),
+        )
+        with _EQ_CACHE_LOCK:
+            if cache_key in _EQ_CACHE:
+                _EQ_CACHE.move_to_end(cache_key)
+                return _EQ_CACHE[cache_key]
 
-    if expr_old and expr_new:
-        try:
-            expr_verdict = compare_expressions(expr_old, expr_new, assumptions=assumptions)
-            if expr_verdict.status in (VerdictStatus.EQUIVALENT, VerdictStatus.DIFFERENT):
-                return expr_verdict
-            if fn_verdict is None or fn_verdict.status == VerdictStatus.UNSUPPORTED:
-                return expr_verdict
-        except Exception:
-            pass
+    def _compute() -> Any:
+        fn_verdict = None
+        if enc is not None:
+            _fn_name, orig_fn_src, mut_fn_src = enc
+            try:
+                fn_verdict = compare_functions(orig_fn_src, mut_fn_src, assumptions=assumptions)
+                if fn_verdict.status in (VerdictStatus.EQUIVALENT, VerdictStatus.DIFFERENT):
+                    return fn_verdict
+            except Exception:
+                fn_verdict = None
 
-    return fn_verdict
+        if expr_old and expr_new:
+            try:
+                expr_verdict = compare_expressions(expr_old, expr_new, assumptions=assumptions)
+                if expr_verdict.status in (VerdictStatus.EQUIVALENT, VerdictStatus.DIFFERENT):
+                    return expr_verdict
+                if fn_verdict is None or fn_verdict.status == VerdictStatus.UNSUPPORTED:
+                    return expr_verdict
+            except Exception:
+                pass
+
+        return fn_verdict
+
+    verdict = _compute()
+    if cache_key is not None and verdict is not None:
+        with _EQ_CACHE_LOCK:
+            _EQ_CACHE[cache_key] = verdict
+            _EQ_CACHE.move_to_end(cache_key)
+            if len(_EQ_CACHE) > _EQ_CACHE_MAX:
+                _EQ_CACHE.popitem(last=False)
+    return verdict
 
 
 def filter_equivalent_mutants(

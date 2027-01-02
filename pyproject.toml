@@ -24,6 +24,12 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+markers = [
+    "smoke: Tier 1 fast smoke checks (imports, CLI startup, basic investigation, reporting, essential security)",
+    "regression: Tier 2 unit and security regression tests",
+    "integration: Tier 3 cross-module integration and department suites",
+    "release: Tier 4 full E2E parity, mutation, and benchmark release gates",
+]
 
 [tool.ruff]
 target-version = "py310"

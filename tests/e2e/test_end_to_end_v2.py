@@ -258,6 +258,7 @@ def _build_synthetic_multi_module_repo(repo: pathlib.Path) -> tuple[str, str, st
     return c1, c2, c3, c4
 
 
+@pytest.mark.smoke
 def test_package_exports():
     assert PLATFORM_VERSION == "0.1.0"
     assert SCHEMA_VERSION == "1.0.0"
@@ -265,6 +266,7 @@ def test_package_exports():
     assert tracelens.run_investigation is run_investigation
 
 
+@pytest.mark.release
 def test_end_to_end_investigation_all_six_departments_and_reports(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -362,6 +364,7 @@ def test_end_to_end_investigation_all_six_departments_and_reports(tmp_path):
     assert "Auto-Synthesized Verification Tests" in extracted
 
 
+@pytest.mark.smoke
 def test_ast_only_default_never_executes_target_and_readonly_fallback(tmp_path):
     repo = tmp_path / "ast_only_repo"
     repo.mkdir()
@@ -455,6 +458,7 @@ def test_failing_baseline_test_suite_handled_gracefully_as_confirmed_regression(
     assert "check" in reg_syms
 
 
+@pytest.mark.release
 def test_cli_investigate_and_all_subcommands_end_to_end(tmp_path, capsys):
     repo = tmp_path / "cli_repo"
     repo.mkdir()

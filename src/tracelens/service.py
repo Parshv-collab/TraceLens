@@ -332,8 +332,17 @@ def svc_synth_tests(
         (s, "ALL" if (s.file, s.lineno) in imp else tuple(line_map.get((s.file, s.lineno), ())))
         for s in raw_sites
     ]
+    from tracelens.mutation.runner import default_mutation_jobs
+
     results = run_mutants(
-        root, rel_tests, items, originals, max(5.0, 3.0 * dur), 1, rel_src, semantic_check=True
+        root,
+        rel_tests,
+        items,
+        originals,
+        max(5.0, 3.0 * dur),
+        default_mutation_jobs(),
+        rel_src,
+        semantic_check=True,
     )
     synth = synthesize_tests_from_mutations(
         root, originals, results, framework=framework, src_dir=rel_src

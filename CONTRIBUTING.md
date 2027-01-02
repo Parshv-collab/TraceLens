@@ -8,15 +8,30 @@ source .venv/bin/activate
 pip install -e ".[dev,semantic,reporting,cst,graph]"
 ```
 
-## Verification Checks
+## Verification Tiers
 
-Run these checks before opening a pull request:
+No tests are silently excluded when running plain `pytest`; explicit tiers speed up feedback:
 
-```bash
-.venv/bin/ruff check src tests examples benchmarks
-.venv/bin/python -m compileall -q src
-PYTHONPATH=src .venv/bin/pytest -n 8 -q
-```
+- **Tier 1 — Fast smoke verification** (imports, CLI `--help`, AST-only investigation, reporting, core security):
+  ```bash
+  .venv/bin/ruff check src tests benchmarks && PYTHONPATH=src:. .venv/bin/pytest -m smoke -q
+  ```
+- **Tier 2 — Fast regression verification** (all unit + security tests):
+  ```bash
+  .venv/bin/ruff check src tests benchmarks && PYTHONPATH=src:. .venv/bin/pytest tests/unit/ tests/security/ -n 8 -q
+  ```
+- **Tier 3 — Integration verification** (cross-module integration + all 6 department suites):
+  ```bash
+  PYTHONPATH=src:. .venv/bin/pytest tests/integration/ tests/departments/ -n 8 -q
+  ```
+- **Tier 4 — Full release verification** (all Python tests including mutation/E2E/benchmarks + lint):
+  ```bash
+  .venv/bin/ruff check src tests examples benchmarks
+  .venv/bin/python -m compileall -q src
+  PYTHONPATH=src:. .venv/bin/pytest -n 8 -q
+  ```
+
+You can also run tiers via `./scripts/verify_all.sh [smoke|regression|integration|release]`.
 
 ## Architecture & Style Rules
 

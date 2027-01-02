@@ -959,13 +959,11 @@ def analyze_flakiness(
     pythonpath_val = os.pathsep.join(pp_parts)
 
     with tempfile.TemporaryDirectory(prefix="tl_flaky_") as tmp_dir:
-        pycache_dir = os.path.join(tmp_dir, "pycache")
         pytest_cache_dir = os.path.join(tmp_dir, "pytest_cache")
 
         for run_idx in range(runs):
             env_overrides: dict[str, str] = {
                 "PYTHONPATH": pythonpath_val,
-                "PYTHONPYCACHEPREFIX": pycache_dir,
             }
             hash_seed: str | None = None
             if runs >= 2:

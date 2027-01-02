@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from tracelens.contracts import MutantStatus, MutationResult, MutationSite, SemanticVerdict, VerdictStatus
+from tracelens.mutation._fast_exec import ForkedTestRunner, can_use_forked_executor
 from tracelens.mutation.coverage import _detect_runner
 from tracelens.mutation.operators import check_mutant_equivalence, make_mutant
 from tracelens.security import RedactionPolicy, ResourceLimits, make_posix_rlimit_preexec, safe_resolve_under
@@ -112,6 +113,30 @@ def _build_survived_explanation(
     return f"{base} Semantic status: {verdict.status.value} ({verdict.reason})."
 
 
+def _mutant_env_and_args(
+    work_dir: str,
+    tests_dir: str,
+    src: str,
+    runner: str,
+    tests: tuple[str, ...] | str,
+    worker_id: int = 0,
+    cache_root: str | None = None,
+) -> tuple[dict[str, str], list[str]]:
+    pp = os.pathsep.join(os.path.join(work_dir, d) for d in (".", tests_dir, src))
+    env = RedactionPolicy().sanitize_env(overrides={"PYTHONPATH": pp})
+    if runner == "pytest":
+        cache_opts = (
+            ["-o", f"cache_dir={os.path.join(cache_root, f'pytest_cache_{worker_id}')}"]
+            if cache_root
+            else []
+        )
+        target_args = [tests_dir] if (tests == "ALL" or len(tests) > 300) else list(tests)
+        return env, ["-x", "-q", "--no-header", *cache_opts, *target_args]
+    top = "." if os.path.isfile(os.path.join(work_dir, tests_dir, "__init__.py")) else tests_dir
+    disc = ["discover", "-f", "-s", tests_dir, "-t", top]
+    return env, (disc if (tests == "ALL" or len(tests) > 300) else ["-f", *tests])
+
+
 def _run_one(
     work_dir: str,
     tests_dir: str,
@@ -130,6 +155,7 @@ def _run_one(
     cache_root: str | None = None,
     precomputed_verdict: SemanticVerdict | None = None,
     run_semantic_inline: bool = True,
+    fast_runner: ForkedTestRunner | None = None,
 ) -> MutationResult | tuple[str, str]:
     t0 = time.monotonic()
     if site is not None:
@@ -181,57 +207,44 @@ def _run_one(
     assert site is None or site.file
     rel = site.file if site is not None else item_file
     target = safe_resolve_under(work_dir, rel) if rel else ""
-    pp = os.pathsep.join(os.path.join(work_dir, d) for d in (".", tests_dir, src))
     policy = RedactionPolicy()
-    env_overrides: dict[str, str] = {"PYTHONPATH": pp}
-    if cache_root:
-        env_overrides["PYTHONPYCACHEPREFIX"] = os.path.join(cache_root, f"pycache_{worker_id}")
-    env = policy.sanitize_env(overrides=env_overrides)
-
-    if runner == "pytest":
-        cache_opts = (
-            ["-o", f"cache_dir={os.path.join(cache_root, f'pytest_cache_{worker_id}')}"]
-            if cache_root
-            else []
-        )
-        from tracelens._frozen import python_module_cmd
-        if tests == "ALL" or len(tests) > 300:
-            cmd = python_module_cmd("pytest", "-x", "-q", "--no-header", *cache_opts, tests_dir)
-        else:
-            cmd = python_module_cmd("pytest", "-x", "-q", "--no-header", *cache_opts, *tests)
-    else:
-        from tracelens._frozen import python_module_cmd
-        top = "." if os.path.isfile(os.path.join(work_dir, tests_dir, "__init__.py")) else tests_dir
-        disc = ["discover", "-f", "-s", tests_dir, "-t", top]
-        cmd = python_module_cmd(
-            "unittest",
-            *(disc if tests == "ALL" or len(tests) > 300 else ["-f", *tests]),
-        )
+    env, args = _mutant_env_and_args(
+        work_dir, tests_dir, src, runner, tests, worker_id=worker_id, cache_root=cache_root
+    )
     lim = ResourceLimits(timeout_s=timeout, max_memory_mb=512)
 
     try:
         if target and site is not None:
             with open(target, "w", encoding="utf-8") as fh:
                 fh.write(mut_src)
-        proc = subprocess.run(
-            cmd,
-            cwd=work_dir,
-            env=env,
-            capture_output=True,
-            timeout=timeout,
-            stdin=subprocess.DEVNULL,
-            preexec_fn=make_posix_rlimit_preexec(lim),
-            check=False,
-        )
+        fast_res = fast_runner.run(args, timeout_s=timeout) if fast_runner is not None else None
+        if fast_res is not None:
+            returncode, out_bytes = fast_res
+        else:
+            from tracelens._frozen import python_module_cmd
+
+            cmd = python_module_cmd(runner, *args)
+            proc = subprocess.run(
+                cmd,
+                cwd=work_dir,
+                env=env,
+                capture_output=True,
+                timeout=timeout,
+                stdin=subprocess.DEVNULL,
+                preexec_fn=make_posix_rlimit_preexec(lim),
+                check=False,
+            )
+            returncode = proc.returncode
+            out_bytes = proc.stdout + proc.stderr
         elapsed_ms = round((time.monotonic() - t0) * 1000.0, 2)
         if site is None:
-            if proc.returncode == 0:
+            if returncode == 0:
                 return ("ok", "")
-            raw = (proc.stderr or proc.stdout).decode("utf-8", "replace").strip()
+            raw = out_bytes.decode("utf-8", "replace").strip()
             lines = raw.splitlines()
-            return ("fail", policy.redact_text(lines[-1]) if lines else str(proc.returncode))
+            return ("fail", policy.redact_text(lines[-1]) if lines else str(returncode))
 
-        if proc.returncode == 0:
+        if returncode == 0:
             if verdict is not None and verdict.status == VerdictStatus.EQUIVALENT:
                 return MutationResult(
                     site=site,
@@ -258,8 +271,7 @@ def _run_one(
                 duration_ms=elapsed_ms,
             )
 
-        out_bytes = proc.stdout + proc.stderr
-        status, detail = _classify_failure(runner, proc.returncode, out_bytes)
+        status, detail = _classify_failure(runner, returncode, out_bytes)
         return MutationResult(
             site=site,
             mut_src_segment=mut_seg,
@@ -340,60 +352,95 @@ def run_mutants(
     with tempfile.TemporaryDirectory(prefix="tl_mut_") as tmp:
         q: queue.Queue[tuple[int, str]] = queue.Queue()
         worker_dirs = [shutil.copytree(root_abs, os.path.join(tmp, f"w{i}"), ignore=ignore) for i in range(n)]
+        use_fork = can_use_forked_executor()
+        lim = ResourceLimits(timeout_s=timeout, max_memory_mb=512)
+        executors: list[ForkedTestRunner | None] = [
+            ForkedTestRunner(
+                chosen,
+                wdir,
+                _mutant_env_and_args(wdir, tests_dir, src, chosen, "ALL", wid, tmp)[0],
+                lim,
+            )
+            if use_fork
+            else None
+            for wid, wdir in enumerate(worker_dirs)
+        ]
         for wid, wdir in enumerate(worker_dirs):
             q.put((wid, wdir))
 
-        ctrl = _run_one(
-            worker_dirs[0],
-            tests_dir,
-            "",
-            None,
-            "ALL",
-            "",
-            timeout,
-            src,
-            False,
-            chosen,
-            worker_id=0,
-            cache_root=tmp,
-        )
-        if ctrl != ("ok", ""):
-            raise RuntimeError(f"Control run failed in temporary copy: {ctrl[1]}")
+        try:
+            ctrl = _run_one(
+                worker_dirs[0],
+                tests_dir,
+                "",
+                None,
+                "ALL",
+                "",
+                timeout,
+                src,
+                False,
+                chosen,
+                worker_id=0,
+                cache_root=tmp,
+                fast_runner=executors[0],
+            )
+            if ctrl != ("ok", ""):
+                raise RuntimeError(f"Control run failed in temporary copy: {ctrl[1]}")
 
-        def task(pair: tuple[MutationSite, tuple[str, ...] | str]) -> MutationResult:
-            s, t = pair
-            wid, wdir = q.get()
-            try:
-                res = _run_one(
-                    wdir,
-                    tests_dir,
-                    s.file,
-                    s,
-                    t,
-                    originals[s.file],
-                    timeout,
-                    src,
-                    False,
-                    chosen,
-                    filter_equivalent_mutants=filter_equivalent_mutants,
-                    assumptions=assumptions,
-                    worker_id=wid,
-                    cache_root=tmp,
-                    precomputed_verdict=precomputed.get(id(s)),
-                    run_semantic_inline=False,
-                )
-                assert isinstance(res, MutationResult)
-                return res
-            finally:
-                q.put((wid, wdir))
+            def task(pair: tuple[MutationSite, tuple[str, ...] | str]) -> MutationResult:
+                s, t = pair
+                wid, wdir = q.get()
+                try:
+                    res = _run_one(
+                        wdir,
+                        tests_dir,
+                        s.file,
+                        s,
+                        t,
+                        originals[s.file],
+                        timeout,
+                        src,
+                        False,
+                        chosen,
+                        filter_equivalent_mutants=filter_equivalent_mutants,
+                        assumptions=assumptions,
+                        worker_id=wid,
+                        cache_root=tmp,
+                        precomputed_verdict=precomputed.get(id(s)),
+                        run_semantic_inline=False,
+                        fast_runner=executors[wid],
+                    )
+                    assert isinstance(res, MutationResult)
+                    return res
+                finally:
+                    q.put((wid, wdir))
 
-        precomputed: dict[int, SemanticVerdict | None] = {}
-        if filter_equivalent_mutants:
-            for s, _t in items:
-                precomputed[id(s)] = check_mutant_equivalence(originals[s.file], s, assumptions=assumptions)
+            precomputed: dict[int, SemanticVerdict | None] = {}
+            if filter_equivalent_mutants:
+                if n > 1 and len(items) > 4:
+                    with ThreadPoolExecutor(max_workers=n) as eq_pool:
+                        eq_vals = list(
+                            eq_pool.map(
+                                lambda pair: check_mutant_equivalence(
+                                    originals[pair[0].file], pair[0], assumptions=assumptions
+                                ),
+                                items,
+                            )
+                        )
+                    for (s, _t), eq_v in zip(items, eq_vals):
+                        precomputed[id(s)] = eq_v
+                else:
+                    for s, _t in items:
+                        precomputed[id(s)] = check_mutant_equivalence(
+                            originals[s.file], s, assumptions=assumptions
+                        )
 
-        with ThreadPoolExecutor(max_workers=n) as pool:
-            results = list(pool.map(task, items))
+            with ThreadPoolExecutor(max_workers=n) as pool:
+                results = list(pool.map(task, items))
+        finally:
+            for ex in executors:
+                if ex is not None:
+                    ex.close()
 
         if semantic_check or filter_equivalent_mutants:
             enriched: list[MutationResult] = []

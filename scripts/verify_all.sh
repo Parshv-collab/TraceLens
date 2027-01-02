@@ -8,31 +8,32 @@ PYTHON="${PYTHON:-$ROOT_DIR/.venv/bin/python}"
 RUFF="${RUFF:-$ROOT_DIR/.venv/bin/ruff}"
 PYTEST="${PYTEST:-$ROOT_DIR/.venv/bin/pytest}"
 
-echo "=== [1/5] Ruff Lint (Refactored Modules, Security Tests, R1-R8 Tests, Demo) ==="
-"$RUFF" check \
-  src/tracelens/path_guards.py \
-  src/tracelens/cli.py \
-  src/tracelens/cli_commands \
-  src/tracelens/server.py \
-  src/tracelens/server_routes \
-  src/tracelens/investigate.py \
-  src/tracelens/investigation \
-  src/tracelens/dependencies \
-  src/tracelens/semantic/cfg*.py \
-  src/tracelens/correlation/graph*.py \
-  src/tracelens/correlation/pass_*.py \
-  src/tracelens/correlation/contradictions.py \
-  src/tracelens/correlation/timeline.py \
-  src/tracelens/correlation/registry.py \
-  src/tracelens/service.py \
-  src/tracelens/runtime/tracer.py \
-  src/tracelens/source/graph.py \
-  examples/buggy_pr_demo \
-  tests/security \
-  tests/unit/test_r*.py
+TIER="${1:-release}"
 
-echo "=== [2/5] Python Test Suite (pytest -n 8) ==="
-PYTHONPATH=src "$PYTEST" -n 8 -q
+echo "=== [Lint & Compile] Ruff + Bytecode Check ==="
+"$RUFF" check src tests examples benchmarks
+"$PYTHON" -m compileall -q src
+
+if [ "$TIER" = "smoke" ] || [ "$TIER" = "1" ]; then
+  echo "=== [Tier 1] Fast Smoke Verification ==="
+  PYTHONPATH=src:. "$PYTEST" -m smoke -q
+  exit 0
+fi
+
+if [ "$TIER" = "regression" ] || [ "$TIER" = "2" ]; then
+  echo "=== [Tier 2] Fast Regression Verification (unit + security) ==="
+  PYTHONPATH=src:. "$PYTEST" tests/unit/ tests/security/ -n 8 -q
+  exit 0
+fi
+
+if [ "$TIER" = "integration" ] || [ "$TIER" = "3" ]; then
+  echo "=== [Tier 3] Integration & Department Verification ==="
+  PYTHONPATH=src:. "$PYTEST" tests/integration/ tests/departments/ -n 8 -q
+  exit 0
+fi
+
+echo "=== [Tier 4] Complete Python Test Suite (pytest -n 8) ==="
+PYTHONPATH=src:. "$PYTEST" -n 8 -q
 
 echo "=== [3/5] Desktop Frontend (Typecheck, Vitest, Build) ==="
 (cd desktop && npm run typecheck && npm test && npm run build)

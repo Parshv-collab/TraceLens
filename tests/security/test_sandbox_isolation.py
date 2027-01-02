@@ -29,6 +29,7 @@ def _make_host_repo_and_secret(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pa
     return repo_dir, host_target, cred_file
 
 
+@pytest.mark.smoke
 def test_sandbox_hides_original_repo_blocks_symlink_escape_and_restricts_writes(tmp_path: pathlib.Path) -> None:
     """Confirm original repo is inaccessible and symlinks / traversals cannot modify host files."""
     sb = OsSandbox()

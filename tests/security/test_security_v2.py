@@ -19,6 +19,7 @@ from tracelens.security import (
 )
 
 
+@pytest.mark.smoke
 def test_redact_structure_scrubs_keys_and_values_without_mutating():
     pol = RedactionPolicy()
     original = {

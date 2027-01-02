@@ -7,6 +7,8 @@ import re
 import subprocess
 import zlib
 
+import pytest
+
 from tracelens.contracts import (
     CorrelatedFinding,
     DomainAssumption,
@@ -478,6 +480,7 @@ def test_verify_refactor_class_methods_and_intentional_change_corroboration(tmp_
     assert by_fn_tested["OrderService.fee"].classification == "INTENTIONAL_CHANGE"
 
 
+@pytest.mark.smoke
 def test_html_xss_escaping_zero_cdn_and_interactive_panels(tmp_path):
     (tmp_path / "app.py").write_text("def f(x):\n    return x + 1\n", encoding="utf-8")
     cs = discover_project(str(tmp_path))

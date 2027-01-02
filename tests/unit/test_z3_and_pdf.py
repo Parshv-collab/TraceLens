@@ -1,5 +1,6 @@
 """Direct tests for the Z3 SMT backend and PDF report export."""
 
+import pytest
 
 from tracelens.contracts import DomainAssumption, VerdictStatus
 from tracelens.correlation.correlator import build_correlated_report
@@ -26,6 +27,7 @@ def test_z3_proves_non_identical_unbounded_equivalences():
     assert v3.solver_backend == "z3"
 
 
+@pytest.mark.smoke
 def test_z3_finds_counterexample_verified_by_replay():
     v = compare_expressions("x >= 10", "x > 10", assumptions=DomainAssumption(var_types={"x": "int"}))
     assert v.status == VerdictStatus.DIFFERENT
@@ -39,6 +41,7 @@ def test_z3_gracefully_defers_floordiv_or_inconclusive():
     assert v.status in (VerdictStatus.EQUIVALENT, VerdictStatus.UNKNOWN)
 
 
+@pytest.mark.smoke
 def test_pdf_report_generation_is_extractable(tmp_path):
     from dataclasses import replace
 
