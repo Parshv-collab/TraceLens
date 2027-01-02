@@ -153,7 +153,7 @@ made for AppMap or Pynguin when their matched set is empty or their F1 is zero.
 - Cache roots: `/tmp/stage6c_oss` (OSS clones) and manifest-hashed local
   differential repositories.
 - Tool provisioning: `bash benchmarks/setup_stage6_tools.sh`
-  - AppMap: `/tmp/stage6_appmap_venv/bin/python`, `appmap==4.0.0` with `pytest==8.4.2`, Python 3.11.18
+  - AppMap: `/tmp/stage6_appmap_venv/bin/python`, `appmap==4.0.0` with `pytest==8.4.2` and `pretend==1.0.9` (packaging test dependency), Python 3.11.18
   - Pynguin: `/tmp/stage6_pynguin_venv/bin/pynguin`, `pynguin==0.48.0`, Python 3.11.18
   - CrossHair: `/tmp/stage6_cmp_venv/bin/crosshair`, `crosshair-tool==0.0.104`, Python 3.11.18
   - TraceLens: `.venv/bin/python`, Python 3.14.4, package version 0.1.0

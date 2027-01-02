@@ -9,7 +9,7 @@ ROOT="${TRACELENS_STAGE6_TOOL_VENVS:-/tmp}"
 if [ ! -x "$ROOT/stage6_appmap_venv/bin/python" ]; then
   "$PY" -m venv "$ROOT/stage6_appmap_venv"
   "$ROOT/stage6_appmap_venv/bin/python" -m pip install --upgrade pip >/dev/null
-  "$ROOT/stage6_appmap_venv/bin/python" -m pip install "appmap==4.0.0" "pytest==8.4.2"
+  "$ROOT/stage6_appmap_venv/bin/python" -m pip install "appmap==4.0.0" "pytest==8.4.2" "pretend==1.0.9"
 fi
 
 if [ ! -x "$ROOT/stage6_pynguin_venv/bin/pynguin" ]; then
