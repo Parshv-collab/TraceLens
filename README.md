@@ -14,11 +14,19 @@ TraceLens is an evidence-linked Python behaviour intelligence platform integrati
 4. **Department D — Mutation Intelligence & Test Synthesis** (`tracelens.mutation`, `tracelens.synthesis`): Expanded AST mutation operators (`slice_*`, `stmt_swap`, `col_empty`, `branch_true/false`, `break_continue`) with multiline `# pragma: no mutate`, subprocess-isolated per-test coverage attribution (`unittest` & `pytest`), strict `killed`/`crashed`/`timeout`/`survived`/`uncovered`/`unsupported`/`equivalent` classification, flakiness analysis, and closed-loop witness test synthesis.
 5. **Department E — Historical Intelligence** (`tracelens.history_intel`): Diff-verified commit semantic analysis, multi-commit symbol evolution across renames, and `--first-parent` / `full_dag` semantic `git bisect`.
 6. **Department F — Evidence Correlation & Reporting** (`tracelens.correlation`, `tracelens.reporting`): Bidirectional provenance `EvidenceGraph`, contradiction detection, timeline builder, 7-way `EpistemicStatus` & 4-way `EvidenceKind` tagging, non-conflation classifier, AI refactor verifier, and interactive HTML Time-Machine, extractable PDF, SARIF v2.1.0, and tamper-evident `.tlcapsule.json` exporters.
-7. **Central Integration (`tracelens.investigate`)**: `run_investigation()` enforces AST-only inspection by default via `ExecutionPolicy` (`allow_execution=False`) and requires explicit opt-in for target runtime tracing, mutation execution, or test synthesis.
+7. **Central Integration & Open-Ended Discovery (`tracelens.investigate`)**: Legacy `run_investigation()` enforces AST-only inspection by default via `ExecutionPolicy` (`allow_execution=False`, `open_ended=False`). The unified `discover_behavioural_bugs()` API and `tracelens discover` workflow activate package-aware snapshot staging (D1), stateful mutation/sequence observation (D2), constructor hydration and constant/decorator propagation (D3), `ExpectationEvidence` contract mining and patch verification (D4), and deterministic `DiscoveryBudget` + `SnapshotArtifactCache` controls (D5) strictly inside fail-closed `OsSandbox`.
 
 ## Benchmark Results & Real-World OSS Validation
 
 All numbers below come from executable runs in [BENCHMARK_V3.md](docs/validation/BENCHMARK_V3.md), [EXTERNAL_VALIDATION_V2.md](docs/validation/EXTERNAL_VALIDATION_V2.md), and read-only OSS repository investigations. Stage 6C results are preliminary and corrected in [STAGE6C_GOAL_COMPLETION_REPORT.md](docs/validation/STAGE6C_GOAL_COMPLETION_REPORT.md); do not treat earlier "50% superiority" claims as independent benchmark conclusions.
+
+### Open-Ended Discovery Evaluation (`benchmarks/discovery_eval/`)
+
+Evaluated on `27` independent historical commits across `8` unfamiliar OSS repositories (`marshmallow`, `jmespath`, `cachetools`, `tenacity`, `defusedxml`, `attrs`, `furl`, `humanize`) with zero Stage 6–6D overlap (`27/27` ground truth verified independently in Python). Full methodology, sealed Held-Out hashes, and per-case outcomes are recorded in [DISCOVERY_EVALUATION_RESULTS.md](docs/discovery/DISCOVERY_EVALUATION_RESULTS.md) and [DISCOVERY_IMPLEMENTATION_REPORT.md](docs/discovery/DISCOVERY_IMPLEMENTATION_REPORT.md).
+
+- **Actionable Bug-Discovery Recall (`16` positives):** Open-Ended `4/16` (`25.0%`; `dev` `3/5`, `val` `0/4`, `held_out` `1/7`) vs Legacy `0/16` (`0.0%`). Zero-test discovery (`DC-2`), constant-edit caller propagation (`DC-3`), and hydrated stateful `__init__` divergence (`DC-4`) succeed without existing tests.
+- **False Positives & Epistemic Soundness:** `0` false `confirmed_regression`, `0` false actionable diffs across all `8` non-regressions (`2` verified `equivalent_refactor`, `6` honest `UNKNOWN`/`UNSUPPORTED`), `3/3` correct `DC-8` abstentions, and `0` epistemic violations (`strict_precision = 1.0`).
+- **Reproducer Validity:** `4/4` (`100.0%`) executed in fresh isolated sandboxes and demonstrated `old != new`. Remaining `12/16` missed positives abstained cleanly as `UNKNOWN`/`UNSUPPORTED` due to unhydrated external/framework types or intentional static `importlib` blocking (`DC-6`).
 
 ### Controlled Ground Truth (`BENCHMARK_V3.md`)
 - **Classification Accuracy (19 ground-truth cases + `OrderFlow` 10-commit lab)**: `TP=12`, `FP=0`, `FN=0`, `TN=7` (**Precision = `1.00`**, **Recall = `1.00`**)
@@ -101,7 +109,8 @@ cd integrations/vscode && npm run typecheck && npm run compile
 - `tracelens verify-refactor` — Verify function/method refactors across Git revisions (`--src`, `--json`)
 - `tracelens bisect` — Semantic git bisect for a function (`--json`)
 - `tracelens history-diff` — Analyze semantic changes between two Git revisions (`--src`, `--json`)
-- `tracelens investigate` — Run central A–F investigation (`--base`, `--head`, `--src`, `--tests`, `--entry`, `--run-runtime`, `--run-mutation`, `--synth-tests`, `--max-commits`, `--bisect`, `--read-only`, `--html`, `--pdf`, `--sarif`, `--out-json`, `--json`)
+- `tracelens investigate` — Run central A–F investigation (`--base`, `--head`, `--src`, `--tests`, `--entry`, `--run-runtime`, `--run-mutation`, `--synth-tests`, `--max-commits`, `--bisect`, `--read-only`, `--open-ended`, `--verify-patches`, `--sandboxed-propagation`, `--budget-max-callables`, `--budget-max-inputs`, `--budget-timeout`, `--html`, `--pdf`, `--sarif`, `--out-json`, `--json`)
+- `tracelens discover` — Run open-ended whole-repo behavioural discovery (`--base`, `--head`, `--src`, `--tests`, `--static-only`, `--no-verify-patches`, `--validate-history`, `--budget-max-callables`, `--budget-max-inputs`, `--budget-timeout`, `--persist`, `--html`, `--pdf`, `--sarif`, `--out-json`, `--json`)
 - `tracelens impact` — Compute cross-file symbol, call, and predictive change impact (`--base`, `--head`, `--src`, `--json`)
 - `tracelens drift` — Detect behavioural drift against a saved runtime baseline (`--baseline`, `--json`)
 - `tracelens flakiness` — Scan for AST nondeterminism hazards statically by default (`--execute` to run target tests, `--runs`, `--runner`, `--json`)
@@ -125,4 +134,7 @@ cd integrations/vscode && npm run typecheck && npm run compile
 - [Threat Model & Security Boundaries](docs/security/THREAT_MODEL.md)
 - [Desktop Distribution Guide](docs/guides/DESKTOP_DISTRIBUTION.md)
 - [Roadmap](docs/architecture/ROADMAP.md)
+- [Open-Ended Discovery Implementation Report](docs/discovery/DISCOVERY_IMPLEMENTATION_REPORT.md)
+- [Open-Ended Discovery Evaluation Results](docs/discovery/DISCOVERY_EVALUATION_RESULTS.md)
+- [Open-Ended Discovery Evaluation Protocol](docs/discovery/DISCOVERY_EVALUATION_PROTOCOL.md)
 - [Baseline Provenance](docs/history/BASELINE_PROVENANCE.md)

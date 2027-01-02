@@ -11,7 +11,9 @@ from tracelens.source.ast_diff import diff_source_trees
 from tracelens.source.cache import discover_project_incremental
 from tracelens.source.discovery import discover_project
 from tracelens.source.git_scope import changed_lines, changed_renames, get_file_at_revision
+from tracelens.source.git_snapshot import load_revision_trees
 from tracelens.source.graph import build_project_graph, compute_change_impact
+from tracelens.source.snapshot_cache import GLOBAL_DISCOVERY_CACHE
 
 
 def _scope_git_changes(ctx: InvestigationContext) -> None:
@@ -67,6 +69,12 @@ def _build_tree_diff(ctx: InvestigationContext) -> None:
                 ctx.new_tree_files[rel_p] = n_txt
     if ctx.old_tree_files or ctx.new_tree_files:
         ctx.tree_diff = diff_source_trees(ctx.old_tree_files, ctx.new_tree_files)
+    try:
+        ctx.full_old_tree, ctx.full_new_tree = load_revision_trees(
+            ctx.repo_real, ctx.base_rev, ctx.head_rev, is_git=ctx.is_git,
+        )
+    except (RuntimeError, ValueError, OSError):
+        ctx.full_old_tree, ctx.full_new_tree = dict(ctx.old_tree_files), dict(ctx.new_tree_files)
 
 
 @register_stage("source_and_change", order=10)
@@ -75,7 +83,17 @@ def run_source_stage(ctx: InvestigationContext) -> None:
     _scope_git_changes(ctx)
     _discover_project_state(ctx)
     _build_tree_diff(ctx)
-    ctx.project_graph = build_project_graph(ctx.repo_real)
+    cache = ctx.snapshot_cache or GLOBAL_DISCOVERY_CACHE
+    ctx.snapshot_cache = cache
+    if ctx.full_new_tree and ctx.is_git and ctx.base_rev != ctx.head_rev:
+        bundle = cache.get_or_build(ctx.repo_real, ctx.full_new_tree)
+        ctx.project_graph = bundle.graph
+        ctx.extended_graph_intel = bundle.ext_intel
+    else:
+        ctx.project_graph = build_project_graph(ctx.repo_real)
+        if ctx.full_new_tree:
+            bundle = cache.get_or_build(ctx.repo_real, ctx.full_new_tree, prebuilt_graph=ctx.project_graph)
+            ctx.extended_graph_intel = bundle.ext_intel
     changed_sym_hints: list[str] = []
     for ed in ctx.tree_diff.get("edits", ()):
         if ed.get("edit_kind") in ("body_modified", "signature_changed", "renamed", "added", "removed"):

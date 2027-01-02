@@ -71,9 +71,29 @@ def _scan_call_node(call: ast.Call, st: _ScanState) -> None:
     _resolve_static_call(call, dname, st, ln)
 
 
+def _is_safe_local_getattr_call(call: ast.Call, resolved: str, st: _ScanState) -> str | None:
+    """Permit `getattr`/`hasattr` on local objects/self inside OsSandbox while blocking module sinks."""
+    if resolved not in ("getattr", "builtins.getattr", "hasattr", "builtins.hasattr"):
+        return None
+    if not call.args or not isinstance(call.args[0], ast.Name):
+        return None
+    target_var = call.args[0].id
+    target_resolved = st.env.get(target_var, target_var)
+    top = target_resolved.split(".", 1)[0]
+    if top in DANGEROUS_MODULES or top in {"os", "sys", "builtins", "importlib"}:
+        return None
+    if target_var in ("self", "cls") or target_var in st.local_vars:
+        return target_var
+    return None
+
+
 def _resolve_static_call(call: ast.Call, dname: str, st: _ScanState, ln: int) -> None:
     resolved = resolve_dotted(dname, st.env)
     if st.top_mode and resolved in SAFE_TOP_CONSTRUCTORS:
+        return
+    if safe_var := _is_safe_local_getattr_call(call, resolved, st):
+        fn_short = resolved.rsplit(".", 1)[-1]
+        st.out.append(EffectFinding(EffectKind.UNRESOLVED_DYNAMIC, f"introspect:{fn_short}({safe_var})", st.owner, (st.owner,), ln))
         return
     if hit := classify_target_call(resolved):
         kind, lbl = hit

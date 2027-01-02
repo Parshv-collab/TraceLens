@@ -190,5 +190,6 @@ def extract_reproducer_records(
             "demonstrated_contract_violation": bool(ver.get("demonstrated_contract_violation", False)),
             "verified_regression": bool(ver.get("verified_regression", False)),
             "detail": _clean(str(ver.get("detail") or "Not independently verified."), policy),
+            "patch_verification": _clean(rep.get("patch_verification"), policy) if rep.get("patch_verification") else None,
         })
     return out

@@ -20,8 +20,8 @@ TraceLens is an evidence-driven **Program Behaviour Intelligence** platform buil
 ```
 
 1. **Tauri Sidecar & Handshake (`desktop/src-tauri/`)**: Spawns `tracelens serve --host 127.0.0.1 --port 0 --print-handshake` with the bearer token passed strictly via `TRACELENS_API_TOKEN` (never CLI argv), validates the loopback JSON handshake, and exposes it to React via `get_backend_handshake`.
-2. **Authenticated HTTP API (`server.py` + `server_routes/`)**: Validates the bearer token on `/api/v1/*`, dispatches requests through the `@route` registry, and delegates to `service.py`.
-3. **Investigation Orchestrator (`investigate.py` + `investigation/`)**: Executes registered stages in deterministic order (`source_and_change` → `runtime_intelligence` → `semantic_and_history` → `mutation_and_synthesis` → `correlation_and_capsule`), producing a redacted, SHA-256-hashed `InvestigationResult`.
+2. **Authenticated HTTP API (`server.py` + `server_routes/`)**: Validates the bearer token on `/api/v1/*`, dispatches requests through the `@route` registry (including `POST /api/v1/discovery/run`), and delegates to `service.py` (`svc_investigate`, `svc_discover`).
+3. **Investigation & Discovery Orchestrator (`investigate.py` + `investigation/`)**: Executes registered stages in deterministic order (`source_and_change` → `runtime_intelligence` → `semantic_and_history` → `mutation_and_synthesis` → `correlation_and_capsule`), producing a redacted, SHA-256-hashed `InvestigationResult`. Legacy `run_investigation()` defaults to `open_ended=False` and `allow_execution=False`; open-ended discovery (`discover_behavioural_bugs` / `tracelens discover`) activates Phases D1–D5 (package-aware `snapshot_stager`, stateful differential oracle, constructor hydration, forward constant/caller exploration, `ExpectationEvidence` mining, `DiscoveryBudget` caps, and `SnapshotArtifactCache`) strictly inside fail-closed `OsSandbox`.
 
 ## 2. Modular Package Map
 

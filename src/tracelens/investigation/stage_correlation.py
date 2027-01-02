@@ -18,6 +18,7 @@ from tracelens.impact.scorer import compute_predictive_impact
 from tracelens.intent.evaluator import evaluate_intent
 from tracelens.investigation.classification import compute_classification_summary
 from tracelens.investigation.models import nodes_edges_from_graph_dict
+from tracelens.investigation.patch_proposer import propose_and_verify_patch
 from tracelens.investigation.path_utils import validate_output_path
 from tracelens.investigation.pipeline import InvestigationContext, register_stage
 from tracelens.investigation.reproducer import build_cross_boundary_reproducers
@@ -117,12 +118,35 @@ def _assemble_result(
     inv_id = f"INV-{sha256_json({'repo': ctx.repo_real, 'base': ctx.base_rev, 'head': ctx.head_rev, 'findings': [f.to_dict() for f in correlated_report.findings], 'summary_metrics': correlated_report.summary_metrics, 'classifications': classification_summary, 'intent_assessments': intent_assessments_tuple})[:12]}"
     prop_dicts = tuple(redact_preserving_schema(p, ctx.redaction) for p in ctx.propagation_reports)
     raw_groups = tuple(redact_preserving_schema(g.to_dict() if hasattr(g, "to_dict") else g, ctx.redaction) for g in ctx.root_cause_groups)
+    old_tree = ctx.full_old_tree or ctx.old_tree_files or None
+    new_tree = ctx.full_new_tree or ctx.new_tree_files or None
+    src_pairs = {
+        rel_p: (ctx.old_tree_files[ctx.reverse_renames.get(rel_p, rel_p)], ctx.new_tree_files[rel_p])
+        for rel_p in ctx.new_tree_files
+        if ctx.reverse_renames.get(rel_p, rel_p) in ctx.old_tree_files
+    } or None
     reproducers = build_cross_boundary_reproducers(
         semantic_verdicts=ctx.semantic_verdicts, impact_analysis=meta["impact_dict"], dependency_report=dep_dict,
         history_summary=meta["history_summary"], propagation_reports=prop_dicts, semantic_metadata=ctx.semantic_metadata,
         allow_execution=ctx.effective_policy.allow_execution, repo_root=ctx.repo_real,
         base_rev=ctx.base_rev if ctx.is_git else None, head_rev=ctx.head_rev if ctx.is_git else None,
+        source_pairs=src_pairs, old_tree=old_tree, new_tree=new_tree, reverse_renames=ctx.reverse_renames,
     )
+    if ctx.verified_patches:
+        patch_by_sym = {
+            (_norm_file(str(p.get("file_path") or "")), str(p.get("func_name") or "")): p
+            for p in ctx.verified_patches
+        }
+        enriched_repros = []
+        for rep_item in reproducers:
+            rf = _norm_file(str(rep_item.get("file") or ""))
+            fn = str(rep_item.get("function") or "")
+            pv = patch_by_sym.get((rf, fn))
+            if pv is not None:
+                enriched_repros.append({**rep_item, "patch_verification": pv})
+            else:
+                enriched_repros.append(rep_item)
+        reproducers = tuple(enriched_repros)
     return InvestigationResult(
         investigation_id=inv_id, report_sha256=correlated_report.report_sha256,
         provenance=correlated_report.provenance, correlated_report=correlated_report,
@@ -138,6 +162,16 @@ def _assemble_result(
         propagation_reports=prop_dicts, root_cause_groups=enrich_group_evidence_ids(raw_groups, nodes),
         historical_validations=tuple(ctx.historical_validations),
         historical_discovery=ctx.historical_discovery,
+        discovery_budget=(
+            {
+                **(ctx.discovery_budget.to_dict() if hasattr(ctx.discovery_budget, "to_dict") else {}),
+                "exhausted": bool(ctx.budget_exhausted_notes),
+                "exhausted_notes": list(ctx.budget_exhausted_notes),
+                "cache_stats": ctx.snapshot_cache.stats() if ctx.snapshot_cache is not None else {},
+            }
+            if (ctx.open_ended or ctx.budget_exhausted_notes)
+            else None
+        ),
         schema_version=INVESTIGATION_SCHEMA_VERSION,
     )
 
@@ -166,11 +200,67 @@ def _compute_intent_and_refactors(ctx: InvestigationContext) -> tuple[list[Refac
     return refactor_items, intent_tuple
 
 
+def _verify_patches_for_confirmations(
+    ctx: InvestigationContext,
+    cls_summary: dict[str, Any],
+) -> list[dict[str, Any]]:
+    if not (ctx.verify_patches and ctx.effective_policy.allow_execution):
+        return []
+    old_tree = ctx.full_old_tree or ctx.old_tree_files
+    new_tree = ctx.full_new_tree or ctx.new_tree_files
+    if not old_tree or not new_tree:
+        return []
+    by_sym: dict[tuple[str, str], Any] = {}
+    for idx, v in enumerate(ctx.semantic_verdicts):
+        meta = ctx.semantic_metadata[idx] if idx < len(ctx.semantic_metadata) else {}
+        vf = _norm_file(meta.get("file")) or str(meta.get("file") or "")
+        sym = str(meta.get("symbol") or meta.get("context") or "")
+        if vf and sym:
+            by_sym[(vf, sym)] = v
+    verified: list[dict[str, Any]] = []
+    use_repo_tests: str | None = None
+    tests_dir = os.path.join(ctx.repo_real, ctx.rel_tests or "tests")
+    is_tracelens_self = os.path.isdir(os.path.join(ctx.repo_real, "src", "tracelens"))
+    if not is_tracelens_self and os.path.isdir(tests_dir):
+        t_count = sum(1 for _, _, fs in os.walk(tests_dir) for f in fs if f.startswith("test") and f.endswith(".py"))
+        if 0 < t_count <= 15:
+            use_repo_tests = ctx.repo_real
+    for entry in (cls_summary.get("categories") or {}).get("confirmed_regression") or ():
+        if len(verified) >= 3:
+            break
+        nf = _norm_file(entry.get("file")) or str(entry.get("file") or "")
+        sym = str(entry.get("symbol") or "")
+        ver = by_sym.get((nf, sym))
+        if ver is None or ver.verified_witness is None:
+            continue
+        old_fp = ctx.reverse_renames.get(nf, nf)
+        old_s = old_tree.get(old_fp) or old_tree.get(nf)
+        new_s = new_tree.get(nf)
+        if not old_s or not new_s:
+            continue
+        add_w = [
+            dict(w["inputs"])
+            for w in (getattr(ver, "additional_witnesses", ()) or ())
+            if isinstance(w, dict) and isinstance(w.get("inputs"), dict)
+        ]
+        res = propose_and_verify_patch(
+            old_s, new_s, file_path=nf, func_name=sym,
+            triggering_witnesses=[ver.verified_witness],
+            additional_witnesses=add_w,
+            repo_root=use_repo_tests,
+            allow_execution=True,
+        )
+        verified.append(redact_preserving_schema(res.to_dict(), ctx.redaction))
+    return verified
+
+
 def _build_classification_and_groups(
     ctx: InvestigationContext,
     intent_tuple: tuple[dict[str, Any], ...],
 ) -> dict[str, Any]:
     changed_tests_files = [p for p in (ctx.hist.get("all_changed_files", ()) if ctx.hist else ()) if is_test_file(p)]
+    old_tree = ctx.full_old_tree or ctx.old_tree_files or None
+    new_tree = ctx.full_new_tree or ctx.new_tree_files or None
     cls_summary = redact_preserving_schema(
         compute_classification_summary(
             semantic_verdicts=ctx.semantic_verdicts, semantic_metadata=ctx.semantic_metadata,
@@ -178,14 +268,29 @@ def _build_classification_and_groups(
             runtime_comparison=ctx.runtime_comparison, line_map=ctx.line_map, imp_lines=ctx.imp_lines,
             baseline_tests_failed=ctx.baseline_tests_failed, changed_tests_files=changed_tests_files,
             impact=ctx.impact, project_graph=ctx.project_graph,
+            intent_assessments=intent_tuple, old_files=old_tree, new_files=new_tree,
+            active_contract=ctx.active_contract,
         ),
         ctx.redaction,
     )
+    ctx.verified_patches = _verify_patches_for_confirmations(ctx, cls_summary)
+    if ctx.verified_patches:
+        cls_summary["verified_patches"] = list(ctx.verified_patches)
+    if ctx.open_ended or ctx.budget_exhausted_notes:
+        bdict = ctx.discovery_budget.to_dict() if hasattr(ctx.discovery_budget, "to_dict") else {}
+        cstats = ctx.snapshot_cache.stats() if ctx.snapshot_cache is not None else {}
+        cls_summary["discovery_budget"] = {
+            **bdict,
+            "exhausted": bool(ctx.budget_exhausted_notes),
+            "exhausted_notes": list(ctx.budget_exhausted_notes),
+            "cache_stats": cstats,
+        }
     groups = build_root_cause_groups(
         propagation_reports=ctx.propagation_reports,
         classification_summary=cls_summary,
         intent_assessments=intent_tuple,
         policy=ctx.redaction,
+        verified_patches=ctx.verified_patches,
     )
     ctx.root_cause_groups = [g.to_dict() for g in groups]
     return cls_summary

@@ -15,6 +15,15 @@ Start with [Repository Map](../REPOSITORY_MAP.md) for a complete map of source m
 - [Stage 4 Behavioural Evidence & Verification](STAGE4_BEHAVIOURAL_EVIDENCE.md)
 - [Stage 6 Competitive Benchmark Report](validation/STAGE6_BENCHMARK_REPORT.md)
 
+## Open-Ended Behavioural Discovery (Phases D1–D5)
+- [Discovery Engine Assessment](discovery/OPEN_ENDED_DISCOVERY_ASSESSMENT.md)
+- [Discovery Pipeline Architecture](discovery/DISCOVERY_PIPELINE_ARCHITECTURE.md)
+- [Discovery Weaknesses & Missed Bugs](discovery/DISCOVERY_WEAKNESSES_AND_MISSED_BUGS.md)
+- [Discovery Implementation Roadmap](discovery/DISCOVERY_IMPLEMENTATION_ROADMAP.md)
+- [Discovery Evaluation Protocol](discovery/DISCOVERY_EVALUATION_PROTOCOL.md)
+- [Discovery Implementation Report (D1–D5)](discovery/DISCOVERY_IMPLEMENTATION_REPORT.md)
+- [Discovery Evaluation Results](discovery/DISCOVERY_EVALUATION_RESULTS.md)
+
 ## Security
 - [Threat Model & Security Boundaries](security/THREAT_MODEL.md)
 

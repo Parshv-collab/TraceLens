@@ -328,6 +328,8 @@ class ExecutionPolicy:
     allow_mutation_execution: bool = False
     allow_replay_builtins: bool = False
     allow_sandboxed_propagation: bool = False
+    allow_constructor_hydration: bool = False
+    allow_forward_caller_exploration: bool = False
 
     def __post_init__(self) -> None:
         if self.sandbox_claim != "isolation_only_not_security_sandbox":

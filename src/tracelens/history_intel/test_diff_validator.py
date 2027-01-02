@@ -70,8 +70,17 @@ def _classify(rc, stdout, stderr):
     )
     if any(m in lower for m in collection_markers) or ('fixture' in lower and 'not found' in lower):
         return 'collection_error'
-    if 'assertionerror' in lower or 'e   assert' in lower or 'fail:' in lower or 'failed:' in lower:
+    if rc == 5 or 'collected 0 items' in lower or 'no tests ran' in lower:
+        return 'no_tests_collected'
+    if 'assertionerror' in lower or 'e   assert' in lower or 'failed (failures=' in lower or '\nfail:' in lower or lower.startswith('fail:'):
         return 'assertion_failure'
+    exc_markers = (
+        'zerodivisionerror:', 'keyerror:', 'indexerror:', 'attributeerror:',
+        'typeerror:', 'valueerror:', 'runtimeerror:', 'lookuperror:',
+        'arithmeticerror:', 'recursionerror:', 'nameerror:', 'failed (errors=',
+    )
+    if any(m in lower for m in exc_markers) or '\nerror:' in lower or lower.startswith('error:'):
+        return 'unhandled_exception'
     return 'other_failure'
 
 def _run_side(tree_subdir):
@@ -113,6 +122,18 @@ def _run_side(tree_subdir):
                     args.extend(['-k', ' or '.join(test_names)])
                 with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
                     rc = int(pytest.main(args))
+                if rc == 5 and test_names:
+                    import unittest
+                    ob2 = io.StringIO()
+                    loader = unittest.TestLoader()
+                    suite = unittest.TestSuite()
+                    for tp in test_paths:
+                        suite.addTests(loader.discover(os.path.dirname(tp), pattern=os.path.basename(tp)))
+                    if suite.countTestCases() > 0:
+                        with contextlib.redirect_stderr(eb):
+                            res_u = unittest.TextTestRunner(stream=ob2, verbosity=1).run(suite)
+                        ob = ob2
+                        rc = 0 if res_u.wasSuccessful() else 1
             except ImportError:
                 import unittest
                 loader = unittest.TestLoader()
@@ -212,6 +233,7 @@ def run_changed_tests_sandboxed(
     new_outcome = new_outs[0] if deterministic else "nondeterministic"
     old_fail = deterministic and old_outcome != "pass"
     old_assertion_fail = deterministic and old_outcome == "assertion_failure"
+    old_unhandled_exc = deterministic and old_outcome == "unhandled_exception"
     new_pass = deterministic and new_outcome == "pass"
     has_doc_intent = intent_record is not None and intent_record.intent_kind == HistoricalIntentKind.DOCUMENTED_INTENT
     return {
@@ -222,8 +244,10 @@ def run_changed_tests_sandboxed(
         "new_outcome": new_outcome,
         "old_fail": old_fail,
         "old_assertion_failure": old_assertion_fail,
+        "old_unhandled_exception": old_unhandled_exc,
         "new_pass": new_pass,
         "validated": bool(old_assertion_fail and new_pass and has_doc_intent),
+        "validated_crash_fix": bool(old_unhandled_exc and new_pass and has_doc_intent),
         "old_stdout": red.redact_text(str(old_runs[0].get("stdout") or "")),
         "old_stderr": red.redact_text(str(old_runs[0].get("stderr") or "")),
         "new_stdout": red.redact_text(str(new_runs[0].get("stdout") or "")),

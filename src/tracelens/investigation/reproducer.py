@@ -10,6 +10,7 @@ import os
 import sys
 from typing import Any, Sequence
 
+from tracelens.semantic.constructor_hydrator import synthesize_constructor_blueprints
 from tracelens.synthesis.repro_verifier import verify_reproducer
 
 
@@ -62,6 +63,14 @@ def _py_literal(value: Any) -> str:
     if isinstance(value, tuple):
         inner = ", ".join(_py_literal(item) for item in value)
         return f"({inner},)" if len(value) == 1 else f"({inner})"
+    if isinstance(value, dict) and "__tracelens_proxy__" in value:
+        tag = value.get("__tracelens_proxy__")
+        if tag == "float_nan":
+            return "float('nan')"
+        if tag == "float_inf":
+            return "float('inf')"
+        if tag == "float_ninf":
+            return "float('-inf')"
     if isinstance(value, dict):
         return "{" + ", ".join(
             f"{_py_literal(k)}: {_py_literal(v)}" for k, v in value.items()
@@ -232,7 +241,9 @@ def _build_repro_script(
     if class_name is not None:
         import_line = f"from {module_name} import {class_name}"
         receiver = "obj" if kind != "classmethod" and kind != "staticmethod" else class_name
-        if kind in ("instance", "property"):
+        if func_name.split(".")[-1] == "__init__":
+            receiver = class_name
+        elif kind in ("instance", "property"):
             setup_lines.append(f"    obj = {class_name}()")
             for key, value in witness.items():
                 if not key.startswith("self__"):
@@ -353,6 +364,7 @@ def _build_single_reproducer(
     impact_analysis: dict[str, Any], propagation_reports: Sequence[Any] | None, dep_changes: list[str], origin: Any,
     allow_execution: bool = False, sandbox: Any = None, repo_root: str | None = None,
     base_rev: str | None = None, head_rev: str | None = None, source_pairs: dict[str, tuple[str, str]] | None = None,
+    old_tree: dict[str, str] | None = None, new_tree: dict[str, str] | None = None, reverse_renames: dict[str, str] | None = None,
 ) -> dict[str, Any] | None:
     if str(vdict.get("status", "")).upper() != "DIFFERENT":
         return None
@@ -364,7 +376,12 @@ def _build_single_reproducer(
     replay = vdict.get("replay_outcome") or {}
     if not witness and not replay.get("diverged"):
         return None
+    old_file_path = (reverse_renames or {}).get(file_path, file_path)
     old_s, new_s = (source_pairs or {}).get(file_path, (None, None))
+    if old_s is None and old_tree:
+        old_s = old_tree.get(old_file_path) or old_tree.get(file_path)
+    if new_s is None and new_tree:
+        new_s = new_tree.get(file_path)
     callers = _extract_impacted_callers(impact_analysis, func_name)
     prop_callers = _extract_propagated_callers(propagation_reports, file_path, func_name)
     for pc in prop_callers:
@@ -378,10 +395,23 @@ def _build_single_reproducer(
         "origin_commit": origin, "repro_script": _build_repro_script(file_path, func_name, witness, replay, source_text=new_s or old_s, repo_root=repo_root),
         "patch_suggestion": _build_patch_suggestion(file_path, str(vdict.get("expr_old") or ""), str(vdict.get("expr_new") or "")),
     }
+    bp_o = None
+    bp_n = None
+    if "." in func_name and not func_name.endswith(".__init__") and old_s and new_s:
+        cname = func_name.split(".", 1)[0]
+        mod_n = file_path.removesuffix(".py").replace("/", ".").lstrip(".")
+        if mod_n.startswith("src."):
+            mod_n = mod_n[4:]
+        bps_o, _ = synthesize_constructor_blueprints(cname, mod_n, old_s, repo_sources=old_tree)
+        bps_n, _ = synthesize_constructor_blueprints(cname, mod_n, new_s, repo_sources=new_tree)
+        bp_o = bps_o[0].to_payload() if bps_o else None
+        bp_n = bps_n[0].to_payload() if bps_n else None
     ver = verify_reproducer(
         item, old_source=old_s, new_source=new_s, repo_root=repo_root,
         base_rev=base_rev, head_rev=head_rev, allow_execution=allow_execution,
         sandbox=sandbox, contract_violated=vdict.get("contract_violated"),
+        old_tree=old_tree, new_tree=new_tree, old_file_path=old_file_path,
+        blueprint_old=bp_o, blueprint_new=bp_n,
     )
     item["verification"] = ver.to_dict()
     return item
@@ -401,6 +431,9 @@ def build_cross_boundary_reproducers(
     base_rev: str | None = None,
     head_rev: str | None = None,
     source_pairs: dict[str, tuple[str, str]] | None = None,
+    old_tree: dict[str, str] | None = None,
+    new_tree: dict[str, str] | None = None,
+    reverse_renames: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Synthesize minimal reproducers and patch suggestions for verified divergences."""
     reproducers: list[dict[str, Any]] = []
@@ -416,6 +449,7 @@ def build_cross_boundary_reproducers(
             propagation_reports=propagation_reports, dep_changes=dep_changes, origin=origin,
             allow_execution=allow_execution, sandbox=sandbox, repo_root=repo_root,
             base_rev=base_rev, head_rev=head_rev, source_pairs=source_pairs,
+            old_tree=old_tree, new_tree=new_tree, reverse_renames=reverse_renames,
         )
         if item is not None:
             reproducers.append(item)

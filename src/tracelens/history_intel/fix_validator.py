@@ -531,12 +531,15 @@ def _try_changed_tests_result(
         materialize_fn=_materialize_tree, repeat_runs=repeat_runs,
         timeout_s=timeout_s, redaction=redaction,
     )
-    if not td or not td.get("validated"):
+    if not td or not (td.get("validated") or td.get("validated_crash_fix")):
         return None
     verdict = HistoricalFixVerdict.VALIDATED_HISTORICAL_FIX if discovery.history_complete else HistoricalFixVerdict.PARTIALLY_VALIDATED
     repro_in = {"test_files": td["test_files"], "test_names": td["test_names"]}
-    pre = (HistoricalExecutionObservation(candidate.selected_parent_sha or "", repro_in, False, None, "TestFailure", td["old_stderr"][:300], td["old_stdout"][:300], td["old_stderr"][:300], True),)
+    is_crash_fix = bool(td.get("validated_crash_fix") and not td.get("validated"))
+    exc_lbl = "UnhandledTestException" if is_crash_fix else "TestFailure"
+    pre = (HistoricalExecutionObservation(candidate.selected_parent_sha or "", repro_in, False, None, exc_lbl, td["old_stderr"][:300], td["old_stdout"][:300], td["old_stderr"][:300], True),)
     post = (HistoricalExecutionObservation(candidate.commit_sha, repro_in, True, "PASS", None, None, td["new_stdout"][:300], td["new_stderr"][:300], True),)
+    detail_mode = "raised unhandled runtime exception" if is_crash_fix else "failed"
     return HistoricalValidationResult(
         commit_sha=candidate.commit_sha, parent_sha=candidate.selected_parent_sha,
         file_path=file_path, func_name=func_name, classification=verdict,
@@ -547,7 +550,7 @@ def _try_changed_tests_result(
         additional_behavioural_changes=(), checked_unaffected_count=len(unaffected_obs),
         history_complete=discovery.history_complete, missing_objects=discovery.missing_objects,
         limitations=tuple(dict.fromkeys([*candidate.limitations, *extra_limitations])),
-        evidence_summary=f"Changed commit test(s) {td['test_names'] or td['test_files']} failed on pre-fix snapshot and passed on post-fix snapshot inside OsSandbox.",
+        evidence_summary=f"Changed commit test(s) {td['test_names'] or td['test_files']} {detail_mode} on pre-fix snapshot and passed on post-fix snapshot inside OsSandbox.",
     )
 
 

@@ -199,6 +199,52 @@ class DomainAssumption:
 
 
 @dataclass(frozen=True)
+class DiscoveryBudget:
+    """Deterministic resource and exploration caps for open-ended behavioural discovery (Phase D5)."""
+
+    max_symbols: int = 32
+    max_callables: int = 24
+    max_inputs_per_callable: int = 48
+    max_callers_per_root: int = 16
+    max_hops: int = 4
+    max_constructor_depth: int = 2
+    z3_timeout_ms: int = 200
+    repeat_runs: int = 3
+    per_job_timeout_s: float = 10.0
+    total_timeout_s: float = 120.0
+    max_memory_mb: int = 256
+
+    def __post_init__(self) -> None:
+        if min(self.max_symbols, self.max_callables, self.max_inputs_per_callable, self.max_callers_per_root, self.max_hops, self.repeat_runs) < 1:
+            raise ValueError("DiscoveryBudget counts and caps must be >= 1")
+        if self.per_job_timeout_s <= 0 or self.total_timeout_s <= 0 or self.z3_timeout_ms < 1 or self.max_memory_mb < 32:
+            raise ValueError("DiscoveryBudget timeouts/memory limits must be positive")
+
+    def to_dict(self) -> dict[str, Any]:
+        return _dataclass_to_dict(self)
+
+
+def discovery_budget_from_dict(data: DiscoveryBudget | dict[str, Any] | None) -> DiscoveryBudget:
+    """Coerce a dict or DiscoveryBudget into a validated DiscoveryBudget instance."""
+    if isinstance(data, DiscoveryBudget):
+        return data
+    if data is None:
+        return DiscoveryBudget()
+    if not isinstance(data, dict):
+        raise ValueError("DiscoveryBudget must be a dict or DiscoveryBudget instance")
+    valid = {
+        k: data[k]
+        for k in (
+            "max_symbols", "max_callables", "max_inputs_per_callable", "max_callers_per_root",
+            "max_hops", "max_constructor_depth", "z3_timeout_ms", "repeat_runs",
+            "per_job_timeout_s", "total_timeout_s", "max_memory_mb",
+        )
+        if k in data and data[k] is not None
+    }
+    return DiscoveryBudget(**valid)
+
+
+@dataclass(frozen=True)
 class ReplayOutcome:
     """Result of independent Python execution replay for a candidate input."""
 
@@ -463,6 +509,7 @@ class InvestigationResult:
     root_cause_groups: tuple[dict[str, Any], ...] = ()
     historical_validations: tuple[dict[str, Any], ...] = ()
     historical_discovery: dict[str, Any] | None = None
+    discovery_budget: dict[str, Any] | None = None
     schema_version: str = INVESTIGATION_SCHEMA_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -1168,5 +1215,6 @@ def investigation_result_from_dict(data: dict[str, Any]) -> InvestigationResult:
         reproducers=tuple(dict(r) for r in (data.get("reproducers") or ()) if isinstance(r, dict)),
         propagation_reports=tuple(dict(p) for p in (data.get("propagation_reports") or ()) if isinstance(p, dict)),
         root_cause_groups=tuple(dict(g) for g in (data.get("root_cause_groups") or ()) if isinstance(g, dict)),
+        discovery_budget=dict(data["discovery_budget"]) if isinstance(data.get("discovery_budget"), dict) else None,
         schema_version=str(data.get("schema_version", INVESTIGATION_SCHEMA_VERSION)),
     )

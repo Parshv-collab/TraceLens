@@ -79,3 +79,21 @@ def test_unreproducible_witness_and_malformed_patch_fail_safely() -> None:
     assert p_bad.patch_executed is False
     assert p_bad.patch_verified is False
     assert p_bad.epistemic_status == PropagationEpistemic.UNKNOWN
+
+
+def test_importlib_import_module_stays_blocked_even_with_open_ended_policy() -> None:
+    from tracelens.contracts import DiscoveryBudget
+    from tracelens.security import ExecutionPolicy
+    from tracelens.semantic.effect_rules import EffectKind
+    from tracelens.semantic.effect_scope import analyze_callable_effects
+
+    pol = ExecutionPolicy(allow_execution=True, allow_sandboxed_propagation=True, allow_constructor_hydration=True, allow_forward_caller_exploration=True)
+    budget = DiscoveryBudget()
+    assert budget.total_timeout_s > 0 and pol.allow_execution is True
+
+    src_imp = "import importlib\ndef load_dyn(name: str):\n    return importlib.import_module(name)\n"
+    prof = analyze_callable_effects(src_imp, "load_dyn")
+    assert prof.has_blocking_sinks and any(f.kind == EffectKind.DYNAMIC_CODE for f in prof.blocking_sinks)
+    v = compare_callables_sandboxed(src_imp, src_imp, func_name="load_dyn", sandbox=OsSandbox(), allow_constructor_hydration=True)
+    assert v.status == VerdictStatus.UNSUPPORTED
+    assert v.input_origin == InputOrigin.UNEXECUTABLE

@@ -28,6 +28,8 @@ class CallerBatchJob:
     old_owner_class: str = ""
     method_kind: str = ""
     old_method_kind: str = ""
+    blueprint: dict[str, Any] | None = None
+    old_blueprint: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -101,6 +103,8 @@ def _run_batch_chunk(
                 "old_owner_class": j.old_owner_class or j.owner_class,
                 "method_kind": j.method_kind,
                 "old_method_kind": j.old_method_kind or j.method_kind,
+                "blueprint": j.blueprint,
+                "old_blueprint": j.old_blueprint if j.old_blueprint is not None else j.blueprint,
                 "trace_targets": list(j.trace_targets),
                 "inputs": j.inputs,
             }

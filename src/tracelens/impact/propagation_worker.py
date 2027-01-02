@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from tracelens.impact.propagation_compare import CHILD_TYPED_ENCODER_SRC
+from tracelens.semantic.state_snapshot import STATE_SNAPSHOT_WORKER_SRC
 
 _COORDINATOR_HEADER_SRC = r"""
-import contextlib, copy, ctypes, errno, importlib, inspect, io, json, math, os, resource, selectors, signal, struct, sys, time
+import contextlib, copy, ctypes, errno, importlib, inspect, io, itertools, json, math, os, resource, selectors, signal, struct, sys, time, warnings
 """
 
 _COORDINATOR_BODY_SRC = r"""
@@ -84,13 +85,36 @@ def _encode_exc(exc):
             arg_encs.append(sub['data'])
     return {'exc_type': exc_type, 'exc_short': cls.__qualname__, 'args_serializable': args_ok, 'exc_args': arg_encs}
 
-def _resolve_target_callable(mod, owner_cls, fn_name, method_kind):
-    if method_kind == 'instance':
+def _build_instance_from_bp(mod, cls_obj, bp):
+    if bp.get('factory_name'):
+        fn_bp = bp['factory_name']
+        fm_bp = bp.get('factory_module')
+        if hasattr(mod, fn_bp):
+            fmod = mod
+        elif fm_bp:
+            fmod = importlib.import_module(fm_bp)
+        else:
+            fmod = mod
+        inst = getattr(fmod, fn_bp)()
+    else:
+        inst = cls_obj(**copy.deepcopy(bp.get('init_kwargs') or {}))
+    for ak, av in (bp.get('attr_seeds') or {}).items():
+        if str(ak).isidentifier() and not hasattr(inst, ak):
+            setattr(inst, ak, copy.deepcopy(av))
+    return inst
+
+def _resolve_target_callable(mod, owner_cls, fn_name, method_kind, blueprint=None):
+    if method_kind == 'instance' and not blueprint:
         raise TypeError(f'Unsupported instance method {owner_cls}.{fn_name}')
     obj = mod
     if owner_cls:
         for part in owner_cls.split('.'):
             obj = getattr(obj, part)
+    if blueprint and method_kind in ('instance', 'property'):
+        obj = _build_instance_from_bp(mod, obj, blueprint)
+    desc = inspect.getattr_static(type(obj) if not inspect.isclass(obj) else obj, fn_name, None) if owner_cls else None
+    if isinstance(desc, property):
+        return lambda _o=obj, _n=fn_name: getattr(_o, _n)
     fn = getattr(obj, fn_name)
     if not callable(fn):
         raise TypeError(f'Resolved target {fn_name} is not callable')
@@ -138,29 +162,53 @@ def _run_child_side(snap_root, job_work_dir, job, per_side_timeout, max_mem_mb, 
     fn_n = job.get('old_caller_short', job['caller_short']) if side_name == 'old' else job['caller_short']
     cls_n = job.get('old_owner_class', job.get('owner_class', '')) if side_name == 'old' else job.get('owner_class', '')
     m_kind = job.get('old_method_kind', job.get('method_kind', '')) if side_name == 'old' else job.get('method_kind', '')
+    bp = job.get('old_blueprint', job.get('blueprint')) if side_name == 'old' else job.get('blueprint')
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             mod = importlib.import_module(mod_n)
-            fn = _resolve_target_callable(mod, cls_n, fn_n, m_kind)
+            fn = _resolve_target_callable(mod, cls_n, fn_n, m_kind, blueprint=bp)
     except BaseException as exc:
         out = {'ok': False, 'dispatch_error': True, 'invoked': False, **_encode_exc(exc)}
         raw = json.dumps(out, separators=(',', ':')).encode('utf-8') + b'\n'
         return raw if len(raw) <= max_out_bytes else json.dumps({'ok': False, 'dispatch_error': True, 'invoked': False, 'overflow': True}).encode('utf-8') + b'\n'
     try:
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            sys.setprofile(_prof)
-            try:
-                res = fn(**copy.deepcopy(job['inputs']))
-                if inspect.iscoroutine(res):
-                    import asyncio
-                    res = asyncio.run(res)
-            finally:
-                sys.setprofile(None)
+        call_inputs = copy.deepcopy(job['inputs'])
+        mut_b = {k: v for k, v in call_inputs.items() if type(v) in (list, dict, set)}
+        args_b_snap, args_b_inc = _ss_snapshot_mapping(mut_b, max_items=64)
+        glob_b_snap, glob_b_inc = _ss_capture_globals(mod, max_items=64)
+        warn_list = []
+        with warnings.catch_warnings(record=True) as wlog:
+            warnings.simplefilter('always')
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                sys.setprofile(_prof)
+                try:
+                    res = fn(**call_inputs)
+                    if inspect.iscoroutine(res):
+                        import asyncio
+                        res = asyncio.run(res)
+                    elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
+                        res = list(itertools.islice(res, 32))
+                finally:
+                    sys.setprofile(None)
+            warn_list = [[getattr(w.category, '__name__', 'Warning'), str(w.message)] for w in wlog]
+        mut_a = {k: v for k, v in call_inputs.items() if type(v) in (list, dict, set)}
+        args_a_snap, args_a_inc = _ss_snapshot_mapping(mut_a, max_items=64)
+        glob_a_snap, glob_a_inc = _ss_capture_globals(mod, max_items=64)
+        mut_args, inc_arg_k = _ss_diff_maps(args_b_snap, args_a_snap, args_b_inc, args_a_inc)
+        glob_diff, inc_glob_k = _ss_diff_maps(glob_b_snap, glob_a_snap, glob_b_inc, glob_a_inc)
         enc = _encode_typed(res)
         if enc['serializable']:
-            out = {'ok': True, 'invoked': invoked['hit'], 'serializable': True, 'data': enc['data']}
+            out = {
+                'ok': True, 'invoked': invoked['hit'], 'serializable': True, 'data': enc['data'],
+                'warnings': warn_list, 'mutated_args': mut_args, 'global_state_diff': glob_diff,
+                'state_incomplete': bool(inc_arg_k or inc_glob_k), 'state_incomplete_keys': sorted(set(inc_arg_k) | set(inc_glob_k)),
+            }
         else:
-            out = {'ok': True, 'invoked': invoked['hit'], 'serializable': False, 'value_type': enc.get('value_type', 'object')}
+            out = {
+                'ok': True, 'invoked': invoked['hit'], 'serializable': False, 'value_type': enc.get('value_type', 'object'),
+                'warnings': warn_list, 'mutated_args': mut_args, 'global_state_diff': glob_diff,
+                'state_incomplete': True, 'state_incomplete_keys': sorted(set(inc_arg_k) | set(inc_glob_k)),
+            }
     except BaseException as exc:
         out = {'ok': False, 'invoked': invoked['hit'], **_encode_exc(exc)}
     raw = json.dumps(out, separators=(',', ':')).encode('utf-8') + b'\n'
@@ -285,4 +333,4 @@ _main()
 
 def build_batch_coordinator_script() -> str:
     """Return the self-contained stdlib coordinator script executed inside OsSandbox."""
-    return f"{_COORDINATOR_HEADER_SRC}\n{CHILD_TYPED_ENCODER_SRC}\n{_COORDINATOR_BODY_SRC}"
+    return f"{_COORDINATOR_HEADER_SRC}\n{CHILD_TYPED_ENCODER_SRC}\n{STATE_SNAPSHOT_WORKER_SRC}\n{_COORDINATOR_BODY_SRC}"

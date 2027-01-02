@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import tracelens.investigation.stage_correlation  # noqa: F401
 import tracelens.investigation.stage_history_validation  # noqa: F401
 import tracelens.investigation.stage_mutation_synth  # noqa: F401
 import tracelens.investigation.stage_propagation  # noqa: F401
 import tracelens.investigation.stage_runtime_semantic  # noqa: F401
 import tracelens.investigation.stage_source  # noqa: F401
-from tracelens.contracts import ChangeIntentContract, InvestigationResult
+from tracelens.contracts import ChangeIntentContract, DiscoveryBudget, InvestigationResult
 from tracelens.history_intel.commits import analyze_commit_diff
 from tracelens.investigation.classification import (
     compute_classification_summary as _compute_classification_summary,
@@ -39,6 +41,7 @@ __all__ = [
     "_resolve_output_path",
     "_semantic_verdict_from_dict",
     "_validate_output_path",
+    "discover_behavioural_bugs",
     "run_investigation",
 ]
 
@@ -67,6 +70,10 @@ def run_investigation(
     include_dependencies: bool = False,
     allow_sandboxed_propagation: bool = False,
     validate_history: bool = False,
+    verify_patches: bool = False,
+    open_ended: bool = False,
+    budget: DiscoveryBudget | dict[str, Any] | None = None,
+    snapshot_cache: Any = None,
 ) -> InvestigationResult:
     """Orchestrate Departments A-F into a unified, evidence-linked InvestigationResult."""
     ctx = build_investigation_context(
@@ -79,6 +86,10 @@ def run_investigation(
         include_dependencies=include_dependencies,
         allow_sandboxed_propagation=allow_sandboxed_propagation,
         validate_history=validate_history,
+        verify_patches=verify_patches,
+        open_ended=open_ended,
+        budget=budget,
+        snapshot_cache=snapshot_cache,
         hooks={
             "discover_project_incremental": discover_project_incremental,
             "discover_project": discover_project,
@@ -86,3 +97,51 @@ def run_investigation(
         },
     )
     return run_pipeline(ctx)
+
+
+def discover_behavioural_bugs(
+    repo_root: str,
+    base_rev: str = "HEAD~1",
+    head_rev: str = "HEAD",
+    src: str = ".",
+    tests_dir: str = "tests",
+    policy: ExecutionPolicy | None = None,
+    *,
+    read_only: bool = True,
+    max_commits: int = 20,
+    intent_contract_path: str | None = None,
+    intent_contract: ChangeIntentContract | None = None,
+    export_capsule_path: str | None = None,
+    validate_history: bool = False,
+    verify_patches: bool = True,
+    budget: DiscoveryBudget | dict[str, Any] | None = None,
+    snapshot_cache: Any = None,
+) -> InvestigationResult:
+    """Unified open-ended behavioural discovery entrypoint enabling D1-D5 inside OsSandbox."""
+    eff_policy = policy
+    if eff_policy is None:
+        eff_policy = ExecutionPolicy(
+            allow_execution=True,
+            allow_sandboxed_propagation=True,
+            allow_constructor_hydration=True,
+            allow_forward_caller_exploration=True,
+        )
+    return run_investigation(
+        repo_root=repo_root,
+        base_rev=base_rev,
+        head_rev=head_rev,
+        src=src,
+        tests_dir=tests_dir,
+        max_commits=max_commits,
+        policy=eff_policy,
+        read_only=read_only,
+        intent_contract_path=intent_contract_path,
+        intent_contract=intent_contract,
+        export_capsule_path=export_capsule_path,
+        allow_sandboxed_propagation=eff_policy.allow_execution,
+        validate_history=validate_history,
+        verify_patches=verify_patches,
+        open_ended=True,
+        budget=budget,
+        snapshot_cache=snapshot_cache,
+    )

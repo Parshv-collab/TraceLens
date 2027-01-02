@@ -10,9 +10,11 @@ from typing import Any, Sequence
 
 from tracelens.capsule.capsule import export_capsule, replay_capsule
 from tracelens.contracts import (
+    DiscoveryBudget,
     DomainAssumption,
     MutationSite,
     _dataclass_to_dict,
+    discovery_budget_from_dict,
     investigation_result_from_dict,
 )
 from tracelens.correlation.refactor import verify_refactor
@@ -30,7 +32,7 @@ from tracelens.integrations import (
     post_gitlab_mr_note,
     render_pr_markdown,
 )
-from tracelens.investigate import run_investigation
+from tracelens.investigate import discover_behavioural_bugs, run_investigation
 from tracelens.mutation.coverage import build_coverage
 from tracelens.mutation.operators import find_sites
 from tracelens.mutation.runner import compute_mutation_score, run_mutants
@@ -415,6 +417,66 @@ def svc_history_diff(
     return analyze_commit_diff(repo, base, head, src=src)
 
 
+def _resolve_artifact_targets(
+    repo: str,
+    *,
+    read_only: bool,
+    export_capsule_path: str | None,
+    html: str | None,
+    pdf: str | None,
+    sarif: str | None,
+    out_json: str | None,
+) -> tuple[str | None, str | None, str | None, str | None, str | None]:
+    capsule_out: str | None = None
+    if export_capsule_path is not None:
+        resolved_cap = _resolve_output_path(export_capsule_path)
+        if read_only:
+            repo_real = os.path.realpath(repo)
+            if os.path.commonpath([repo_real, resolved_cap]) == repo_real:
+                raise ValueError(
+                    f"Cannot export capsule inside repo_root when --read-only is set: {export_capsule_path}"
+                )
+        capsule_out = _validate_output_path(export_capsule_path)
+    return (
+        capsule_out,
+        _validate_output_path(html) if html is not None else None,
+        _validate_output_path(pdf) if pdf is not None else None,
+        _validate_output_path(sarif) if sarif is not None else None,
+        _validate_output_path(out_json) if out_json is not None else None,
+    )
+
+
+def _export_investigation_outputs(
+    inv: Any,
+    *,
+    html_path: str | None,
+    pdf_path: str | None,
+    sarif_path: str | None,
+    json_path: str | None,
+) -> dict[str, Any]:
+    report = inv.correlated_report
+    call_edges = [edge for rec in inv.runtime_records for edge in rec.call_edges] or None
+    if html_path is not None:
+        pathlib.Path(html_path).write_text(
+            render_html_report(report, call_edges=call_edges, investigation=inv),
+            encoding="utf-8",
+        )
+    if pdf_path is not None:
+        render_pdf_report(report, pdf_path, investigation=inv)
+    if sarif_path is not None:
+        pathlib.Path(sarif_path).write_text(
+            json.dumps(render_sarif(report, investigation=inv), indent=2),
+            encoding="utf-8",
+        )
+    inv_dict = inv.to_dict()
+    if json_path is not None:
+        pathlib.Path(json_path).write_text(
+            json.dumps(inv_dict, indent=2),
+            encoding="utf-8",
+        )
+    return inv_dict
+
+
 def svc_investigate(
     repo: str,
     base: str = "HEAD",
@@ -440,24 +502,15 @@ def svc_investigate(
     include_dependencies: bool = False,
     allow_sandboxed_propagation: bool = False,
     validate_history: bool = False,
+    verify_patches: bool = False,
+    open_ended: bool = False,
+    budget: DiscoveryBudget | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Produce a correlated investigation report and optionally export artifacts."""
-    capsule_out: str | None = None
-    if export_capsule_path is not None:
-        resolved_cap = _resolve_output_path(export_capsule_path)
-        if read_only:
-            repo_real = os.path.realpath(repo)
-            if os.path.commonpath([repo_real, resolved_cap]) == repo_real:
-                raise ValueError(
-                    f"Cannot export capsule inside repo_root when --read-only is set: {export_capsule_path}"
-                )
-        capsule_out = _validate_output_path(export_capsule_path)
-
-    html_path = _validate_output_path(html) if html is not None else None
-    pdf_path = _validate_output_path(pdf) if pdf is not None else None
-    sarif_path = _validate_output_path(sarif) if sarif is not None else None
-    json_path = _validate_output_path(out_json) if out_json is not None else None
-
+    capsule_out, html_path, pdf_path, sarif_path, json_path = _resolve_artifact_targets(
+        repo, read_only=read_only, export_capsule_path=export_capsule_path,
+        html=html, pdf=pdf, sarif=sarif, out_json=out_json,
+    )
     inv = run_investigation(
         repo,
         base_rev=base,
@@ -479,31 +532,59 @@ def svc_investigate(
         include_dependencies=include_dependencies,
         allow_sandboxed_propagation=allow_sandboxed_propagation,
         validate_history=validate_history,
+        verify_patches=verify_patches,
+        open_ended=open_ended,
+        budget=budget,
+    )
+    return _export_investigation_outputs(
+        inv, html_path=html_path, pdf_path=pdf_path, sarif_path=sarif_path, json_path=json_path,
     )
 
-    report = inv.correlated_report
-    call_edges = [edge for rec in inv.runtime_records for edge in rec.call_edges] or None
 
-    if html_path is not None:
-        pathlib.Path(html_path).write_text(
-            render_html_report(report, call_edges=call_edges, investigation=inv),
-            encoding="utf-8",
-        )
-    if pdf_path is not None:
-        render_pdf_report(report, pdf_path, investigation=inv)
-    if sarif_path is not None:
-        pathlib.Path(sarif_path).write_text(
-            json.dumps(render_sarif(report, investigation=inv), indent=2),
-            encoding="utf-8",
-        )
-
-    inv_dict = inv.to_dict()
-    if json_path is not None:
-        pathlib.Path(json_path).write_text(
-            json.dumps(inv_dict, indent=2),
-            encoding="utf-8",
-        )
-    return inv_dict
+def svc_discover(
+    repo: str,
+    base: str = "HEAD~1",
+    head: str = "HEAD",
+    src: str = ".",
+    tests: str = "tests",
+    max_commits: int = 20,
+    read_only: bool = True,
+    static_only: bool = False,
+    verify_patches: bool = True,
+    validate_history: bool = False,
+    intent: str | None = None,
+    export_capsule_path: str | None = None,
+    html: str | None = None,
+    pdf: str | None = None,
+    sarif: str | None = None,
+    out_json: str | None = None,
+    budget: DiscoveryBudget | dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run unified open-ended behavioural discovery across unfamiliar Python repositories."""
+    capsule_out, html_path, pdf_path, sarif_path, json_path = _resolve_artifact_targets(
+        repo, read_only=read_only, export_capsule_path=export_capsule_path,
+        html=html, pdf=pdf, sarif=sarif, out_json=out_json,
+    )
+    eff_policy = ExecutionPolicy(allow_execution=False) if static_only else None
+    eff_budget = discovery_budget_from_dict(budget) if budget is not None else None
+    inv = discover_behavioural_bugs(
+        repo,
+        base_rev=base,
+        head_rev=head,
+        src=src,
+        tests_dir=tests,
+        policy=eff_policy,
+        read_only=read_only,
+        max_commits=max_commits,
+        intent_contract_path=intent,
+        export_capsule_path=capsule_out,
+        validate_history=validate_history,
+        verify_patches=verify_patches and not static_only,
+        budget=eff_budget,
+    )
+    return _export_investigation_outputs(
+        inv, html_path=html_path, pdf_path=pdf_path, sarif_path=sarif_path, json_path=json_path,
+    )
 
 
 def svc_export_capsule(

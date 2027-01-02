@@ -220,8 +220,13 @@ class OsSandbox:
             self._verified_available = _SANDBOX_AVAIL_CACHE[cache_key]
             return self._verified_available
         probe = (
-            "import os, socket, sys; "
+            "import os, pathlib, socket; "
             "assert not os.path.exists('/home'); "
+            "assert os.environ.get('HOME') == '/sandbox/work'; "
+            "ro_ok = False\n"
+            "try:\n pathlib.Path('/usr/__tracelens_ro_probe').write_text('x')\nexcept OSError:\n ro_ok = True\n"
+            "assert ro_ok; "
+            "pathlib.Path('/sandbox/work/__tl_ok').write_text('1'); "
             "s = socket.socket(); s.settimeout(0.5); "
             "net_ok = False\n"
             "try:\n s.connect(('127.0.0.1', 9))\nexcept OSError:\n net_ok = True\n"

@@ -4,9 +4,17 @@ from __future__ import annotations
 
 import dataclasses
 import subprocess
+import time
+from contextlib import nullcontext
 from typing import Any
 
-from tracelens.contracts import ExecutionRecord, SemanticVerdict, VerdictStatus
+from tracelens.contracts import (
+    DiscoveryBudget,
+    DomainAssumption,
+    ExecutionRecord,
+    SemanticVerdict,
+    VerdictStatus,
+)
 from tracelens.correlation.graph import _norm_file
 from tracelens.history_intel.bisect import semantic_bisect
 from tracelens.history_intel.commits import _extract_callables, analyze_commit_diff
@@ -23,6 +31,7 @@ from tracelens.semantic.diff_runner import compare_callables_sandboxed
 from tracelens.semantic.function_lift import compare_functions
 from tracelens.source.ast_diff import diff_ast_sources
 from tracelens.source.git_scope import get_file_at_revision, is_test_file
+from tracelens.source.snapshot_stager import mod_name_from_rel, stage_package_snapshot_pair
 
 
 def _append_in_memory_run(ctx: InvestigationContext, rec: ExecutionRecord) -> None:
@@ -148,42 +157,95 @@ def run_runtime_stage(ctx: InvestigationContext) -> None:
     )
 
 
+def _stage_ctx_cm(ctx: InvestigationContext, sb: OsSandbox, allow_sandbox: bool):
+    if not (allow_sandbox and sb.is_available() and (ctx.full_old_tree or ctx.old_tree_files) and (ctx.full_new_tree or ctx.new_tree_files)):
+        return nullcontext(None)
+    return stage_package_snapshot_pair(
+        old_tree=ctx.full_old_tree or ctx.old_tree_files,
+        new_tree=ctx.full_new_tree or ctx.new_tree_files,
+        repo_root=ctx.repo_real,
+        base_rev=ctx.base_rev,
+        head_rev=ctx.head_rev,
+        is_git=ctx.is_git,
+        priority_files=sorted(ctx.changed_map.keys()),
+    )
+
+
 def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
     if ctx.hist is None:
         return
     head_sha = (ctx.hist.get("head_metadata") or {}).get("sha")
     sb = OsSandbox()
     allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    budget = ctx.discovery_budget if isinstance(ctx.discovery_budget, DiscoveryBudget) else DiscoveryBudget()
+    started = ctx.started_monotonic or time.monotonic()
+    tier2_evals = 0
     skipped_tier2 = False
-    for ed in ctx.hist.get("expression_diffs", ()):
-        fpath = str(ed.get("file", ""))
-        sym_new = ed.get("symbol_new") or ed.get("symbol_old")
-        ln_new = ed.get("lineno_new") or ed.get("lineno_old")
-        sha = (ed.get("commit_metadata") or {}).get("sha") or head_sha
-        verdict = semantic_verdict_from_dict(ed.get("verdict") or {})
-        mined_dom = lookup_mined_domain(ctx.mined_domains, fpath, sym_new)
-        old_p = ctx.reverse_renames.get(fpath, fpath)
-        o_file_src = ctx.old_tree_files.get(old_p) or get_file_at_revision(ctx.repo_real, ctx.base_rev, old_p)
-        n_file_src = ctx.new_tree_files.get(fpath) or get_file_at_revision(ctx.repo_real, ctx.head_rev, fpath)
-        if mined_dom is not None and sym_new and o_file_src and n_file_src:
-            o_calls, n_calls = _extract_callables(o_file_src), _extract_callables(n_file_src)
-            sym_old = ed.get("symbol_old") or sym_new
-            if sym_old in o_calls and sym_new in n_calls:
-                refined = compare_functions(o_calls[sym_old][2], n_calls[sym_new][2], assumptions=mined_dom)
-                if refined.status == VerdictStatus.UNSUPPORTED and sym_old == sym_new and "." not in str(sym_new):
-                    if allow_sandbox:
-                        refined = compare_callables_sandboxed(o_file_src, n_file_src, func_name=str(sym_new), assumptions=mined_dom, sandbox=sb)
-                    else:
-                        skipped_tier2 = True
-                if verdict.status in (VerdictStatus.UNKNOWN, VerdictStatus.UNSUPPORTED) and refined.status in (
-                    VerdictStatus.EQUIVALENT,
-                    VerdictStatus.DIFFERENT,
-                ):
-                    verdict = refined
-        ctx.semantic_verdicts.append(verdict)
-        ctx.semantic_metadata.append({"file": fpath, "symbol": sym_new or ed.get("context"), "lineno": ln_new, "commit": sha})
-        if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
-            ctx.callable_sources_for_synth.append((fpath, sym_new, int(ln_new or 1), o_file_src, n_file_src, verdict))
+    with _stage_ctx_cm(ctx, sb, allow_sandbox) as staged_pkg:
+        for ed in ctx.hist.get("expression_diffs", ()):
+            fpath = str(ed.get("file", ""))
+            sym_new = ed.get("symbol_new") or ed.get("symbol_old")
+            ln_new = ed.get("lineno_new") or ed.get("lineno_old")
+            sha = (ed.get("commit_metadata") or {}).get("sha") or head_sha
+            verdict = semantic_verdict_from_dict(ed.get("verdict") or {})
+            if verdict.status == VerdictStatus.UNKNOWN and "DiscoveryBudget exhausted" in str(verdict.reason or ""):
+                ctx.semantic_verdicts.append(verdict)
+                ctx.semantic_metadata.append({"file": fpath, "symbol": sym_new or ed.get("context"), "lineno": ln_new, "commit": sha})
+                continue
+            mined_dom = lookup_mined_domain(ctx.mined_domains, fpath, sym_new)
+            old_p = ctx.reverse_renames.get(fpath, fpath)
+            o_file_src = ctx.full_old_tree.get(old_p) or ctx.old_tree_files.get(old_p) or get_file_at_revision(ctx.repo_real, ctx.base_rev, old_p)
+            n_file_src = ctx.full_new_tree.get(fpath) or ctx.new_tree_files.get(fpath) or get_file_at_revision(ctx.repo_real, ctx.head_rev, fpath)
+            if sym_new and o_file_src and n_file_src and (mined_dom is not None or verdict.status in (VerdictStatus.UNKNOWN, VerdictStatus.UNSUPPORTED)):
+                eff_dom = mined_dom or DomainAssumption()
+                o_calls, n_calls = _extract_callables(o_file_src), _extract_callables(n_file_src)
+                sym_old = ed.get("symbol_old") or sym_new
+                if sym_old in o_calls and sym_new in n_calls:
+                    refined = compare_functions(o_calls[sym_old][2], n_calls[sym_new][2], assumptions=eff_dom)
+                    if refined.status == VerdictStatus.UNSUPPORTED:
+                        if allow_sandbox:
+                            if tier2_evals >= budget.max_callables or (time.monotonic() - started) > budget.total_timeout_s:
+                                msg = f"DiscoveryBudget exhausted (callables={tier2_evals}/{budget.max_callables}); deferred {sym_new} as UNKNOWN."
+                                if msg not in ctx.budget_exhausted_notes:
+                                    ctx.budget_exhausted_notes.append(msg)
+                                    ctx.extra_limitations.append(msg)
+                                refined = SemanticVerdict(
+                                    expr_old=refined.expr_old, expr_new=refined.expr_new,
+                                    status=VerdictStatus.UNKNOWN, reason=msg, assumptions=eff_dom,
+                                )
+                            else:
+                                tier2_evals += 1
+                                pkg_kw: dict[str, Any] = {}
+                                if staged_pkg is not None:
+                                    pkg_kw = {
+                                        "package_old_dir": staged_pkg.old_dir,
+                                        "package_new_dir": staged_pkg.new_dir,
+                                        "module_name": mod_name_from_rel(fpath),
+                                        "old_module_name": mod_name_from_rel(old_p),
+                                        "old_subpaths": staged_pkg.old_subpaths,
+                                        "new_subpaths": staged_pkg.new_subpaths,
+                                    }
+                                refined = compare_callables_sandboxed(
+                                    o_file_src, n_file_src, func_name=str(sym_new), func_name_old=str(sym_old),
+                                    assumptions=eff_dom, sandbox=sb,
+                                    repo_sources=ctx.full_new_tree or ctx.new_tree_files or None,
+                                    allow_constructor_hydration=bool(ctx.effective_policy.allow_constructor_hydration),
+                                    max_cases=budget.max_inputs_per_callable,
+                                    repeat_runs=budget.repeat_runs,
+                                    timeout_s=budget.per_job_timeout_s,
+                                    **pkg_kw,
+                                )
+                        else:
+                            skipped_tier2 = True
+                    if verdict.status in (VerdictStatus.UNKNOWN, VerdictStatus.UNSUPPORTED) and (
+                        refined.status in (VerdictStatus.EQUIVALENT, VerdictStatus.DIFFERENT)
+                        or "DiscoveryBudget exhausted" in str(refined.reason)
+                    ):
+                        verdict = refined
+            ctx.semantic_verdicts.append(verdict)
+            ctx.semantic_metadata.append({"file": fpath, "symbol": sym_new or ed.get("context"), "lineno": ln_new, "commit": sha})
+            if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
+                ctx.callable_sources_for_synth.append((fpath, sym_new, int(ln_new or 1), o_file_src, n_file_src, verdict))
     if skipped_tier2:
         ctx.extra_limitations.append("Tier-2 sandbox differential fallback skipped (AST-only/read-only policy).")
     seen_syms = {(m.get("file"), m.get("symbol")) for m in ctx.semantic_metadata}
@@ -197,33 +259,35 @@ def _process_commit_diff_verdicts(ctx: InvestigationContext) -> None:
             if not edit.symbol_new or (rel_p, edit.symbol_new) in seen_syms:
                 continue
             if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
-                if "." not in str(edit.symbol_new):
-                    ctx.semantic_verdicts.append(
-                        SemanticVerdict(
-                            expr_old=str(edit.symbol_old or ""), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
-                            reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
-                        )
+                ctx.semantic_verdicts.append(
+                    SemanticVerdict(
+                        expr_old=str(edit.symbol_old or ""), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
+                        reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
                     )
-                    ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
-                    seen_syms.add((rel_p, edit.symbol_new))
+                )
+                ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
+                seen_syms.add((rel_p, edit.symbol_new))
 
 
 def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
     sb = OsSandbox()
     allow_sandbox = bool(ctx.effective_policy.allow_execution)
+    budget = ctx.discovery_budget if isinstance(ctx.discovery_budget, DiscoveryBudget) else DiscoveryBudget()
+    started = ctx.started_monotonic or time.monotonic()
+    tier2_evals = 0
     skipped_tier2 = False
-    for rel_p in sorted(ctx.changed_map):
-        old_p = ctx.reverse_renames.get(rel_p, rel_p)
-        o_txt, n_txt = ctx.old_tree_files.get(old_p), ctx.new_tree_files.get(rel_p)
-        if not o_txt or not n_txt:
-            continue
-        ast_d = diff_ast_sources(o_txt, n_txt, rel_path=rel_p)
-        o_calls, n_calls = _extract_callables(o_txt), _extract_callables(n_txt)
-        for edit in ast_d.edits:
-            if not edit.symbol_old or not edit.symbol_new:
+    with _stage_ctx_cm(ctx, sb, allow_sandbox) as staged_pkg:
+        for rel_p in sorted(ctx.changed_map):
+            old_p = ctx.reverse_renames.get(rel_p, rel_p)
+            o_txt, n_txt = ctx.old_tree_files.get(old_p), ctx.new_tree_files.get(rel_p)
+            if not o_txt or not n_txt:
                 continue
-            if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
-                if "." not in str(edit.symbol_new):
+            ast_d = diff_ast_sources(o_txt, n_txt, rel_path=rel_p)
+            o_calls, n_calls = _extract_callables(o_txt), _extract_callables(n_txt)
+            for edit in ast_d.edits:
+                if not edit.symbol_old or not edit.symbol_new:
+                    continue
+                if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
                     ctx.semantic_verdicts.append(
                         SemanticVerdict(
                             expr_old=str(edit.symbol_old), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
@@ -231,19 +295,49 @@ def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
                         )
                     )
                     ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
-                continue
-            dom = lookup_mined_domain(ctx.mined_domains, rel_p, edit.symbol_new)
-            verdict = compare_functions(o_calls[edit.symbol_old][2], n_calls[edit.symbol_new][2], assumptions=dom)
-            if verdict.status == VerdictStatus.UNSUPPORTED and edit.symbol_old == edit.symbol_new:
-                if allow_sandbox:
-                    verdict = compare_callables_sandboxed(o_txt, n_txt, func_name=edit.symbol_new, assumptions=dom, sandbox=sb)
-                else:
-                    skipped_tier2 = True
-            ln_new = n_calls[edit.symbol_new][0]
-            ctx.semantic_verdicts.append(verdict)
-            ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": ln_new})
-            if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
-                ctx.callable_sources_for_synth.append((rel_p, edit.symbol_new, int(ln_new or 1), o_txt, n_txt, verdict))
+                    continue
+                dom = lookup_mined_domain(ctx.mined_domains, rel_p, edit.symbol_new)
+                verdict = compare_functions(o_calls[edit.symbol_old][2], n_calls[edit.symbol_new][2], assumptions=dom)
+                if verdict.status == VerdictStatus.UNSUPPORTED:
+                    if allow_sandbox:
+                        if tier2_evals >= budget.max_callables or (time.monotonic() - started) > budget.total_timeout_s:
+                            msg = f"DiscoveryBudget exhausted (callables={tier2_evals}/{budget.max_callables}); deferred {edit.symbol_new} as UNKNOWN."
+                            if msg not in ctx.budget_exhausted_notes:
+                                ctx.budget_exhausted_notes.append(msg)
+                                ctx.extra_limitations.append(msg)
+                            verdict = SemanticVerdict(
+                                expr_old=verdict.expr_old, expr_new=verdict.expr_new,
+                                status=VerdictStatus.UNKNOWN, reason=msg, assumptions=dom or DomainAssumption(),
+                            )
+                        else:
+                            tier2_evals += 1
+                            pkg_kw: dict[str, Any] = {}
+                            if staged_pkg is not None:
+                                pkg_kw = {
+                                    "package_old_dir": staged_pkg.old_dir,
+                                    "package_new_dir": staged_pkg.new_dir,
+                                    "module_name": mod_name_from_rel(rel_p),
+                                    "old_module_name": mod_name_from_rel(old_p),
+                                    "old_subpaths": staged_pkg.old_subpaths,
+                                    "new_subpaths": staged_pkg.new_subpaths,
+                                }
+                            verdict = compare_callables_sandboxed(
+                                o_txt, n_txt, func_name=edit.symbol_new, func_name_old=edit.symbol_old,
+                                assumptions=dom, sandbox=sb,
+                                repo_sources=ctx.full_new_tree or ctx.new_tree_files or None,
+                                allow_constructor_hydration=bool(ctx.effective_policy.allow_constructor_hydration),
+                                max_cases=budget.max_inputs_per_callable,
+                                repeat_runs=budget.repeat_runs,
+                                timeout_s=budget.per_job_timeout_s,
+                                **pkg_kw,
+                            )
+                    else:
+                        skipped_tier2 = True
+                ln_new = n_calls[edit.symbol_new][0]
+                ctx.semantic_verdicts.append(verdict)
+                ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": ln_new})
+                if verdict.status == VerdictStatus.DIFFERENT and verdict.verified_witness is not None:
+                    ctx.callable_sources_for_synth.append((rel_p, edit.symbol_new, int(ln_new or 1), o_txt, n_txt, verdict))
     if skipped_tier2:
         ctx.extra_limitations.append("Tier-2 sandbox differential fallback skipped (AST-only/read-only policy).")
     seen_syms = {(m.get("file"), m.get("symbol")) for m in ctx.semantic_metadata}
@@ -257,15 +351,14 @@ def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
             if not edit.symbol_new or (rel_p, edit.symbol_new) in seen_syms:
                 continue
             if edit.symbol_old not in o_calls or edit.symbol_new not in n_calls:
-                if "." not in str(edit.symbol_new):
-                    ctx.semantic_verdicts.append(
-                        SemanticVerdict(
-                            expr_old=str(edit.symbol_old or ""), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
-                            reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
-                        )
+                ctx.semantic_verdicts.append(
+                    SemanticVerdict(
+                        expr_old=str(edit.symbol_old or ""), expr_new=str(edit.symbol_new), status=VerdictStatus.UNKNOWN,
+                        reason=f"Class/module structural edit ({edit.edit_kind}: {edit.symbol_new}) is outside function-body lifting; inheritance/decorator/metaclass behaviour unverified.",
                     )
-                    ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
-                    seen_syms.add((rel_p, edit.symbol_new))
+                )
+                ctx.semantic_metadata.append({"file": rel_p, "symbol": edit.symbol_new, "lineno": getattr(edit, "lineno_new", 1) or 1})
+                seen_syms.add((rel_p, edit.symbol_new))
 
 
 def _collect_evolution_targets(ctx: InvestigationContext) -> list[tuple[str, str]]:
@@ -338,8 +431,17 @@ def run_semantic_history_stage(ctx: InvestigationContext) -> None:
         try:
             if diff_fn is analyze_commit_diff:
                 ctx.hist = diff_fn(
-                    ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src, allow_sandbox_fallback=allow_sandbox
+                    ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src,
+                    allow_sandbox_fallback=allow_sandbox,
+                    allow_constructor_hydration=bool(ctx.effective_policy.allow_constructor_hydration),
+                    old_tree=ctx.full_old_tree or None,
+                    new_tree=ctx.full_new_tree or None,
+                    budget=ctx.discovery_budget if isinstance(ctx.discovery_budget, DiscoveryBudget) else None,
                 )
+                for b_note in (ctx.hist or {}).get("budget_exhausted_notes") or ():
+                    if b_note not in ctx.budget_exhausted_notes:
+                        ctx.budget_exhausted_notes.append(str(b_note))
+                        ctx.extra_limitations.append(str(b_note))
             else:
                 ctx.hist = diff_fn(ctx.repo_real, ctx.base_rev, ctx.head_rev, src=ctx.rel_src)
         except RuntimeError as exc:

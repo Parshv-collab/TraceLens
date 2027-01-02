@@ -22,6 +22,7 @@ ALL_SUBCOMMANDS = (
     "bisect",
     "history-diff",
     "investigate",
+    "discover",
     "export-capsule",
     "replay-capsule",
     "impact",

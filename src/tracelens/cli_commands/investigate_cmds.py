@@ -7,7 +7,13 @@ import json
 from typing import Any
 
 from tracelens.cli_commands.registry import register_command
-from tracelens.service import _validate_output_path, svc_export_capsule, svc_investigate, svc_replay_capsule
+from tracelens.service import (
+    _validate_output_path,
+    svc_discover,
+    svc_export_capsule,
+    svc_investigate,
+    svc_replay_capsule,
+)
 
 
 def _cfg_investigate(p: argparse.ArgumentParser) -> None:
@@ -31,6 +37,11 @@ def _cfg_investigate(p: argparse.ArgumentParser) -> None:
     p.add_argument("--run-flakiness", action="store_true")
     p.add_argument("--include-dependencies", action="store_true")
     p.add_argument("--sandboxed-propagation", action="store_true", help="Authorize fail-closed OsSandbox execution during Stage 3 caller propagation")
+    p.add_argument("--open-ended", action="store_true", help="Enable full D1-D5 open-ended discovery mode inside fail-closed OsSandbox")
+    p.add_argument("--verify-patches", action="store_true", help="Verify repair candidate patches inside isolated snapshots")
+    p.add_argument("--budget-max-callables", type=int, dest="budget_max_callables")
+    p.add_argument("--budget-max-inputs", type=int, dest="budget_max_inputs")
+    p.add_argument("--budget-timeout", type=float, dest="budget_timeout")
     p.add_argument("--validate-history", action="store_true", help="Run opt-in Stage 5 historical bug validation")
     p.add_argument("--html")
     p.add_argument("--pdf")
@@ -85,6 +96,17 @@ def _print_investigation_summary(inv_dict: dict[str, Any], args: argparse.Namesp
         print(f"\nExported: {', '.join(exported)}")
 
 
+def _budget_from_args(args: argparse.Namespace) -> dict[str, Any] | None:
+    raw: dict[str, Any] = {}
+    if getattr(args, "budget_max_callables", None) is not None:
+        raw["max_callables"] = args.budget_max_callables
+    if getattr(args, "budget_max_inputs", None) is not None:
+        raw["max_inputs_per_callable"] = args.budget_max_inputs
+    if getattr(args, "budget_timeout", None) is not None:
+        raw["total_timeout_s"] = args.budget_timeout
+    return raw or None
+
+
 @register_command("investigate", "Produce a correlated investigation report", _cfg_investigate)
 def _cmd_investigate(args: argparse.Namespace, _target_args: list[str]) -> int:
     inv_dict = svc_investigate(
@@ -110,8 +132,62 @@ def _cmd_investigate(args: argparse.Namespace, _target_args: list[str]) -> int:
         include_flakiness=args.include_flakiness,
         run_flakiness=args.run_flakiness,
         include_dependencies=args.include_dependencies,
-        allow_sandboxed_propagation=args.sandboxed_propagation,
+        allow_sandboxed_propagation=args.sandboxed_propagation or args.open_ended,
         validate_history=args.validate_history,
+        verify_patches=args.verify_patches or args.open_ended,
+        open_ended=args.open_ended,
+        budget=_budget_from_args(args),
+    )
+    if args.json:
+        print(json.dumps(inv_dict, indent=2))
+    else:
+        _print_investigation_summary(inv_dict, args)
+    return 0
+
+
+def _cfg_discover(p: argparse.ArgumentParser) -> None:
+    p.add_argument("repo")
+    p.add_argument("--base", default="HEAD~1")
+    p.add_argument("--head", default="HEAD")
+    p.add_argument("--src", default=".")
+    p.add_argument("--tests", default="tests")
+    p.add_argument("--max-commits", type=int, default=20)
+    p.add_argument("--persist", action="store_true", help="Allow writing .tracelens/ cache and run artifacts inside repo")
+    p.add_argument("--static-only", action="store_true", help="Disable target execution cleanly (reports UNSUPPORTED where execution needed)")
+    p.add_argument("--no-verify-patches", action="store_true")
+    p.add_argument("--validate-history", action="store_true")
+    p.add_argument("--budget-max-callables", type=int, dest="budget_max_callables")
+    p.add_argument("--budget-max-inputs", type=int, dest="budget_max_inputs")
+    p.add_argument("--budget-timeout", type=float, dest="budget_timeout")
+    p.add_argument("--intent", metavar="PATH")
+    p.add_argument("--export-capsule", metavar="PATH")
+    p.add_argument("--html")
+    p.add_argument("--pdf")
+    p.add_argument("--sarif")
+    p.add_argument("--out-json")
+    p.add_argument("--json", action="store_true")
+
+
+@register_command("discover", "Run open-ended whole-repo behavioural bug discovery", _cfg_discover)
+def _cmd_discover(args: argparse.Namespace, _target_args: list[str]) -> int:
+    inv_dict = svc_discover(
+        args.repo,
+        base=args.base,
+        head=args.head,
+        src=args.src,
+        tests=args.tests,
+        max_commits=args.max_commits,
+        read_only=not args.persist,
+        static_only=args.static_only,
+        verify_patches=not args.no_verify_patches,
+        validate_history=args.validate_history,
+        intent=args.intent,
+        export_capsule_path=args.export_capsule,
+        html=args.html,
+        pdf=args.pdf,
+        sarif=args.sarif,
+        out_json=args.out_json,
+        budget=_budget_from_args(args),
     )
     if args.json:
         print(json.dumps(inv_dict, indent=2))

@@ -32,12 +32,15 @@ def _lookup_regression_status(
 ) -> str:
     """Resolve non-conflated regression/intent status separately from propagation."""
     nf = _norm_file(root_file)
+    fallback_ia = ""
     for raw_ia in intent_assessments or ():
         ia = _as_dict(raw_ia)
         if _norm_file(ia.get("file")) == nf and _symbols_match(ia.get("symbol"), root_symbol, allow_method_co_name=True):
             cls_val = str(ia.get("classification") or "").lower()
-            if cls_val:
+            if cls_val in ("potential_unintended_regression", "requirement_conflict", "intended_change"):
                 return cls_val
+            if cls_val and not fallback_ia:
+                fallback_ia = cls_val
     cats = (classification_summary or {}).get("categories") or {}
     bucket_order = (
         "confirmed_regression",
@@ -50,7 +53,7 @@ def _lookup_regression_status(
         for entry in cats.get(bucket) or ():
             if _norm_file(entry.get("file")) == nf and _symbols_match(entry.get("symbol"), root_symbol, allow_method_co_name=True):
                 return bucket
-    return "unclassified"
+    return fallback_ia or "unclassified"
 
 
 def _compute_group_severity(
@@ -150,6 +153,10 @@ def _summarize_impacts(
         _record_one_impact(c, consequences, symptoms, uncertainties)
     for gap in mut_gaps:
         symptoms.append({"kind": "surviving_mutant", "file": gap.get("file"), "lineno": gap.get("lineno"), "witness": gap.get("verified_witness")})
+    for ev_item in rep_d.get("expectation_evidence") or ():
+        symptoms.append({"kind": "expectation_violation", **dict(ev_item)})
+    if rep_d.get("patch_verification"):
+        symptoms.append({"kind": "verified_patch", **dict(rep_d["patch_verification"])})
     return impacts, modules, pub_apis, consequences, symptoms, uncertainties
 
 
@@ -187,6 +194,48 @@ def _build_single_root_group(
     )
 
 
+def _synthesis_root_reports(
+    seen_keys: set[tuple[str, str]],
+    classification_summary: dict[str, Any] | None,
+    verified_patches: Sequence[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Synthesize pseudo-reports for confirmed/unresolved root changes lacking caller propagation."""
+    patch_by_key = {
+        (_norm_file(str(p.get("file_path") or "")), str(p.get("func_name") or "")): p
+        for p in verified_patches
+        if isinstance(p, dict)
+    }
+    extra: list[dict[str, Any]] = []
+    cats = (classification_summary or {}).get("categories") or {}
+    for bucket in ("confirmed_regression", "unresolved_behavioural_difference"):
+        for entry in cats.get(bucket) or ():
+            rf = str(entry.get("file") or "")
+            rsym = str(entry.get("symbol") or "")
+            nf = _norm_file(rf) or rf
+            if not rsym:
+                continue
+            if any(k_f == _norm_file(rf) and _symbols_match(k_s, rsym, allow_method_co_name=True) for k_f, k_s in seen_keys):
+                continue
+            seen_keys.add((nf, rsym))
+            pv = patch_by_key.get((nf, rsym)) or next(
+                (v for (pf, ps), v in patch_by_key.items() if pf == nf and _symbols_match(ps, rsym, allow_method_co_name=True)),
+                None,
+            )
+            extra.append(
+                {
+                    "root_symbol": rsym,
+                    "root_file": rf,
+                    "root_lineno": int(entry.get("lineno") or 1),
+                    "root_verdict_status": str(entry.get("status") or "DIFFERENT"),
+                    "verified_witness": entry.get("verified_witness"),
+                    "caller_impacts": (),
+                    "expectation_evidence": list(entry.get("expectation_evidence") or ()),
+                    "patch_verification": pv,
+                }
+            )
+    return extra
+
+
 def build_root_cause_groups(
     *,
     propagation_reports: Sequence[Any] | None = None,
@@ -194,22 +243,51 @@ def build_root_cause_groups(
     intent_assessments: Sequence[Any] | None = None,
     evidence_nodes: Sequence[EvidenceNode] | None = None,
     policy: RedactionPolicy | None = None,
+    verified_patches: Sequence[dict[str, Any]] = (),
 ) -> tuple[RootCauseGroup, ...]:
     """Group downstream callers & symptoms per distinct `(root_file, root_symbol)` without merging separate root edits."""
     pol = policy or RedactionPolicy()
     test_gaps = ((classification_summary or {}).get("categories") or {}).get("test_gap") or ()
     seen_keys: set[tuple[str, str]] = set()
     groups: list[RootCauseGroup] = []
+    patch_by_key = {
+        (_norm_file(str(p.get("file_path") or "")), str(p.get("func_name") or "")): p
+        for p in verified_patches
+        if isinstance(p, dict)
+    }
+    cats = (classification_summary or {}).get("categories") or {}
+    cls_entries = [*(cats.get("confirmed_regression") or ()), *(cats.get("unresolved_behavioural_difference") or ())]
     for raw_rep in propagation_reports or ():
-        rep_d = _as_dict(raw_rep) if not isinstance(raw_rep, dict) else raw_rep
+        rep_d = dict(_as_dict(raw_rep) if not isinstance(raw_rep, dict) else raw_rep)
         rf, rsym = str(rep_d.get("root_file") or ""), str(rep_d.get("root_symbol") or "")
+        nf = _norm_file(rf) or rf
         vstat = str(rep_d.get("root_verdict_status") or "UNKNOWN")
         if not rsym or (rf, rsym) in seen_keys or (vstat != "DIFFERENT" and not (rep_d.get("caller_impacts") or ())):
             continue
+        seen_keys.add((nf, rsym))
         seen_keys.add((rf, rsym))
+        matching_cls = next(
+            (e for e in cls_entries if (_norm_file(e.get("file")) or e.get("file")) == nf and _symbols_match(e.get("symbol"), rsym, allow_method_co_name=True)),
+            None,
+        )
+        if matching_cls and matching_cls.get("expectation_evidence"):
+            rep_d["expectation_evidence"] = list(matching_cls["expectation_evidence"])
+        pv = next(
+            (v for (pf, ps), v in patch_by_key.items() if pf == nf and _symbols_match(ps, rsym, allow_method_co_name=True)),
+            None,
+        )
+        if pv is not None:
+            rep_d["patch_verification"] = pv
         groups.append(
             _build_single_root_group(
                 rep_d, test_gaps=test_gaps, classification_summary=classification_summary,
+                intent_assessments=intent_assessments, evidence_nodes=evidence_nodes or (), pol=pol,
+            )
+        )
+    for syn_rep in _synthesis_root_reports(seen_keys, classification_summary, verified_patches):
+        groups.append(
+            _build_single_root_group(
+                syn_rep, test_gaps=test_gaps, classification_summary=classification_summary,
                 intent_assessments=intent_assessments, evidence_nodes=evidence_nodes or (), pol=pol,
             )
         )

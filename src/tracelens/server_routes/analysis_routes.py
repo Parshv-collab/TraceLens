@@ -63,9 +63,20 @@ def _run_investigation(ctx: RouteContext) -> tuple[int, Any]:
         "sarif": body.get("sarif"),
         "out_json": body.get("out_json"),
     }
-    for extra_key in ("check_drift", "include_flakiness", "run_flakiness", "include_dependencies", "allow_sandboxed_propagation"):
+    for extra_key in (
+        "check_drift",
+        "include_flakiness",
+        "run_flakiness",
+        "include_dependencies",
+        "allow_sandboxed_propagation",
+        "validate_history",
+        "verify_patches",
+        "open_ended",
+    ):
         if extra_key in sig_params and extra_key in body:
             kwargs[extra_key] = bool(body[extra_key])
+    if "budget" in sig_params and isinstance(body.get("budget"), dict):
+        kwargs["budget"] = dict(body["budget"])
 
     inv_dict = call_service_with_activity(
         ctx.server,
@@ -73,6 +84,50 @@ def _run_investigation(ctx: RouteContext) -> tuple[int, Any]:
         pid,
         f"Investigation on {repo} ({kwargs['base']}..{kwargs['head']})",
         lambda: service_mod.svc_investigate(**kwargs),
+        lambda r: {
+            "investigation_id": r.get("investigation_id"),
+            "report_sha256": r.get("report_sha256"),
+        },
+    )
+    ctx.server.store.save_investigation(
+        inv_dict,
+        project_id=pid,
+        base_rev=kwargs["base"],
+        head_rev=kwargs["head"],
+    )
+    return HTTPStatus.OK, inv_dict
+
+
+@route("POST", "/api/v1/discovery/run")
+def _run_discovery(ctx: RouteContext) -> tuple[int, Any]:
+    body = ctx.body
+    repo, pid, proj = resolve_repo_from_body(ctx.server, body, key="repo")
+    service_mod = svc()
+    kwargs: dict[str, Any] = {
+        "repo": repo,
+        "base": str(body.get("base") or "HEAD~1"),
+        "head": str(body.get("head") or "HEAD"),
+        "src": str(body.get("src") or (proj["src_dir"] if proj else ".")),
+        "tests": str(body.get("tests") or (proj["tests_dir"] if proj else "tests")),
+        "max_commits": parse_strict_int(body.get("max_commits", 20), "max_commits", min_val=1),
+        "read_only": bool(body.get("read_only", True)),
+        "static_only": bool(body.get("static_only", False)),
+        "verify_patches": bool(body.get("verify_patches", True)),
+        "validate_history": bool(body.get("validate_history", False)),
+        "intent": body.get("intent"),
+        "export_capsule_path": body.get("export_capsule_path") or body.get("export_capsule"),
+        "html": body.get("html"),
+        "pdf": body.get("pdf"),
+        "sarif": body.get("sarif"),
+        "out_json": body.get("out_json"),
+        "budget": dict(body["budget"]) if isinstance(body.get("budget"), dict) else None,
+    }
+    inv_dict = call_service_with_activity(
+        ctx.server,
+        "discovery.run",
+        pid,
+        f"Open-ended discovery on {repo} ({kwargs['base']}..{kwargs['head']})",
+        lambda: service_mod.svc_discover(**kwargs),
         lambda r: {
             "investigation_id": r.get("investigation_id"),
             "report_sha256": r.get("report_sha256"),

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import pathlib
+import time
 from typing import Any, Callable
 
-from tracelens.contracts import ChangeIntentContract
+from tracelens.contracts import ChangeIntentContract, DiscoveryBudget, discovery_budget_from_dict
 from tracelens.intent.loader import load_intent_contract
 from tracelens.investigation.pipeline import InvestigationContext
 from tracelens.path_guards import check_parts_no_escaping_symlinks, is_git_repo
@@ -17,6 +19,7 @@ from tracelens.security import (
     safe_resolve_under,
     validate_git_ref,
 )
+from tracelens.source.snapshot_cache import GLOBAL_DISCOVERY_CACHE, SnapshotArtifactCache
 
 
 def resolve_output_path(out_path: str) -> str:
@@ -85,6 +88,7 @@ def resolve_execution_policy(
     run_flakiness: bool,
     allow_sandboxed_propagation: bool = False,
     validate_history: bool = False,
+    open_ended: bool = False,
 ) -> ExecutionPolicy:
     """Validate or construct an ExecutionPolicy for the requested investigation flags.
 
@@ -93,10 +97,17 @@ def resolve_execution_policy(
     writes into the target repository and does not override that opt-in.
     """
     hard_requested_exec = run_runtime or run_mutation or synth_tests or run_flakiness or allow_sandboxed_propagation
-    requested_exec = hard_requested_exec or validate_history
+    requested_exec = hard_requested_exec or validate_history or open_ended
     if policy is not None:
         if not policy.allow_execution and hard_requested_exec:
             raise ValueError("Target code or test execution requested but disallowed by ExecutionPolicy.")
+        if open_ended and policy.allow_execution:
+            return dataclasses.replace(
+                policy,
+                allow_sandboxed_propagation=True,
+                allow_constructor_hydration=True,
+                allow_forward_caller_exploration=True,
+            )
         return policy
     return ExecutionPolicy(
         allow_execution=bool(requested_exec),
@@ -104,7 +115,9 @@ def resolve_execution_policy(
         allow_runtime_tracing=bool(run_runtime),
         allow_mutation_execution=bool(run_mutation or synth_tests),
         allow_replay_builtins=False,
-        allow_sandboxed_propagation=bool(allow_sandboxed_propagation and requested_exec),
+        allow_sandboxed_propagation=bool((allow_sandboxed_propagation or open_ended) and requested_exec),
+        allow_constructor_hydration=bool(open_ended and requested_exec),
+        allow_forward_caller_exploration=bool(open_ended and requested_exec),
     )
 
 
@@ -135,7 +148,9 @@ def build_investigation_context(
     intent_contract: ChangeIntentContract | None, export_capsule_path: str | None,
     check_drift: bool, include_flakiness: bool, run_flakiness: bool, include_dependencies: bool,
     hooks: dict[str, Callable[..., Any]], allow_sandboxed_propagation: bool = False,
-    validate_history: bool = False,
+    validate_history: bool = False, verify_patches: bool = False,
+    open_ended: bool = False, budget: DiscoveryBudget | dict[str, Any] | None = None,
+    snapshot_cache: SnapshotArtifactCache | None = None,
 ) -> InvestigationContext:
     """Validate inputs and construct an InvestigationContext."""
     repo_real, validated_capsule_out = _validate_repo_and_capsule(repo_root, export_capsule_path, read_only)
@@ -146,10 +161,11 @@ def build_investigation_context(
     rel_entry = os.path.relpath(safe_resolve_under(repo_real, entry), repo_real).replace(os.sep, "/") if entry else None
     validate_git_ref(base_rev)
     validate_git_ref(head_rev)
+    eff_budget = discovery_budget_from_dict(budget)
     effective_policy = resolve_execution_policy(
         policy, run_runtime=run_runtime, run_mutation=run_mutation, synth_tests=synth_tests,
         run_flakiness=run_flakiness, allow_sandboxed_propagation=allow_sandboxed_propagation,
-        validate_history=validate_history,
+        validate_history=validate_history, open_ended=open_ended,
     )
     is_git = is_git_repo(repo_real)
     limitations = [f"ExecutionPolicy: allow_execution={effective_policy.allow_execution}, sandbox_claim={effective_policy.sandbox_claim}."]
@@ -164,5 +180,7 @@ def build_investigation_context(
         is_git=is_git, active_contract=active_contract, validated_capsule_out=validated_capsule_out,
         hooks=hooks, extra_limitations=limitations, check_drift=check_drift,
         include_flakiness=include_flakiness, run_flakiness=run_flakiness, include_dependencies=include_dependencies,
+        verify_patches=verify_patches, open_ended=open_ended, discovery_budget=eff_budget,
+        snapshot_cache=snapshot_cache or GLOBAL_DISCOVERY_CACHE, started_monotonic=time.monotonic(),
         validate_history=validate_history,
     )

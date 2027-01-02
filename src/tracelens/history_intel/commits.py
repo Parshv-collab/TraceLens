@@ -5,10 +5,11 @@ from __future__ import annotations
 import ast
 import re
 import textwrap
+import time
 from dataclasses import dataclass
 from typing import Any
 
-from tracelens.contracts import DomainAssumption, SemanticVerdict, VerdictStatus
+from tracelens.contracts import DiscoveryBudget, DomainAssumption, SemanticVerdict, VerdictStatus
 from tracelens.sandbox import OsSandbox
 from tracelens.security import validate_git_ref, validate_rel_path
 from tracelens.semantic.diff_runner import compare_callables_sandboxed
@@ -22,6 +23,12 @@ from tracelens.source.git_scope import (
     get_file_at_revision,
     get_raw_diff,
     is_test_file,
+)
+from tracelens.source.git_snapshot import load_revision_trees
+from tracelens.source.snapshot_stager import (
+    StagedPackagePair,
+    build_staged_package_pair,
+    mod_name_from_rel,
 )
 
 
@@ -222,6 +229,10 @@ def analyze_commit_diff(
     assumptions: DomainAssumption | None = None,
     *,
     allow_sandbox_fallback: bool = False,
+    allow_constructor_hydration: bool = False,
+    old_tree: dict[str, str] | None = None,
+    new_tree: dict[str, str] | None = None,
+    budget: DiscoveryBudget | None = None,
 ) -> dict[str, Any]:
     """Compare changed Python files between base_rev and head_rev using Area A + Area B."""
     validate_git_ref(base_rev)
@@ -229,6 +240,30 @@ def analyze_commit_diff(
     if src != ".":
         validate_rel_path(src)
     tier2_sandbox = OsSandbox() if allow_sandbox_fallback else None
+    eff_budget = budget or DiscoveryBudget()
+    tier2_eval_count = [0]
+    started_t = time.monotonic()
+    budget_notes: list[str] = []
+    staged_pair_holder: list[StagedPackagePair | None] = [None]
+    trees_holder: list[tuple[dict[str, str], dict[str, str]] | None] = [
+        (old_tree, new_tree) if (old_tree is not None and new_tree is not None) else None
+    ]
+
+    def _get_trees() -> tuple[dict[str, str], dict[str, str]]:
+        if trees_holder[0] is None:
+            trees_holder[0] = load_revision_trees(repo_root, base_rev, head_rev, is_git=True)
+        return trees_holder[0]
+
+    def _get_staged_pair() -> StagedPackagePair | None:
+        if tier2_sandbox is None or not tier2_sandbox.is_available():
+            return None
+        if staged_pair_holder[0] is not None:
+            return staged_pair_holder[0]
+        o_t, n_t = _get_trees()
+        staged_pair_holder[0] = build_staged_package_pair(
+            o_t, n_t, source_root=repo_root, working_tree_is_new=False, priority_files=sorted(changes.keys()),
+        )
+        return staged_pair_holder[0]
 
     head_meta = _safe_commit_metadata(repo_root, head_rev)
     base_meta = _safe_commit_metadata(repo_root, base_rev)
@@ -247,13 +282,19 @@ def analyze_commit_diff(
     raw_diff_all = get_raw_diff(repo_root, base=base_rev, head=head_rev, detect_renames=True, unified=0)
     old_hunks, new_hunks, all_touched_files = _parse_raw_diff_hunks(raw_diff_all)
 
+    def _cleanup_staged() -> None:
+        if staged_pair_holder[0] is not None:
+            staged_pair_holder[0].cleanup()
+            staged_pair_holder[0] = None
+
     diffs: list[HistoricalExpressionDiff] = []
     classification_records: list[dict[str, Any]] = []
     added_or_deleted_symbols: list[dict[str, Any]] = []
     removed_file_sources: dict[str, str] = {}
     added_file_sources: dict[str, str] = {}
 
-    for rel_path, new_lines in sorted(changes.items()):
+    def _run_commit_body() -> None:
+      for rel_path, new_lines in sorted(changes.items()):
         old_rel_path = reverse_renames.get(rel_path, rel_path)
         old_src = get_file_at_revision(repo_root, base_rev, old_rel_path)
         new_src = get_file_at_revision(repo_root, head_rev, rel_path)
@@ -337,15 +378,39 @@ def analyze_commit_diff(
             )
 
             verdict = compare_functions(old_fn_src, new_fn_src, assumptions=assumptions)
-            if (
-                verdict.status == VerdictStatus.UNSUPPORTED
-                and tier2_sandbox is not None
-                and edit.symbol_old == edit.symbol_new
-                and "." not in edit.symbol_new
-            ):
-                verdict = compare_callables_sandboxed(
-                    old_src, new_src, func_name=edit.symbol_new, assumptions=assumptions, sandbox=tier2_sandbox
-                )
+            if verdict.status == VerdictStatus.UNSUPPORTED and tier2_sandbox is not None:
+                if budget is not None and (tier2_eval_count[0] >= eff_budget.max_callables or (time.monotonic() - started_t) > eff_budget.total_timeout_s):
+                    msg = f"DiscoveryBudget exhausted (callables={tier2_eval_count[0]}/{eff_budget.max_callables}); deferred {edit.symbol_new} as UNKNOWN."
+                    budget_notes.append(msg)
+                    verdict = SemanticVerdict(
+                        expr_old=verdict.expr_old, expr_new=verdict.expr_new,
+                        status=VerdictStatus.UNKNOWN, reason=msg, assumptions=verdict.assumptions,
+                    )
+                else:
+                    tier2_eval_count[0] += 1
+                    sp = _get_staged_pair()
+                    if sp is not None:
+                        _, n_t_repo = _get_trees()
+                        verdict = compare_callables_sandboxed(
+                            old_src, new_src, func_name=edit.symbol_new, func_name_old=edit.symbol_old,
+                            assumptions=assumptions, sandbox=tier2_sandbox,
+                            package_old_dir=sp.old_dir, package_new_dir=sp.new_dir,
+                            module_name=mod_name_from_rel(rel_path), old_module_name=mod_name_from_rel(old_rel_path),
+                            old_subpaths=sp.old_subpaths, new_subpaths=sp.new_subpaths,
+                            repo_sources=n_t_repo, allow_constructor_hydration=allow_constructor_hydration,
+                            max_cases=eff_budget.max_inputs_per_callable,
+                            repeat_runs=eff_budget.repeat_runs,
+                            timeout_s=eff_budget.per_job_timeout_s,
+                        )
+                    else:
+                        verdict = compare_callables_sandboxed(
+                            old_src, new_src, func_name=edit.symbol_new, func_name_old=edit.symbol_old,
+                            assumptions=assumptions, sandbox=tier2_sandbox,
+                            repo_sources=new_tree, allow_constructor_hydration=allow_constructor_hydration,
+                            max_cases=eff_budget.max_inputs_per_callable,
+                            repeat_runs=eff_budget.repeat_runs,
+                            timeout_s=eff_budget.per_job_timeout_s,
+                        )
             if verdict.status != VerdictStatus.UNSUPPORTED:
                 handled_old_syms.add(edit.symbol_old)
                 handled_new_syms.add(edit.symbol_new)
@@ -516,6 +581,30 @@ def analyze_commit_diff(
                 new_hunks,
             )
             verdict = compare_functions(o_fn, n_fn, assumptions=assumptions)
+            if verdict.status == VerdictStatus.UNSUPPORTED and tier2_sandbox is not None:
+                if budget is not None and (tier2_eval_count[0] >= eff_budget.max_callables or (time.monotonic() - started_t) > eff_budget.total_timeout_s):
+                    msg = f"DiscoveryBudget exhausted (callables={tier2_eval_count[0]}/{eff_budget.max_callables}); deferred {sym_n} as UNKNOWN."
+                    budget_notes.append(msg)
+                    verdict = SemanticVerdict(
+                        expr_old=verdict.expr_old, expr_new=verdict.expr_new,
+                        status=VerdictStatus.UNKNOWN, reason=msg, assumptions=verdict.assumptions,
+                    )
+                else:
+                    tier2_eval_count[0] += 1
+                    sp = _get_staged_pair()
+                    if sp is not None:
+                        _, n_t_repo = _get_trees()
+                        verdict = compare_callables_sandboxed(
+                            removed_file_sources[fp_o], added_file_sources[fp_n],
+                            func_name=sym_n, func_name_old=sym_o, assumptions=assumptions, sandbox=tier2_sandbox,
+                            package_old_dir=sp.old_dir, package_new_dir=sp.new_dir,
+                            module_name=mod_name_from_rel(fp_n), old_module_name=mod_name_from_rel(fp_o),
+                            old_subpaths=sp.old_subpaths, new_subpaths=sp.new_subpaths,
+                            repo_sources=n_t_repo, allow_constructor_hydration=allow_constructor_hydration,
+                            max_cases=eff_budget.max_inputs_per_callable,
+                            repeat_runs=eff_budget.repeat_runs,
+                            timeout_s=eff_budget.per_job_timeout_s,
+                        )
             cls = _classify_verdict(verdict, diff_ok)
             ctx = f"{sym_o}() -> {sym_n}()" if sym_o != sym_n else f"{sym_n}()"
             diffs.append(
@@ -614,6 +703,11 @@ def analyze_commit_diff(
                     }
                 )
 
+    try:
+        _run_commit_body()
+    finally:
+        _cleanup_staged()
+
     test_or_docs_files = sorted(p for p in all_touched_files if _is_test_or_doc_path(p))
     if not changes and test_or_docs_files:
         for p in test_or_docs_files:
@@ -693,4 +787,5 @@ def analyze_commit_diff(
             for d in diffs
         ],
         "regression_candidates": regression_candidates,
+        "budget_exhausted_notes": budget_notes,
     }

@@ -90,6 +90,8 @@ DYNAMIC_CODE_NAMES: frozenset[str] = frozenset(
     {"eval", "exec", "compile", "__import__", "getattr", "setattr", "delattr"}
 )
 
+READONLY_INTROSPECTION_PREFIXES: tuple[str, ...] = ("importlib.metadata.", "importlib.resources.")
+
 DANGEROUS_IO_METHODS: frozenset[str] = frozenset(
     {
         "write_text",
@@ -245,6 +247,8 @@ def classify_target_call(target: str) -> tuple[EffectKind, str] | None:
     top, _, rest = target.partition(".")
     if target in DYNAMIC_CODE_NAMES or (top == "builtins" and rest in DYNAMIC_CODE_NAMES):
         return EffectKind.DYNAMIC_CODE, f"call:{rest or target}"
+    if target.startswith(READONLY_INTROSPECTION_PREFIXES):
+        return EffectKind.UNRESOLVED_DYNAMIC, f"introspect:{target}"
     if top == "importlib":
         return EffectKind.DYNAMIC_CODE, f"call:{target}"
     if top == "os" and rest in DANGEROUS_OS_ATTRS:

@@ -1,0 +1,23 @@
+{
+  "sealed_at_utc": "2027-01-02T09:51:14.254843+00:00",
+  "protocol_sha256": "b789ecc900fa07f6fc80481a91a5728a0f86f0157b79091ae612f648431c4f55",
+  "dataset_sha256": "3429c00dcadc7261d449ffc4afbeb123c9989ba83db4e2777665844048fb0d8b",
+  "counts_by_split": {
+    "dev": 8,
+    "val": 8,
+    "held_out": 11
+  },
+  "heldout_case_ids": [
+    "HO-01",
+    "HO-02",
+    "HO-03",
+    "HO-04",
+    "HO-05",
+    "HO-06",
+    "HO-07",
+    "HO-08",
+    "HO-09",
+    "HO-10",
+    "HO-11"
+  ]
+}

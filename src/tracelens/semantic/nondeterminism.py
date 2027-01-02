@@ -66,10 +66,16 @@ def _canonical_value_token(val: Any) -> Any:
 
 
 def canonical_outcome_key(outcome: dict[str, Any]) -> str:
-    """Build a canonical key capturing return type/value, full exception type+message, and stdout/stderr."""
+    """Build a canonical key capturing return type/value, exception, stdio, warnings, and state deltas."""
     ok = bool(outcome.get("ok"))
     stdout = str(outcome.get("stdout") or "")
     stderr = str(outcome.get("stderr") or "")
+    warnings = list(outcome.get("warnings") or ())
+    mutated_args = outcome.get("mutated_args") or {}
+    self_diff = outcome.get("self_state_diff") or {}
+    glob_diff = outcome.get("global_state_diff") or {}
+    state_inc = bool(outcome.get("state_incomplete"))
+    state_inc_keys = list(outcome.get("state_incomplete_keys") or ())
     if not ok:
         exc_type = str(outcome.get("exc_type") or "")
         exc_msg = str(outcome.get("exc_msg") or "")
@@ -77,15 +83,30 @@ def canonical_outcome_key(outcome: dict[str, Any]) -> str:
             raw = str(outcome["exc"])
             exc_type, _, exc_msg = raw.partition(":")
             exc_msg = exc_msg.lstrip()
-        payload = {"ok": False, "exc_type": exc_type, "exc_msg": exc_msg, "stdout": stdout, "stderr": stderr}
+        payload = {
+            "ok": False, "exc_type": exc_type, "exc_msg": exc_msg,
+            "stdout": stdout, "stderr": stderr, "warnings": warnings,
+            "mutated_args": mutated_args, "self_state_diff": self_diff,
+            "global_state_diff": glob_diff, "state_incomplete": state_inc,
+            "state_incomplete_keys": state_inc_keys,
+        }
         return json.dumps(payload, sort_keys=True)
-    if "val_token" in outcome:
+    if outcome.get("serializable") is False:
+        val_tok: Any = ["unserializable", str(outcome.get("value_type") or "object"), str(outcome.get("reason") or "")]
+    elif "data" in outcome:
+        val_tok = outcome["data"]
+    elif "val_token" in outcome:
         val_tok = outcome["val_token"]
     elif "val" in outcome:
         val_tok = _canonical_value_token(outcome["val"])
     else:
         val_tok = [str(outcome.get("type") or ""), str(outcome.get("repr") or "")]
-    payload = {"ok": True, "val": val_tok, "stdout": stdout, "stderr": stderr}
+    payload = {
+        "ok": True, "val": val_tok, "stdout": stdout, "stderr": stderr,
+        "warnings": warnings, "mutated_args": mutated_args,
+        "self_state_diff": self_diff, "global_state_diff": glob_diff,
+        "state_incomplete": state_inc, "state_incomplete_keys": state_inc_keys,
+    }
     return json.dumps(payload, sort_keys=True)
 
 

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Sequence
 
 from tracelens.contracts import (
+    ChangeIntentContract,
     ExecutionRecord,
     MutantStatus,
     MutationResult,
@@ -12,6 +13,7 @@ from tracelens.contracts import (
     VerdictStatus,
 )
 from tracelens.correlation.graph import _norm_file, _symbols_match
+from tracelens.intent.contract_miner import evaluate_expectation_for_verdict
 from tracelens.investigation.classification_signals import (
     covering_tests_for_span,
     extract_runtime_signals,
@@ -83,23 +85,58 @@ def _collect_different_signals(
     }
 
 
+def _intent_marked_intended(vf: str, sym: str | None, intent_assessments: Sequence[Any]) -> str | None:
+    if not sym:
+        return None
+    for raw in intent_assessments:
+        ia = raw if isinstance(raw, dict) else (raw.to_dict() if hasattr(raw, "to_dict") else {})
+        if (_norm_file(ia.get("file")) or ia.get("file")) != vf:
+            continue
+        if not _symbols_match(ia.get("symbol"), sym, allow_method_co_name=True):
+            continue
+        if str(ia.get("classification") or "").lower() == "intended_change" and ia.get("satisfied_checks") and not ia.get("violated_checks"):
+            return str(ia.get("explanation") or "Explicit intent contract satisfied.")
+    return None
+
+
 def _classify_different_entry(
     base_entry: dict[str, Any], verdict: SemanticVerdict, *, vf: str, sym: str | None,
     ln: int | None, end_ln: int | None, rt_sig: dict[str, Any], mutation_results: list[MutationResult],
     line_map: dict[tuple[str, int], list[str]], imp_lines: set[tuple[str, int]], baseline_tests_failed: bool,
+    meta: dict[str, Any] | None = None, intent_assessments: Sequence[Any] = (),
+    old_files: dict[str, str] | None = None, new_files: dict[str, str] | None = None,
+    active_contract: ChangeIntentContract | None = None,
 ) -> tuple[str, dict[str, Any]]:
     sig = _collect_different_signals(verdict, vf, sym, ln, end_ln, rt_sig, mutation_results, line_map, imp_lines)
+    exp_list = evaluate_expectation_for_verdict(
+        verdict, meta or {"file": vf, "symbol": sym, "lineno": ln},
+        intent_assessments=intent_assessments, old_files=old_files, new_files=new_files,
+        active_contract=active_contract,
+    )
+    verified_violations = [e for e in exp_list if e.applicable and e.verified and e.violated]
+    nondet_stable = str((verdict.nondeterminism or {}).get("stability") or "stable_different") == "stable_different"
+    if verified_violations and not nondet_stable:
+        base_entry["expectation_evidence"] = [e.to_dict() for e in verified_violations]
+        verified_violations = []
     corroborations = [
         msg for cond, msg in (
             (sig["rt_reg_hit"], "runtime regression / exception observed on altered symbol"),
             (sig["survived_diff"], "surviving semantic-diverging mutant on altered guard/boundary"),
             (baseline_tests_failed and (sig["cov_tests"] or not sig["coverage_ran"]), "baseline test suite failed"),
+            *((True, e.summary) for e in verified_violations),
         ) if cond
     ]
+    if verified_violations:
+        base_entry["expectation_evidence"] = [e.to_dict() for e in verified_violations]
     if corroborations:
         base_entry["corroboration"] = corroborations
         base_entry["classification_reason"] = "; ".join(corroborations)
         return "confirmed_regression", base_entry
+    intended_msg = _intent_marked_intended(vf, sym, intent_assessments)
+    if intended_msg and not sig["survived_diff"] and not sig["rt_reg_hit"]:
+        base_entry["corroboration"] = [intended_msg]
+        base_entry["classification_reason"] = intended_msg
+        return "intentional_change", base_entry
     has_passing_cov = sig["coverage_ran"] and not baseline_tests_failed and bool(sig["cov_tests"])
     no_rt_fail = not sig["rt_reg_hit"] and not (rt_sig["nonzero_exit"] and has_direct_runtime_signal(rt_sig, vf, sym, ln, end_ln))
     if has_passing_cov and (sig["killed_muts"] or not sig["fn_muts"]) and not sig["survived_diff"] and no_rt_fail:
@@ -184,6 +221,10 @@ def compute_classification_summary(
     changed_tests_files: list[str],
     impact: ChangeImpact | None,
     project_graph: ProjectGraph | None,
+    intent_assessments: Sequence[Any] = (),
+    old_files: dict[str, str] | None = None,
+    new_files: dict[str, str] | None = None,
+    active_contract: ChangeIntentContract | None = None,
 ) -> dict[str, Any]:
     """Classify behavioural findings strictly without conflating difference with bug."""
     del changed_tests_files, impact
@@ -204,7 +245,9 @@ def compute_classification_summary(
             bucket, entry = _classify_different_entry(
                 base_entry, verdict, vf=vf, sym=sym, ln=ln, end_ln=end_ln, rt_sig=rt_sig,
                 mutation_results=mutation_results, line_map=line_map, imp_lines=imp_lines,
-                baseline_tests_failed=baseline_tests_failed,
+                baseline_tests_failed=baseline_tests_failed, meta=meta,
+                intent_assessments=intent_assessments, old_files=old_files, new_files=new_files,
+                active_contract=active_contract,
             )
         categories[bucket].append(entry)
     _append_mutation_gaps(categories, mutation_results)

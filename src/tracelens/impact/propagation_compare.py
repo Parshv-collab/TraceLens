@@ -163,8 +163,17 @@ def compare_isolated_outcomes(r_old: dict[str, Any], r_new: dict[str, Any]) -> O
             False, False, exp_s, obs_s,
             f"Non-serialisable return value ({r_old.get('value_type')} vs {r_new.get('value_type')}) cannot be compared without custom repr().",
         )
+    if (r_old.get("warnings") or ()) != (r_new.get("warnings") or ()):
+        return OutcomeComparison(True, True, exp_s, obs_s, "Warnings differed between old and new execution.")
+    if json.dumps(r_old.get("mutated_args") or {}, sort_keys=True) != json.dumps(r_new.get("mutated_args") or {}, sort_keys=True):
+        return OutcomeComparison(True, True, exp_s, obs_s, "Mutated argument state differed between old and new execution.")
     same_val = json.dumps(r_old.get("data"), sort_keys=True) == json.dumps(r_new.get("data"), sort_keys=True)
-    return OutcomeComparison(True, not same_val, exp_s, obs_s, "" if same_val else "Typed values differ.")
+    if not same_val:
+        return OutcomeComparison(True, True, exp_s, obs_s, "Typed values differ.")
+    if r_old.get("state_incomplete") or r_new.get("state_incomplete"):
+        keys = sorted(set(r_old.get("state_incomplete_keys") or ()) | set(r_new.get("state_incomplete_keys") or ()))
+        return OutcomeComparison(False, False, exp_s, obs_s, f"Incomplete state snapshot ({', '.join(keys) or 'unserialisable'}); cannot verify equivalence.")
+    return OutcomeComparison(True, False, exp_s, obs_s, "")
 
 
 def _apply_effect_caveats(
@@ -212,6 +221,11 @@ def build_sandbox_outcome_record(
         err_msg = str((payload or {}).get("worker_error") or "Caller sandboxed replay failed or timed out.")
         return CallerImpactRecord(**base_args, relationship=CallerRelationshipKind.POSSIBLE_INVOCATION, propagation_status=PropagationEpistemic.UNKNOWN, uncertainty=err_msg, **common)
     r_old, r_new = payload["old"], payload["new"]
+    glob_old = r_old.get("global_state_diff") or {}
+    glob_new = r_new.get("global_state_diff") or {}
+    glob_diff = json.dumps(glob_old, sort_keys=True) != json.dumps(glob_new, sort_keys=True)
+    if glob_diff:
+        common["inversion_diagnostics"]["global_state_diff"] = {"old": glob_old, "new": glob_new}
     cmp = compare_isolated_outcomes(r_old, r_new)
     if r_old.get("dispatch_error") or r_new.get("dispatch_error"):
         return _dispatch_error_record(base_args, cmp, common)
@@ -222,6 +236,13 @@ def build_sandbox_outcome_record(
     rel = CallerRelationshipKind.DEMONSTRATED_DIVERGENCE if (cmp.diverged and invoked) else (CallerRelationshipKind.ACTUAL_INVOCATION if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION)
     scope = None if rel == CallerRelationshipKind.DEMONSTRATED_DIVERGENCE else (f"absorbed_on_tested_caller_input:{json.dumps(caller_input)} (individual tested input only; not universal unaffectedness)" if invoked else f"callee_not_invoked_on_tested_input:{json.dumps(caller_input)} (branch not reached on tested input)")
     rel, epistemic, scope, unc = _apply_effect_caveats(rel, PropagationEpistemic.EXPERIMENTALLY_OBSERVED, scope, cmp.diverged and invoked, effect_profile)
+    if glob_diff:
+        g_note = f"Module global state delta differed ({glob_old} -> {glob_new})."
+        unc = f"{unc} {g_note}".strip()
+        if not cmp.diverged and not (effect_profile and effect_profile.has_state_mutation):
+            rel = CallerRelationshipKind.DEMONSTRATED_DIVERGENCE if invoked else CallerRelationshipKind.POSSIBLE_INVOCATION
+            epistemic = PropagationEpistemic.EXPERIMENTALLY_OBSERVED
+            scope = None
     return CallerImpactRecord(**base_args, relationship=rel, propagation_status=epistemic, unaffected_scope=scope, expected_outcome=cmp.expected_display, observed_outcome=cmp.observed_display, uncertainty=unc, **common)
 
 

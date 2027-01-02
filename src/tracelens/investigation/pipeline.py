@@ -85,6 +85,8 @@ class InvestigationContext:
     reverse_renames: dict[str, str] = field(default_factory=dict)
     old_tree_files: dict[str, str] = field(default_factory=dict)
     new_tree_files: dict[str, str] = field(default_factory=dict)
+    full_old_tree: dict[str, str] = field(default_factory=dict)
+    full_new_tree: dict[str, str] = field(default_factory=dict)
     tree_diff: dict[str, Any] = field(default_factory=lambda: {"file_diffs": {}, "cross_file_moves": [], "edits": []})
     source_change: Any = None
     project_graph: Any = None
@@ -122,6 +124,13 @@ class InvestigationContext:
     include_flakiness: bool = False
     run_flakiness: bool = False
     include_dependencies: bool = False
+    verify_patches: bool = False
+    verified_patches: list[dict[str, Any]] = field(default_factory=list)
+    open_ended: bool = False
+    discovery_budget: Any = None
+    snapshot_cache: Any = None
+    started_monotonic: float = 0.0
+    budget_exhausted_notes: list[str] = field(default_factory=list)
     validate_history: bool = False
     historical_discovery: dict[str, Any] | None = None
     historical_validations: list[dict[str, Any]] = field(default_factory=list)

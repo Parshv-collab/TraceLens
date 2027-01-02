@@ -605,4 +605,100 @@ def diff_source_trees(
         "file_diffs": {p: fd.to_dict() for p, fd in file_diffs.items()},
         "cross_file_moves": [m.to_dict() for m in cross_moves],
         "edits": [e.to_dict() for e in all_edits],
+        "constant_edits": _collect_tree_constant_edits(old_files, new_files),
     }
+
+
+def _extract_dict_keys(node: ast.expr) -> set[Any]:
+    if not isinstance(node, ast.Dict):
+        return set()
+    out: set[Any] = set()
+    for k in node.keys:
+        if isinstance(k, ast.Constant) and isinstance(k.value, (str, int, bool)):
+            out.add(k.value)
+    return out
+
+
+def _extract_attr_const_map(tree: ast.Module) -> dict[str, tuple[int, str, str, set[Any]]]:
+    """Extract module constants (`TIMEOUT`), class attributes (`Cls.RATE`), and callable decorator signatures."""
+    items: dict[str, tuple[int, str, str, set[Any]]] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign):
+            val_s = _safe_unparse(stmt.value)
+            dkeys = _extract_dict_keys(stmt.value)
+            for tgt in stmt.targets:
+                if isinstance(tgt, ast.Name):
+                    items[tgt.id] = (stmt.lineno, val_s, "constant", dkeys)
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+            items[stmt.target.id] = (stmt.lineno, _safe_unparse(stmt.value), "constant", _extract_dict_keys(stmt.value))
+        elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.decorator_list:
+            decs = "|".join(_safe_unparse(d) for d in stmt.decorator_list)
+            items[stmt.name] = (stmt.lineno, decs, "decorator", set())
+        elif isinstance(stmt, ast.ClassDef):
+            for cstmt in stmt.body:
+                if isinstance(cstmt, ast.Assign):
+                    val_s = _safe_unparse(cstmt.value)
+                    dkeys = _extract_dict_keys(cstmt.value)
+                    for tgt in cstmt.targets:
+                        if isinstance(tgt, ast.Name):
+                            items[f"{stmt.name}.{tgt.id}"] = (cstmt.lineno, val_s, "class_attr", dkeys)
+                elif isinstance(cstmt, ast.AnnAssign) and isinstance(cstmt.target, ast.Name) and cstmt.value is not None:
+                    items[f"{stmt.name}.{cstmt.target.id}"] = (cstmt.lineno, _safe_unparse(cstmt.value), "class_attr", _extract_dict_keys(cstmt.value))
+                elif isinstance(cstmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and cstmt.decorator_list:
+                    decs = "|".join(_safe_unparse(d) for d in cstmt.decorator_list)
+                    items[f"{stmt.name}.{cstmt.name}"] = (cstmt.lineno, decs, "decorator", set())
+    return items
+
+
+def _changed_dict_literals(old_val: str, new_val: str, union_keys: set[Any]) -> list[Any]:
+    if not union_keys:
+        return []
+    try:
+        o_obj = ast.literal_eval(old_val)
+        n_obj = ast.literal_eval(new_val)
+        if isinstance(o_obj, dict) and isinstance(n_obj, dict):
+            return sorted(
+                (k for k in union_keys if o_obj.get(k) != n_obj.get(k) or (k in o_obj) != (k in n_obj)),
+                key=repr,
+            )[:8]
+    except Exception:
+        pass
+    return sorted(union_keys, key=repr)[:4]
+
+
+def diff_constant_and_decorator_changes(old_src: str, new_src: str, rel_path: str = "<unknown>") -> list[dict[str, Any]]:
+    """Detect modified module constants, class-level attributes, and callable decorators between two snapshots."""
+    try:
+        o_tree = ast.parse(old_src, rel_path)
+        n_tree = ast.parse(new_src, rel_path)
+    except SyntaxError:
+        return []
+    o_map = _extract_attr_const_map(o_tree)
+    n_map = _extract_attr_const_map(n_tree)
+    out: list[dict[str, Any]] = []
+    for sym in sorted(set(o_map) | set(n_map)):
+        if sym in o_map and sym in n_map:
+            o_ln, o_val, kind, o_keys = o_map[sym]
+            n_ln, n_val, n_kind, n_keys = n_map[sym]
+            if kind == n_kind and o_val != n_val:
+                entry: dict[str, Any] = {
+                    "file": rel_path,
+                    "symbol": sym,
+                    "edit_kind": f"{kind}_modified",
+                    "lineno_old": o_ln,
+                    "lineno_new": n_ln,
+                    "old_expr": o_val,
+                    "new_expr": n_val,
+                }
+                probes = _changed_dict_literals(o_val, n_val, o_keys | n_keys)
+                if probes:
+                    entry["probe_literals"] = probes
+                out.append(entry)
+    return out
+
+
+def _collect_tree_constant_edits(old_files: dict[str, str], new_files: dict[str, str]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for rel in sorted(set(old_files) & set(new_files)):
+        out.extend(diff_constant_and_decorator_changes(old_files[rel], new_files[rel], rel_path=rel))
+    return out
