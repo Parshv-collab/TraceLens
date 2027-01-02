@@ -300,8 +300,8 @@ def test_tier2_reachable_through_investigation_pipeline_and_provenance_in_report
 
     raw_pdf = pdf_path.read_bytes()
     pdf_streams = [
-        zlib.decompress(m.group(1)).decode("latin-1", errors="replace")
-        for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw_pdf, re.DOTALL)
+        zlib.decompressobj().decompress(m.group(1)).decode("latin-1", errors="replace")
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw_pdf, re.DOTALL)
     ]
     pdf_text = "\n".join(pdf_streams)
     assert "tier2_sandboxed_diff" in pdf_text
