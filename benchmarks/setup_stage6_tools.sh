@@ -9,7 +9,7 @@ ROOT="${TRACELENS_STAGE6_TOOL_VENVS:-/tmp}"
 if [ ! -x "$ROOT/stage6_appmap_venv/bin/python" ]; then
   "$PY" -m venv "$ROOT/stage6_appmap_venv"
   "$ROOT/stage6_appmap_venv/bin/python" -m pip install --upgrade pip >/dev/null
-  "$ROOT/stage6_appmap_venv/bin/python" -m pip install "appmap==4.0.0"
+  "$ROOT/stage6_appmap_venv/bin/python" -m pip install "appmap==4.0.0" "pytest==8.4.2"
 fi
 
 if [ ! -x "$ROOT/stage6_pynguin_venv/bin/pynguin" ]; then
@@ -18,5 +18,12 @@ if [ ! -x "$ROOT/stage6_pynguin_venv/bin/pynguin" ]; then
   "$ROOT/stage6_pynguin_venv/bin/python" -m pip install "pynguin==0.48.0"
 fi
 
+if [ ! -x "$ROOT/stage6_cmp_venv/bin/crosshair" ]; then
+  "$PY" -m venv "$ROOT/stage6_cmp_venv"
+  "$ROOT/stage6_cmp_venv/bin/python" -m pip install --upgrade pip >/dev/null
+  "$ROOT/stage6_cmp_venv/bin/python" -m pip install "crosshair-tool==0.0.104"
+fi
+
 echo "Set TRACELENS_APPMAP_PYTHON=$ROOT/stage6_appmap_venv/bin/python"
 echo "Set TRACELENS_PYNGUIN_BIN=$ROOT/stage6_pynguin_venv/bin/pynguin"
+echo "CrossHair binary: $ROOT/stage6_cmp_venv/bin/crosshair"

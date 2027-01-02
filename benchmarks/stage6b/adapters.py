@@ -52,9 +52,15 @@ def _score_tl_core(inv_d: dict[str, Any], chosen: dict[str, Any] | None) -> tupl
     status = str((chosen or {}).get("status") or "UNKNOWN").upper()
     hv = (inv_d.get("historical_validations") or [{}])[0] if inv_d.get("historical_validations") else {}
     hist_cls = str(hv.get("classification") or "")
+    hist_executed = bool(
+        hv
+        and any(o.get("executed") for o in (hv.get("pre_fix_observations") or ()))
+        and any(o.get("executed") for o in (hv.get("post_fix_observations") or ()))
+    )
     hist_established = (
         hist_cls in ("VALIDATED_HISTORICAL_FIX", "PARTIALLY_VALIDATED")
         and bool(hv.get("contract_violated"))
+        and hist_executed
     )
     ro = (chosen or {}).get("replay_outcome") or {}
     if status == "DIFFERENT":
@@ -172,7 +178,7 @@ def run_tracelens_case(
         )
         if v_status == "DIFFERENT" and witness is not None:
             status, pred_pos = "regression", True
-        elif hist_established and witness is not None:
+        elif hist_established and hist_executed and witness is not None:
             status, pred_pos = "regression", True
         elif v_status == "EQUIVALENT":
             status, pred_pos = "equivalent", False
@@ -302,6 +308,11 @@ def run_crosshair_case(
             runtime_s=0.0,
             peak_memory_kb=0.0,
             error_detail=reason,
+            metadata={
+                "is_method": av["is_method"],
+                "supported_construct": False,
+                "unsupported_reason": reason if ch_bin is not None else None,
+            },
         )
 
     repo_dir = cache_root / av["repo_name"]
@@ -337,12 +348,24 @@ def run_crosshair_case(
             rt = time.perf_counter() - t0
             out = (proc.stdout + "\n" + proc.stderr).strip()
             raw_path = _save_raw(artifact_dir, "crosshair", av["case_id"], out)
-            diff_found = proc.returncode in (0, 1) and ("Given:" in out or "differs" in out.lower())
-            equiv_found = proc.returncode == 0 and ("no differences found" in out.lower() or not out)
+            out_lower = out.lower()
+            diff_found = proc.returncode in (0, 1) and ("Given:" in out or "differs" in out_lower)
+            unsupported_found = any(
+                marker in out_lower
+                for marker in ("unsupported", "not supported", "cannot analyze", "unable to analyze")
+            )
+            equiv_found = (
+                proc.returncode == 0
+                and not unsupported_found
+                and "no differences found" in out_lower
+            )
             witness = {"raw_given": out[:300]} if diff_found else None
             if diff_found:
                 st, pred = "regression", True
                 ev = ("concrete_input", "before_observation", "after_observation", "explanation")
+            elif unsupported_found:
+                st, pred = "unsupported", False
+                ev = ("explanation",)
             elif equiv_found:
                 st, pred = "equivalent", False
                 ev = ("explanation",)
@@ -352,7 +375,7 @@ def run_crosshair_case(
             else:
                 st, pred = "unknown", False
                 ev = ("explanation",)
-            scored = st not in ("error", "timed_out", "not_evaluated")
+            scored = st not in ("error", "timed_out", "not_evaluated", "unsupported")
             return ToolRunRecord(
                 tool_name="CrossHair",
                 tool_version="0.0.104",
@@ -370,7 +393,12 @@ def run_crosshair_case(
                 peak_memory_kb=0.0,
                 exit_code=proc.returncode,
                 raw_artifact_path=raw_path,
-                error_detail=out[:200] if proc.returncode != 0 else "",
+                error_detail=out[:200] if st in ("error", "unsupported") else "",
+                metadata={
+                    "is_method": av["is_method"],
+                    "supported_construct": st != "unsupported",
+                    "unsupported_reason": out[:200] if st == "unsupported" else None,
+                },
             )
         except subprocess.TimeoutExpired:
             rt = time.perf_counter() - t0
@@ -546,6 +574,40 @@ def run_appmap_case(
             _remove_worktree(repo_dir, wt_new)
 
 
+def _verify_pynguin_environment(pg_bin: str) -> tuple[str | None, str]:
+    """Verify the Pynguin executable and its sibling Python interpreter.
+
+    Returns ``(version, error)``.  A non-empty error means the tool must be
+    recorded as ``not_evaluated`` with the exact reason, never fabricated.
+    """
+    binary = Path(pg_bin)
+    if not binary.is_file():
+        return None, f"pynguin binary not installed: {pg_bin}"
+    pg_py = binary.parent / "python"
+    if not pg_py.is_file():
+        return None, f"pynguin Python interpreter not found next to binary: {pg_py}"
+    env = {**os.environ, "PYNGUIN_DANGER_AWARE": "1"}
+    try:
+        proc = subprocess.run(
+            [
+                str(pg_py),
+                "-c",
+                "import importlib.metadata as m, pynguin; print(m.version('pynguin'))",
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"pynguin environment check failed: {type(exc).__name__}: {exc}"
+    if proc.returncode != 0:
+        detail = (proc.stdout + "\n" + proc.stderr).strip().replace("\n", " ")[:240]
+        return None, f"pynguin environment check failed (exit {proc.returncode}): {detail}"
+    lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    return (lines[-1] if lines else "unknown"), ""
+
+
 def run_pynguin_case(
     case: Stage6BCase,
     *,
@@ -556,7 +618,7 @@ def run_pynguin_case(
     """Run Pynguin test generation on head_rev and cross-check generated tests on parent_rev."""
     av = case.adapter_view()
     pg_bin = pynguin_bin or find_pynguin_bin()
-    if pg_bin is None or not Path(pg_bin).is_file():
+    if pg_bin is None:
         return ToolRunRecord(
             tool_name="Pynguin",
             tool_version="unavailable",
@@ -572,7 +634,26 @@ def run_pynguin_case(
             extended_fields=(),
             runtime_s=0.0,
             peak_memory_kb=0.0,
-            error_detail="pynguin binary not installed",
+            error_detail="pynguin binary not installed: no executable found",
+        )
+    pg_version, env_error = _verify_pynguin_environment(pg_bin)
+    if env_error:
+        return ToolRunRecord(
+            tool_name="Pynguin",
+            tool_version="unavailable",
+            case_id=av["case_id"],
+            split=case.split.value,
+            status="not_evaluated",
+            applicable=False,
+            predicted_positive=False,
+            witness=None,
+            reproducer_valid=None,
+            core_evidence_fields=(),
+            core_evidence_completeness=0.0,
+            extended_fields=(),
+            runtime_s=0.0,
+            peak_memory_kb=0.0,
+            error_detail=env_error,
         )
     repo_dir = cache_root / av["repo_name"]
     pg_py = str(Path(pg_bin).parent / "python")
@@ -632,7 +713,7 @@ def run_pynguin_case(
             st = "regression" if diff_exposed else ("unknown" if gen_files else "error")
             return ToolRunRecord(
                 tool_name="Pynguin",
-                tool_version="0.48.0",
+                tool_version=pg_version or "unknown",
                 case_id=av["case_id"],
                 split=case.split.value,
                 status=st,
@@ -653,7 +734,7 @@ def run_pynguin_case(
             raw_path = _save_raw(artifact_dir, "pynguin", av["case_id"], "TIMEOUT")
             return ToolRunRecord(
                 tool_name="Pynguin",
-                tool_version="0.48.0",
+                tool_version=pg_version or "unknown",
                 case_id=av["case_id"],
                 split=case.split.value,
                 status="timeout",

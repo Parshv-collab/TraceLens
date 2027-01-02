@@ -1,6 +1,6 @@
 # TraceLens Stage 6 Benchmark Harness
 
-This directory contains the Stage 6B/6C external benchmark adapters, dataset definitions, and scoring code.
+This directory contains the Stage 6B/6C external benchmark adapters, dataset definitions, and scoring code. The frozen Stage 6C protocol is in `docs/validation/STAGE6C_FROZEN_PROTOCOL.md`; execute it with `PYTHONPATH=src .venv/bin/python -m benchmarks.stage6c.runner`.
 
 ## Reproducible setup
 
@@ -20,6 +20,8 @@ Provision optional comparator environments with:
 ```bash
 bash benchmarks/setup_stage6_tools.sh
 ```
+
+This provisions AppMap (`/tmp/stage6_appmap_venv`), Pynguin (`/tmp/stage6_pynguin_venv`) and CrossHair (`/tmp/stage6_cmp_venv`, `crosshair-tool==0.0.104`).
 
 Pynguin 0.48 requires Python 3.11. If it is not installed, its records are marked `not_evaluated` and are excluded from scoring; they are never reported as a 0-score.
 

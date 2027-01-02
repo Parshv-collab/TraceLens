@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,21 @@ from benchmarks.stage6c.dataset import (
 )
 
 DEFAULT_ARTIFACT_DIR = Path("docs/validation/artifacts_stage6c")
+PROTOCOL_PATH = Path(__file__).resolve().parents[2] / "docs" / "validation" / "STAGE6C_FROZEN_PROTOCOL.md"
+SCORING_NOTE = (
+    "Frozen S-02-era scoring: error/timeout/unsupported/not_evaluated runs are excluded "
+    "from the confusion matrix and evidence averages; UNKNOWN/UNSUPPORTED TraceLens "
+    "verdicts receive no detection credit; historical detections require a validated "
+    "non-equivalent fix with contract_violated=true and executed pre/post observations; "
+    "matched comparisons use the exact shared evaluated-case set for both tools."
+)
+
+
+def _git_head() -> str | None:
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 def run_stage6c(
@@ -51,8 +68,28 @@ def run_stage6c(
         "TraceLens_vs_AppMap": compute_matched_comparison(cases, tl_recs, am_recs),
         "TraceLens_vs_Pynguin": compute_matched_comparison(cases, tl_recs, pg_recs),
     }
+    protocol_sha256 = (
+        hashlib.sha256(PROTOCOL_PATH.read_bytes()).hexdigest() if PROTOCOL_PATH.is_file() else None
+    )
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "git_head": _git_head(),
+        "protocol": {
+            "document": str(PROTOCOL_PATH.relative_to(Path(__file__).resolve().parents[2])),
+            "sha256": protocol_sha256,
+            "frozen_at": "2027-01-02",
+            "cases": [
+                {
+                    "case_id": c.case_id,
+                    "split": c.split.value,
+                    "ground_truth": c.ground_truth.value,
+                    "repo_name": c.repo_name,
+                    "is_method": c.is_method,
+                }
+                for c in cases
+            ],
+        },
+        "scoring_note": SCORING_NOTE,
         "total_cases": len(cases),
         "ground_truth_all_verified": gt["all_verified"],
         "metrics_overall": overall,
