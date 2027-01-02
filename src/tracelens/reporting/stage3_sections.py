@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 from tracelens.contracts import CorrelatedFinding, InvestigationResult
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.evidence_contract import extract_reproducer_records
 from tracelens.reporting.stage3_appendix import (
     build_stage3_sarif_props,
     caller_uniqueness_tag,
@@ -173,51 +174,57 @@ def stage3_sarif_props(finding: CorrelatedFinding, policy: RedactionPolicy) -> d
 def extract_reproducer_verifications(
     investigation: InvestigationResult | None, policy: RedactionPolicy,
 ) -> list[dict[str, Any]]:
-    """Extract redacted reproducer verification summaries for JSON/SARIF/HTML/PDF reporting."""
-    if investigation is None:
-        return []
-    out: list[dict[str, Any]] = []
-    for rep in getattr(investigation, "reproducers", ()) or ():
-        if not isinstance(rep, dict):
-            continue
-        ver = rep.get("verification") if isinstance(rep.get("verification"), dict) else {}
-        out.append({
-            "id": str(rep.get("id") or ""),
-            "file": policy.redact_text(str(rep.get("file") or "")),
-            "function": policy.redact_text(str(rep.get("function") or "")),
-            "executed": bool(ver.get("executed", False)),
-            "demonstrated_difference": bool(ver.get("demonstrated_difference", False)),
-            "demonstrated_contract_violation": bool(ver.get("demonstrated_contract_violation", False)),
-            "verified_regression": bool(ver.get("verified_regression", False)),
-            "detail": policy.redact_text(str(ver.get("detail") or "Not independently verified.")),
-        })
-    return out
+    """Extract redacted reproducer verification and patch records for every report format."""
+    return extract_reproducer_records(investigation, policy)
+
+
+def _repro_render_value(value: Any) -> str:
+    if value is None:
+        return "not available"
+    return str(value)
 
 
 def render_reproducers_html_section(investigation: InvestigationResult | None, policy: RedactionPolicy) -> str:
-    """Render HTML section summarizing independent reproducer verification states."""
+    """Render HTML section summarizing reproducer verification and patch evidence."""
     items = extract_reproducer_verifications(investigation, policy)
     if not items:
         return ""
     rows = "".join(
         f"<tr><td>{_esc(x['id'])}</td><td>{_esc(x['file'])}::{_esc(x['function'])}</td>"
-        f"<td>{_esc(x['executed'])}</td><td>{_esc(x['demonstrated_difference'])}</td>"
+        f"<td>{_esc(x['verification_status'])}</td><td>{_esc(x['executed'])}</td>"
+        f"<td>{_esc(x['demonstrated_difference'])}</td>"
         f"<td>{_esc(x['demonstrated_contract_violation'])}</td><td>{_esc(x['verified_regression'])}</td>"
         f"<td>{_esc(x['detail'])}</td></tr>"
         for x in items
     )
+    details = []
+    for x in items:
+        patch = policy.redact_text(_repro_render_value(x.get("patch_suggestion")))
+        script = policy.redact_text(_repro_render_value(x.get("repro_script")))
+        details.append(
+            f'<div class="finding"><div class="f-head"><strong>{_esc(x["id"])}</strong>'
+            f'<span class="f-loc">{_esc(x["file"])}:{_esc(x["function"])}</span></div>'
+            f'<div class="meta-pills"><span class="pill">Verification: {_esc(x["verification_status"])}</span>'
+            f'<span class="pill">Witness: {_esc(repr(x.get("verified_witness")))}</span></div>'
+            f'<div class="rel-row">Old outcome: <code>{_esc(_repro_render_value(x.get("old_outcome")))}</code> '
+            f'-> New outcome: <code>{_esc(_repro_render_value(x.get("new_outcome")))}</code></div>'
+            f'<div class="rel-row">Impacted callers: {_esc(x.get("impacted_callers"))}</div>'
+            f'<pre><code>{_esc(script)}</code></pre>'
+            f'<pre><code>{_esc(patch)}</code></pre></div>'
+        )
     return (
         "<h2>Reproducers &amp; Independent Verification</h2>"
-        "<table><thead><tr><th>ID</th><th>Target</th><th>Executed</th><th>Diff</th>"
+        "<div class=\"tbl-wrap\"><table><thead><tr><th>ID</th><th>Target</th><th>Status</th><th>Executed</th><th>Diff</th>"
         "<th>Contract Violation</th><th>Verified Regression</th><th>Detail</th></tr></thead>"
-        f"<tbody>{rows}</tbody></table>"
+        f"<tbody>{rows}</tbody></table></div>"
+        f"<details><summary>Reproducer and proposed-fix technical appendix</summary>{''.join(details)}</details>"
     )
 
 
 def write_reproducers_pdf_section(
     pdf: Any, write_block: Callable[[float, str], None], investigation: InvestigationResult | None, policy: RedactionPolicy,
 ) -> None:
-    """Write extractable PDF summary of independent reproducer verification states."""
+    """Write extractable PDF summary and technical appendix for reproducer evidence."""
     items = extract_reproducer_verifications(investigation, policy)
     if not items:
         return
@@ -229,8 +236,21 @@ def write_reproducers_pdf_section(
     for x in items:
         write_block(
             4.5,
-            f"  [{x['id']}] {x['file']}::{x['function']} | executed={x['executed']} "
-            f"| diff={x['demonstrated_difference']} | contract_violation={x['demonstrated_contract_violation']} "
+            f"  [{x['id']}] {x['file']}::{x['function']} | status={x['verification_status']} "
+            f"| executed={x['executed']} | diff={x['demonstrated_difference']} "
+            f"| contract_violation={x['demonstrated_contract_violation']} "
             f"| verified_regression={x['verified_regression']} | {x['detail']}",
         )
+    pdf.set_font("Helvetica", "B", 10.5)
+    write_block(6.5, "Reproducer & Proposed-Fix Technical Appendix")
+    pdf.set_font("Helvetica", "", 8)
+    for x in items:
+        write_block(
+            4,
+            f"  [{x['id']}] verification={x['verification_status']} | witness={x.get('verified_witness')!r} "
+            f"| old={x.get('old_outcome')!r} -> new={x.get('new_outcome')!r}",
+        )
+        write_block(4, f"    Impacted callers: {x.get('impacted_callers')}")
+        patch = str(x.get("patch_suggestion") or "not available").strip()
+        write_block(4, f"    Proposed fix suggestion: {patch}")
     pdf.ln(2)

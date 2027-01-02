@@ -13,9 +13,15 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.evidence_contract import (
+    extract_intent_assessments,
+    extract_synthesized_tests,
+    finding_evidence_view,
+)
 from tracelens.reporting.stage3_sections import (
     collect_all_limitations,
     extract_reproducer_verifications,
+    extract_stage3_views,
     stage3_sarif_props,
 )
 from tracelens.reporting.stage5_sections import stage5_sarif_properties
@@ -166,36 +172,54 @@ def render_sarif(
                 }
             )
 
-        clean_title = policy.redact_text(f.title)
-        clean_summary = policy.redact_text(f.summary)
-        clean_unc = [policy.redact_text(u) for u in f.uncertainty_reasons]
-        epi_val = f.epistemic_status.value if f.epistemic_status is not None else None
+        ev = finding_evidence_view(f, policy)
+        clean_title = ev["title"]
+        clean_summary = ev["summary"]
+        epi_val = ev["epistemic_status"]
 
         sv_props: dict[str, Any] = {}
-        if f.semantic_verdict is not None:
-            sv_props["analysisTier"] = f.semantic_verdict.analysis_tier
-            sv_props["inputOrigin"] = (
-                f.semantic_verdict.input_origin.value
-                if f.semantic_verdict.input_origin is not None
-                else None
-            )
-            sv_props["contractViolated"] = f.semantic_verdict.contract_violated
+        sigma = ev["semantic"]
+        if sigma is not None:
+            sv_props = {
+                "analysisTier": sigma["analysis_tier"],
+                "inputOrigin": sigma["input_origin"],
+                "contractViolated": sigma["contract_violated"],
+                "semanticStatus": sigma["status"],
+                "semanticReason": sigma["reason"],
+                "solverBackend": sigma["solver_backend"],
+                "verifiedWitness": sigma["verified_witness"],
+                "reproducerInputs": sigma["reproducer_inputs"],
+                "beforeObservation": sigma["before_observation"],
+                "afterObservation": sigma["after_observation"],
+                "replayDiverged": sigma["replay_diverged"],
+                "replayError": sigma["replay_error"],
+                "semanticTechnicalRecord": sigma["raw"],
+            }
+
+        properties: dict[str, Any] = {
+            "findingId": ev["finding_id"],
+            "evidenceId": ev["evidence_id"],
+            "evidenceKind": ev["evidence_kind"],
+            "title": clean_title,
+            "summary": clean_summary,
+            "epistemicStatus": epi_val,
+            "confidence": ev["confidence"],
+            "uncertaintyReasons": ev["uncertainty_reasons"],
+            "relatedEvidenceIds": ev["related_evidence_ids"],
+            "details": ev["details"],
+            **sv_props,
+            **stage3_sarif_props(f, policy),
+        }
+        if ev["severity"] is not None:
+            properties["severity"] = ev["severity"]
+        if ev["mutation"] is not None:
+            properties["mutation"] = ev["mutation"]
 
         res_obj: dict[str, Any] = {
             "ruleId": rule_id,
             "level": lvl,
-            "message": {"text": f"[{f.evidence_kind.value}] {clean_title}: {clean_summary}"},
-            "properties": {
-                "findingId": f.finding_id,
-                "evidenceId": f.evidence_id,
-                "evidenceKind": f.evidence_kind.value,
-                "epistemicStatus": epi_val,
-                "confidence": f.confidence,
-                "uncertaintyReasons": clean_unc,
-                "relatedEvidenceIds": list(f.related_evidence_ids),
-                **sv_props,
-                **stage3_sarif_props(f, policy),
-            },
+            "message": {"text": f"[{ev['evidence_kind']}] {clean_title}: {clean_summary}"},
+            "properties": properties,
         }
         if loc:
             res_obj["locations"] = [loc]
@@ -203,23 +227,15 @@ def render_sarif(
             res_obj["relatedLocations"] = related_locations
         results.append(res_obj)
 
-    # Emit INTENT results for POTENTIAL_UNINTENDED_REGRESSION and REQUIREMENT_CONFLICT
-    raw_intent: list[dict[str, Any]] = []
-    if investigation is not None and getattr(investigation, "intent_assessments", ()):
-        raw_intent = [dict(x) for x in investigation.intent_assessments if isinstance(x, dict)]
-    else:
-        raw_intent = [
-            dict(n.get("payload") or {})
-            for n in (graph_clean.get("nodes") or ())
-            if isinstance(n, dict) and n.get("kind") == "intent_assessment" and isinstance(n.get("payload"), dict)
-        ]
-
+    # Every intent assessment is preserved in invocation properties. Results are
+    # still emitted only for regression/conflict classifications, but the shared
+    # view keeps INTENDED_CHANGE, DIFFERENT_INTENT_UNKNOWN and INCONCLUSIVE visible.
+    intent_list = extract_intent_assessments(investigation, graph_clean.get("nodes") or [], policy)
     intent_level_map = {
         "POTENTIAL_UNINTENDED_REGRESSION": "error",
         "REQUIREMENT_CONFLICT": "warning",
     }
-    for ia_raw in raw_intent:
-        ia = redact_preserving_schema(ia_raw, policy)
+    for ia in intent_list:
         cls_val = str(ia.get("classification") or "")
         if cls_val not in intent_level_map:
             continue
@@ -235,7 +251,7 @@ def render_sarif(
             }
         ia_file = ia.get("file")
         ia_sym = str(ia.get("symbol") or "?")
-        ia_expl = policy.redact_text(str(ia.get("explanation") or ""))
+        ia_expl = str(ia.get("explanation") or "")
         ia_ev_ids = [str(e) for e in (ia.get("evidence_ids") or ()) if e]
         start_ln = 1
         for eid in ia_ev_ids:
@@ -246,13 +262,19 @@ def render_sarif(
         ia_res: dict[str, Any] = {
             "ruleId": "INTENT",
             "level": lvl,
-            "message": {"text": policy.redact_text(f"[{cls_val}] {ia_sym}: {ia_expl}")},
+            "message": {"text": f"[{cls_val}] {ia_sym}: {ia_expl}"},
             "properties": {
                 "classification": cls_val,
-                "symbol": policy.redact_text(ia_sym),
+                "file": ia_file,
+                "symbol": ia_sym,
                 "semanticStatus": ia.get("semantic_status"),
+                "explanation": ia_expl,
                 "matchedReqIds": list(ia.get("matched_req_ids") or ()),
+                "satisfiedChecks": list(ia.get("satisfied_checks") or ()),
+                "violatedChecks": list(ia.get("violated_checks") or ()),
+                "conflicts": list(ia.get("conflicts") or ()),
                 "evidenceIds": ia_ev_ids,
+                "intentAssessment": ia,
             },
         }
         if ia_file:
@@ -267,6 +289,9 @@ def render_sarif(
         results.append(ia_res)
 
     prov = report.provenance
+    tests_input = None
+    if investigation is not None and getattr(investigation, "synthesized_tests", ()):
+        tests_input = investigation.synthesized_tests
     invocations = [
         {
             "executionSuccessful": True,
@@ -283,6 +308,10 @@ def render_sarif(
                 "limitations": [policy.redact_text(x) for x in collect_all_limitations(report, investigation)],
                 "reproducerVerifications": extract_reproducer_verifications(investigation, policy),
                 "historicalValidations": stage5_sarif_properties(investigation, policy),
+                "intentAssessments": intent_list,
+                "synthesizedTests": extract_synthesized_tests(tests_input, policy),
+                "rootCauseGroups": extract_stage3_views(graph_clean.get("nodes") or [], investigation, policy),
+                "evidenceGraph": graph_clean,
             },
         }
     ]

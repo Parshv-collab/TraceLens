@@ -5,7 +5,6 @@ from __future__ import annotations
 import html
 import json
 import math
-from dataclasses import is_dataclass
 from typing import Any, Sequence
 
 from tracelens.contracts import (
@@ -16,6 +15,11 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.evidence_contract import (
+    extract_intent_assessments,
+    extract_synthesized_tests,
+    finding_evidence_view,
+)
 from tracelens.reporting.stage3_sections import (
     collect_all_limitations,
     extract_stage3_views,
@@ -226,16 +230,7 @@ def render_html_report(
     if tests_input is None and investigation is not None and investigation.synthesized_tests:
         tests_input = investigation.synthesized_tests
 
-    raw_intent: list[dict[str, Any]] = []
-    if investigation is not None and getattr(investigation, "intent_assessments", ()):
-        raw_intent = [dict(x) for x in investigation.intent_assessments if isinstance(x, dict)]
-    else:
-        raw_intent = [
-            dict(n.get("payload") or {})
-            for n in graph_nodes
-            if n.get("kind") == "intent_assessment" and isinstance(n.get("payload"), dict)
-        ]
-    intent_list: list[dict[str, Any]] = redact_preserving_schema(raw_intent, policy)
+    intent_list: list[dict[str, Any]] = extract_intent_assessments(investigation, graph_nodes, policy)
 
     integrity_info: dict[str, Any] | None = None
     raw_ic = (report.summary_metrics or {}).get("integrity_check")
@@ -247,12 +242,7 @@ def render_html_report(
                 integrity_info = redact_preserving_schema(n["payload"], policy)
                 break
 
-    norm_tests: list[dict[str, Any]] = []
-    for t in tests_input or ():
-        if is_dataclass(t) and not isinstance(t, type):
-            norm_tests.append(policy.redact_structure(_dataclass_to_dict(t)))
-        elif isinstance(t, dict):
-            norm_tests.append(policy.redact_structure(t))
+    norm_tests: list[dict[str, Any]] = extract_synthesized_tests(tests_input, policy)
 
     counts = {k.value: 0 for k in EvidenceKind}
     for f in report.findings:
@@ -298,48 +288,84 @@ def render_html_report(
         dept = _infer_department(f.finding_id, f.evidence_id)
         if f.evidence_id and f.evidence_id in node_map:
             dept = str(node_map[f.evidence_id].get("department") or dept)
-        loc = f"{f.file}:{f.lineno}" if f.file and f.lineno else (f.file or "project")
-        clean_title = policy.redact_text(f.title)
-        clean_sum = policy.redact_text(f.summary)
+        ev = finding_evidence_view(f, policy)
+        loc = f"{ev['file']}:{ev['lineno']}" if ev["file"] and ev["lineno"] else (ev["file"] or "project")
+        clean_title = ev["title"]
+        clean_sum = ev["summary"]
         extra_parts: list[str] = []
-        if f.evidence_id:
-            extra_parts.append(f'<span class="pill">ID: {_esc(f.evidence_id)}</span>')
+        if ev["evidence_id"]:
+            extra_parts.append(f'<span class="pill">ID: {_esc(ev["evidence_id"])}</span>')
         extra_parts.append(f'<span class="pill epi-{_esc(epi)}">{_esc(epi)}</span>')
         extra_parts.append(f'<span class="pill">Dept {_esc(dept)}</span>')
-        extra_parts.append(f'<span class="pill">Confidence: {_esc(f.confidence)}</span>')
+        extra_parts.append(f'<span class="pill">Confidence: {_esc(ev["confidence"])}</span>')
+        if ev["severity"] is not None:
+            extra_parts.append(f'<span class="pill">Severity: {_esc(ev["severity"])}</span>')
+        sigma = ev["semantic"]
+        if sigma is not None:
+            orig_lbl = sigma["input_origin"] if sigma["input_origin"] is not None else "unspecified"
+            extra_parts.append(f'<span class="pill">Semantic: {_esc(sigma["status"])}</span>')
+            extra_parts.append(f'<span class="pill">Tier: {_esc(sigma["analysis_tier"])}</span>')
+            extra_parts.append(f'<span class="pill">Origin: {_esc(orig_lbl)}</span>')
+            if sigma["contract_violated"] is not None:
+                extra_parts.append(
+                    f'<span class="pill">Contract violated: {_esc(sigma["contract_violated"])}</span>'
+                )
+        if ev["mutation"] is not None:
+            extra_parts.append(
+                f'<span class="pill">Mutation: {_esc(ev["mutation"].get("status"))}</span>'
+            )
         meta_row = f'<div class="meta-pills">{"".join(extra_parts)}</div>'
 
         witness_html = ""
-        if f.semantic_verdict is not None:
-            sv = f.semantic_verdict
-            orig_lbl = sv.input_origin.value if sv.input_origin is not None else "unspecified"
-            extra_parts.append(f'<span class="pill">Tier: {_esc(sv.analysis_tier)}</span>')
-            extra_parts.append(f'<span class="pill">Origin: {_esc(orig_lbl)}</span>')
-            meta_row = f'<div class="meta-pills">{"".join(extra_parts)}</div>'
-            if sv.verified_witness is not None:
-                w_clean = policy.redact_structure(sv.verified_witness)
-                witness_html = f'<div class="witness">Verified witness: <code>{_esc(repr(w_clean))}</code></div>'
+        if sigma is not None:
+            sem_parts: list[str] = [
+                f'<div><strong>Semantic verdict:</strong> {_esc(sigma["status"])} - {_esc(sigma["reason"])}</div>',
+                f'<div class="rel-row">Solver backend: {_esc(sigma["solver_backend"])} '
+                f'| Contract violated: {_esc(sigma["contract_violated"])}</div>',
+            ]
+            if sigma["verified_witness"] is not None:
+                sem_parts.append(
+                    f'<div class="witness">Verified witness: <code>{_esc(repr(sigma["verified_witness"]))}</code></div>'
+                )
+            sem_parts.append(
+                f'<div class="rel-row">Reproducer inputs: <code>{_esc(sigma["reproducer_inputs"])}</code></div>'
+            )
+            before = sigma["before_observation"]
+            after = sigma["after_observation"]
+            if before is not None or after is not None:
+                sem_parts.append(
+                    f'<div class="rel-row">Before: <code>{_esc(before)}</code> -> '
+                    f'After: <code>{_esc(after)}</code> | Diverged: {_esc(sigma["replay_diverged"])}</div>'
+                )
+            if sigma["replay_error"] is not None:
+                sem_parts.append(f'<div class="rel-row">Replay error: {_esc(sigma["replay_error"])}</div>')
+            witness_html = f'<div class="semantic-evidence">{"".join(sem_parts)}</div>'
 
         unc_html = ""
-        if f.uncertainty_reasons:
-            unc_items = "".join(f"<li>{_esc(policy.redact_text(u))}</li>" for u in f.uncertainty_reasons)
+        if ev["uncertainty_reasons"]:
+            unc_items = "".join(f"<li>{_esc(u)}</li>" for u in ev["uncertainty_reasons"])
             unc_html = f'<ul class="unc-list">{unc_items}</ul>'
 
         rel_html = ""
-        if f.related_evidence_ids:
-            rel_tags = " ".join(f'<code class="rel-id">{_esc(r)}</code>' for r in f.related_evidence_ids)
+        if ev["related_evidence_ids"]:
+            rel_tags = " ".join(f'<code class="rel-id">{_esc(r)}</code>' for r in ev["related_evidence_ids"])
             rel_html = f'<div class="rel-row">Linked evidence: {rel_tags}</div>'
+        tech_json = html.escape(json.dumps(ev, ensure_ascii=True, sort_keys=True, default=str), quote=True)
+        tech_details = (
+            '<details class="tech-evidence"><summary>Technical evidence (canonical JSON)</summary>'
+            f'<pre>{tech_json}</pre></details>'
+        )
 
-        search_blob = f"{f.finding_id} {clean_title} {clean_sum} {loc} {epi} {dept}".lower()
+        search_blob = f"{ev['finding_id']} {clean_title} {clean_sum} {loc} {epi} {dept}".lower()
         rows_html.append(
-            f'<div class="finding" data-kind="{_esc(kind)}" data-epistemic="{_esc(epi)}" '
-            f'data-dept="{_esc(dept)}" data-search="{_esc(search_blob)}">'
+            f'<div class="finding" data-kind="{_esc(kind)}" data-finding-id="{_esc(ev["finding_id"])}" '
+            f'data-epistemic="{_esc(epi)}" data-dept="{_esc(dept)}" data-search="{_esc(search_blob)}">'
             f'<div class="f-head"><span class="badge {_esc(kind)}">{_esc(kind)}</span>'
             f'<span class="f-title">{_esc(clean_title)}</span>'
             f'<span class="f-loc">{_esc(loc)}</span></div>'
             f'{meta_row}'
             f'<div class="f-sum">{_esc(clean_sum)}</div>'
-            f'{witness_html}{unc_html}{rel_html}</div>'
+            f'{witness_html}{unc_html}{rel_html}{tech_details}</div>'
         )
 
     # Contradictions panel
@@ -407,12 +433,18 @@ def render_html_report(
     if norm_tests:
         blocks = []
         for t in norm_tests:
-            badge = "VERIFIED KILLS MUTANT" if t.get("verified_kills_mutant") else "GENERATED"
+            badge = "VERIFIED KILLS MUTANT" if t.get("verified_kills_mutant") else (
+                "VERIFIED PASSES ORIGINAL" if t.get("verified_passes_original") else "GENERATED / NOT VERIFIED"
+            )
+            t_json = html.escape(json.dumps(t, ensure_ascii=True, sort_keys=True, default=str), quote=True)
             blocks.append(
                 f'<div class="synth-box"><div class="f-head"><span class="badge VERIFIED_OBSERVATION">{_esc(badge)}</span>'
                 f'<strong>{_esc(t.get("name"))}</strong>'
                 f'<span class="f-loc">{_esc(t.get("file"))}:{_esc(t.get("lineno"))}</span></div>'
-                f'<pre><code>{_esc(t.get("code"))}</code></pre></div>'
+                f'<div class="meta-pills"><span class="pill">kills_mutant={_esc(t.get("verified_kills_mutant"))}</span>'
+                f'<span class="pill">passes_original={_esc(t.get("verified_passes_original"))}</span></div>'
+                f'<pre><code>{_esc(t.get("code"))}</code></pre>'
+                f'<details class="tech-evidence"><summary>Test technical record</summary><pre>{t_json}</pre></details></div>'
             )
         synth_html = f"<h2>Auto-Synthesized Verification Tests</h2>{''.join(blocks)}"
 
@@ -472,11 +504,16 @@ def render_html_report(
                 f'<td>{_esc(checks_txt)}</td>'
                 f'</tr>'
             )
+        intent_tech = html.escape(
+            json.dumps(intent_list, ensure_ascii=True, sort_keys=True, default=str), quote=True
+        )
         intent_html = (
             "<h2>Intent-Aware Classification</h2>"
             '<div class="tbl-wrap"><table><thead><tr>'
             "<th>Classification</th><th>File</th><th>Symbol</th><th>Semantic</th><th>Requirements</th><th>Explanation</th><th>Checks</th>"
             f"</tr></thead><tbody>{''.join(i_rows)}</tbody></table></div>"
+            f'<details class="tech-evidence"><summary>Intent technical appendix (all assessments)</summary>'
+            f'<pre>{intent_tech}</pre></details>'
         )
 
     all_lims = collect_all_limitations(report, investigation)

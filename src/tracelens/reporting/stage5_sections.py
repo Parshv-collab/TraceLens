@@ -6,6 +6,7 @@ import html
 from typing import Any, Callable
 
 from tracelens.contracts import InvestigationResult
+from tracelens.correlation.graph import redact_preserving_schema
 from tracelens.security import RedactionPolicy
 
 
@@ -33,10 +34,16 @@ def extract_historical_validations(
             "intent_kind": str(intent.get("intent_kind") or "UNKNOWN_INTENT"),
             "intent_explanation": policy.redact_text(str(intent.get("intent_explanation") or "Not established.")),
             "confidence": str(intent.get("confidence") or "low"),
-            "reproducer_inputs": raw.get("reproducer_inputs"),
-            "pre_fix_observations": list(raw.get("pre_fix_observations") or ()),
-            "post_fix_observations": list(raw.get("post_fix_observations") or ()),
+            "reproducer_inputs": redact_preserving_schema(raw.get("reproducer_inputs"), policy),
+            "repro_script": policy.redact_text(str(raw.get("repro_script") or "")),
+            "pre_fix_observations": redact_preserving_schema(list(raw.get("pre_fix_observations") or ()), policy),
+            "post_fix_observations": redact_preserving_schema(list(raw.get("post_fix_observations") or ()), policy),
+            "unaffected_observations": redact_preserving_schema(list(raw.get("unaffected_observations") or ()), policy),
             "contract_violated": raw.get("contract_violated"),
+            "additional_behavioural_changes": redact_preserving_schema(
+                list(raw.get("additional_behavioural_changes") or ()), policy
+            ),
+            "checked_unaffected_count": raw.get("checked_unaffected_count"),
             "history_complete": bool(raw.get("history_complete", True)),
             "missing_objects": [str(m) for m in (raw.get("missing_objects") or ())],
             "limitations": [policy.redact_text(str(x)) for x in (raw.get("limitations") or ())],
@@ -57,11 +64,38 @@ def render_stage5_html_section(investigation: InvestigationResult | None, policy
         f"<td>{_esc('; '.join(x['limitations'][:3]))}</td></tr>"
         for x in items
     )
+    details = []
+    for x in items:
+        details.append(
+            f'<div class="finding"><div class="f-head"><strong>{_esc(x["commit_sha"][:10])}</strong>'
+            f'<span class="f-loc">{_esc(x["file_path"])}::{_esc(x["func_name"])}</span></div>'
+            f'<div class="meta-pills"><span class="pill">Status: {_esc(x["classification"])}</span>'
+            f'<span class="pill">Contract violated: {_esc(x["contract_violated"])}</span>'
+            f'<span class="pill">Intent: {_esc(x["intent_kind"])} ({_esc(x["confidence"])})</span></div>'
+            f'<div class="rel-row">Parent: <code>{_esc(x["parent_sha"] or "none")}</code> | '
+            f'Inputs: <code>{_esc(x["reproducer_inputs"])}</code></div>'
+            f'<ul class="unc-list">'
+            + "".join(
+                f'<li>Pre-fix observation: <code>{_esc(obs)}</code></li>'
+                for obs in (x["pre_fix_observations"] or ())
+            )
+            + "".join(
+                f'<li>Post-fix observation: <code>{_esc(obs)}</code></li>'
+                for obs in (x["post_fix_observations"] or ())
+            )
+            + "</ul>"
+            f'<pre><code>{_esc(x["repro_script"] or "not available")}</code></pre>'
+            f'<div class="rel-row">Missing objects: {_esc(x["missing_objects"])} | '
+            f'History complete: {_esc(x["history_complete"])}</div>'
+            + "".join(f'<div class="rel-row">Limitation: {_esc(lim)}</div>' for lim in x["limitations"])
+            + "</div>"
+        )
     return (
         "<h2>Historical Bug Validation (Stage 5)</h2>"
-        "<table><thead><tr><th>Commit</th><th>Target</th><th>Intent (Confidence)</th><th>Status</th>"
+        '<div class="tbl-wrap"><table><thead><tr><th>Commit</th><th>Target</th><th>Intent (Confidence)</th><th>Status</th>'
         "<th>History Complete</th><th>Summary</th><th>Limitations</th></tr></thead>"
-        f"<tbody>{rows}</tbody></table>"
+        f"<tbody>{rows}</tbody></table></div>"
+        f"<details><summary>Stage 5 Historical Technical Appendix</summary>{''.join(details)}</details>"
     )
 
 
@@ -90,18 +124,35 @@ def write_stage5_pdf_section(
     write_block(7, "Stage 5 Technical Appendix")
     pdf.set_font("Helvetica", "", 8.5)
     for x in items:
-        pre = x["pre_fix_observations"][0] if x["pre_fix_observations"] else {}
-        post = x["post_fix_observations"][0] if x["post_fix_observations"] else {}
-        pre_out = policy.redact_text(str(pre.get("return_repr") or pre.get("exception_type") or "n/a"))
-        post_out = policy.redact_text(str(post.get("return_repr") or post.get("exception_type") or "n/a"))
+        pre_obs = x["pre_fix_observations"]
+        post_obs = x["post_fix_observations"]
+        pre_first = pre_obs[0] if pre_obs else {}
+        post_first = post_obs[0] if post_obs else {}
+        pre_out = policy.redact_text(str(pre_first.get("return_repr") or pre_first.get("exception_type") or "n/a"))
+        post_out = policy.redact_text(str(post_first.get("return_repr") or post_first.get("exception_type") or "n/a"))
         write_block(
             4.5,
             f"  Commit {x['commit_sha']} (parent={x['parent_sha'] or 'none'}) | contract_violated={x['contract_violated']} "
             f"| inputs={policy.redact_text(str(x['reproducer_inputs']))} | pre={pre_out} -> post={post_out}",
         )
+        write_block(
+            4.5,
+            f"    Pre-fix observations ({len(pre_obs)}): {pre_obs}",
+        )
+        write_block(
+            4.5,
+            f"    Post-fix observations ({len(post_obs)}): {post_obs}",
+        )
+        write_block(4.5, f"    Reproducer script: {x['repro_script'] or 'not available'}")
+        if x["unaffected_observations"] or x["additional_behavioural_changes"]:
+            write_block(
+                4.5,
+                f"    Unaffected observations: {x['unaffected_observations']} | "
+                f"Additional changes: {x['additional_behavioural_changes']}",
+            )
         if not x["history_complete"] or x["missing_objects"]:
             write_block(4.5, f"    Incomplete history: missing_objects={', '.join(x['missing_objects']) or 'unspecified'}")
-        for lim in x["limitations"][:4]:
+        for lim in x["limitations"]:
             write_block(4.5, f"    Limitation: {lim}")
     pdf.ln(2)
 
@@ -126,6 +177,14 @@ def stage5_sarif_properties(investigation: InvestigationResult | None, policy: R
             "epistemicStatus": epi,
             "intentKind": x["intent_kind"],
             "confidence": x["confidence"],
+            "reproducerInputs": x["reproducer_inputs"],
+            "reproScript": x["repro_script"],
+            "preFixObservations": x["pre_fix_observations"],
+            "postFixObservations": x["post_fix_observations"],
+            "unaffectedObservations": x["unaffected_observations"],
+            "contractViolated": x["contract_violated"],
+            "additionalBehaviouralChanges": x["additional_behavioural_changes"],
+            "checkedUnaffectedCount": x["checked_unaffected_count"],
             "historyComplete": x["history_complete"],
             "missingObjects": x["missing_objects"],
             "limitations": x["limitations"],

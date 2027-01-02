@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import is_dataclass
+import json
 from typing import Any, Sequence
 
 from tracelens.contracts import (
@@ -13,6 +13,11 @@ from tracelens.contracts import (
     _dataclass_to_dict,
 )
 from tracelens.correlation.graph import redact_preserving_schema
+from tracelens.reporting.evidence_contract import (
+    extract_intent_assessments,
+    extract_synthesized_tests,
+    finding_evidence_view,
+)
 from tracelens.reporting.stage3_sections import (
     collect_all_limitations,
     extract_stage3_views,
@@ -84,16 +89,7 @@ def render_pdf_report(
     if tests_input is None and investigation is not None and investigation.synthesized_tests:
         tests_input = investigation.synthesized_tests
 
-    raw_intent: list[dict[str, Any]] = []
-    if investigation is not None and getattr(investigation, "intent_assessments", ()):
-        raw_intent = [dict(x) for x in investigation.intent_assessments if isinstance(x, dict)]
-    else:
-        raw_intent = [
-            dict(n.get("payload") or {})
-            for n in graph_nodes
-            if n.get("kind") == "intent_assessment" and isinstance(n.get("payload"), dict)
-        ]
-    intent_list: list[dict[str, Any]] = redact_preserving_schema(raw_intent, policy)
+    intent_list: list[dict[str, Any]] = extract_intent_assessments(investigation, graph_nodes, policy)
 
     integrity_info: dict[str, Any] | None = None
     raw_ic = (report.summary_metrics or {}).get("integrity_check")
@@ -105,12 +101,7 @@ def render_pdf_report(
                 integrity_info = redact_preserving_schema(n["payload"], policy)
                 break
 
-    norm_tests: list[dict[str, Any]] = []
-    for t in tests_input or ():
-        if is_dataclass(t) and not isinstance(t, type):
-            norm_tests.append(policy.redact_structure(_dataclass_to_dict(t)))
-        elif isinstance(t, dict):
-            norm_tests.append(policy.redact_structure(t))
+    norm_tests: list[dict[str, Any]] = extract_synthesized_tests(tests_input, policy)
 
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -228,6 +219,18 @@ def render_pdf_report(
             reqs = ia.get("matched_req_ids") or ()
             if reqs:
                 write_block(4.5, f"  Requirements: {', '.join(str(r) for r in reqs)}")
+            checks = []
+            for label, key in (("OK", "satisfied_checks"), ("VIOLATED", "violated_checks"), ("CONFLICT", "conflicts")):
+                for cval in ia.get(key) or ():
+                    checks.append(f"{label}: {cval}")
+            if checks:
+                write_block(4.5, f"  Checks: {' | '.join(checks)}")
+            if ia.get("evidence_ids"):
+                write_block(4, f"  Evidence IDs: {', '.join(str(e) for e in ia['evidence_ids'])}")
+        pdf.set_font("Helvetica", "B", 9.5)
+        write_block(5.5, "Intent Classification Technical Appendix")
+        pdf.set_font("Courier", "", 7.5)
+        write_block(4, json.dumps(intent_list, ensure_ascii=True, sort_keys=True, default=str))
         pdf.ln(3)
 
     # Contradictions
@@ -304,39 +307,75 @@ def render_pdf_report(
         pdf.set_font("Helvetica", "I", 10)
         write_block(6, "No findings recorded.")
     else:
-        for f in report.findings:
-            loc = f"{f.file}:{f.lineno}" if f.file and f.lineno else (f.file or "project")
+        finding_views = [finding_evidence_view(f, policy) for f in report.findings]
+        for ev in finding_views:
+            loc = (
+                f"{ev['file']}:{ev['lineno']}"
+                if ev["file"] and ev["lineno"]
+                else (ev["file"] or "project")
+            )
             pdf.set_font("Helvetica", "B", 10)
             pdf.set_text_color(15, 23, 42)
-            write_block(6, f"[{f.evidence_kind.value}] {f.title} ({loc})")
+            write_block(6, f"[{ev['evidence_kind']}] {ev['title']} ({loc})")
             pdf.set_font("Helvetica", "", 8.5)
             pdf.set_text_color(71, 85, 105)
-            epi_str = f.epistemic_status.value if f.epistemic_status else "unspecified"
+            epi_str = ev["epistemic_status"] or "unspecified"
+            sev_str = ev["severity"] if ev["severity"] is not None else "not specified"
             write_block(
                 4.5,
-                f"  Evidence ID: {f.evidence_id or 'N/A'} | Epistemic: {epi_str} | Confidence: {f.confidence}",
+                f"  Finding ID: {ev['finding_id']} | Evidence ID: {ev['evidence_id'] or 'N/A'} "
+                f"| Epistemic: {epi_str} | Confidence: {ev['confidence']} | Severity: {sev_str}",
             )
             pdf.set_font("Helvetica", "", 9)
             pdf.set_text_color(51, 65, 85)
-            write_block(5, f"  {f.summary}")
-            if f.semantic_verdict is not None:
-                sv = f.semantic_verdict
-                orig_lbl = sv.input_origin.value if sv.input_origin is not None else "unspecified"
+            write_block(5, f"  {ev['summary']}")
+            sigma = ev["semantic"]
+            if sigma is not None:
+                orig_lbl = sigma["input_origin"] if sigma["input_origin"] is not None else "unspecified"
                 write_block(
                     4.5,
-                    f"  Analysis Tier: {sv.analysis_tier} | Input Provenance: {orig_lbl}",
+                    f"  Semantic status: {sigma['status']} | Reason: {sigma['reason']} "
+                    f"| Solver: {sigma['solver_backend']} | Contract violated: {sigma['contract_violated']}",
                 )
-                if sv.verified_witness is not None:
-                    w_clean = policy.redact_structure(sv.verified_witness)
+                write_block(
+                    4.5,
+                    f"  Analysis Tier: {sigma['analysis_tier']} | Input Provenance: {orig_lbl}",
+                )
+                if sigma["verified_witness"] is not None:
                     pdf.set_font("Courier", "", 8)
-                    write_block(5, f"  Verified witness: {w_clean!r}")
-            if f.uncertainty_reasons:
+                    write_block(5, f"  Verified witness: {sigma['verified_witness']!r}")
+                write_block(
+                    4.5,
+                    f"  Reproducer inputs: {sigma['reproducer_inputs']!r}",
+                )
+                before = sigma["before_observation"]
+                after = sigma["after_observation"]
+                if before is not None or after is not None:
+                    write_block(
+                        4.5,
+                        f"  Before: {before!r} -> After: {after!r} "
+                        f"| Replay diverged: {sigma['replay_diverged']} | Error: {sigma['replay_error']}",
+                    )
+            if ev["mutation"] is not None:
+                write_block(4.5, f"  Mutation: {ev['mutation']}")
+            if ev["uncertainty_reasons"]:
                 pdf.set_font("Helvetica", "I", 8.5)
-                write_block(4.5, f"  Uncertainty: {'; '.join(f.uncertainty_reasons)}")
-            if f.related_evidence_ids:
+                write_block(4.5, f"  Uncertainty: {'; '.join(ev['uncertainty_reasons'])}")
+            if ev["related_evidence_ids"]:
                 pdf.set_font("Courier", "", 8)
-                write_block(4.5, f"  Linked evidence: {', '.join(f.related_evidence_ids)}")
+                write_block(4.5, f"  Linked evidence: {', '.join(ev['related_evidence_ids'])}")
             pdf.ln(2)
+
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.set_text_color(15, 23, 42)
+        write_block(7, "Findings Technical Appendix")
+        pdf.set_font("Courier", "", 7.5)
+        for ev in finding_views:
+            write_block(
+                4,
+                f"  [{ev['finding_id']}] canonical={json.dumps(ev, ensure_ascii=True, sort_keys=True, default=str)}",
+            )
+        pdf.ln(2)
 
     # Synthesized Tests
     if norm_tests:
@@ -345,11 +384,26 @@ def render_pdf_report(
         pdf.set_text_color(15, 23, 42)
         write_block(8, "Auto-Synthesized Verification Tests")
         for t in norm_tests:
-            tag = "VERIFIED KILLS MUTANT" if t.get("verified_kills_mutant") else "GENERATED"
+            if t.get("verified_kills_mutant"):
+                tag = "VERIFIED KILLS MUTANT"
+            elif t.get("verified_passes_original"):
+                tag = "VERIFIED PASSES ORIGINAL"
+            else:
+                tag = "GENERATED / NOT VERIFIED"
             pdf.set_font("Helvetica", "B", 9)
             write_block(6, f"{t.get('name')} [{tag}] ({t.get('file')}:{t.get('lineno')})")
+            pdf.set_font("Helvetica", "", 8.5)
+            write_block(
+                4.5,
+                f"  Verification: kills_mutant={t.get('verified_kills_mutant')} "
+                f"| passes_original={t.get('verified_passes_original')}",
+            )
             pdf.set_font("Courier", "", 8)
             write_block(4.5, str(t.get("code", "")).strip())
+            write_block(
+                4,
+                f"  Technical record: {json.dumps(t, ensure_ascii=True, sort_keys=True, default=str)}",
+            )
             pdf.ln(2)
 
     # Limitations
