@@ -12,7 +12,7 @@ from tracelens.sandbox import OsSandbox, SandboxUnavailableError
 from tracelens.source.git_scope import get_file_at_revision
 
 _REPRO_WORKER_SCRIPT = r"""
-import asyncio, contextlib, copy, inspect, io, json, math, os, struct, sys
+import asyncio, contextlib, copy, inspect, io, itertools, json, math, os, re, struct, sys
 sys.path.insert(0, '/sandbox/snap')
 try:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -22,7 +22,7 @@ except BaseException as imp_exc:
     sys.exit(0)
 
 cfg = json.loads(sys.argv[1])
-fname = cfg['func_name'].split('.')[-1]
+full_name = cfg['func_name']
 witness = cfg['witness']
 
 def _val_tok(v):
@@ -34,20 +34,46 @@ def _val_tok(v):
         return [type(v).__name__, [_val_tok(x) for x in v]]
     if isinstance(v, dict):
         return ['dict', sorted(([_val_tok(k), _val_tok(val)] for k, val in v.items()), key=lambda p: json.dumps(p, sort_keys=True))]
-    return [type(v).__qualname__, repr(v)]
+    return [type(v).__qualname__, re.sub(r'0x[0-9a-fA-F]+', '0xADDR', repr(v))]
 
 def _call(mod):
-    fn = getattr(mod, fname, None)
-    if fn is None:
-        return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'{fname} not found', 'stdout': '', 'stderr': ''}
     ob, eb = io.StringIO(), io.StringIO()
     try:
-        with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
-            res = fn(**copy.deepcopy(witness))
-            if inspect.iscoroutine(res):
-                res = asyncio.run(res)
-            elif inspect.isgenerator(res):
-                res = list(res)
+        call_kw = {k: copy.deepcopy(v) for k, v in witness.items() if not k.startswith('self__')}
+        if '.' in full_name:
+            cname, mname = full_name.split('.', 1)
+            cls = getattr(mod, cname, None)
+            if cls is None:
+                return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'{full_name} not found', 'stdout': '', 'stderr': ''}
+            desc = inspect.getattr_static(cls, mname, None)
+            if isinstance(desc, (classmethod, staticmethod)):
+                fn = getattr(cls, mname)
+                with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
+                    res = fn(**call_kw)
+            else:
+                obj = cls()
+                for k, v in witness.items():
+                    if k.startswith('self__') and k[6:].isidentifier():
+                        setattr(obj, k[6:], copy.deepcopy(v))
+                if isinstance(desc, property):
+                    with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
+                        res = getattr(obj, mname)
+                else:
+                    fn = getattr(obj, mname, None)
+                    if fn is None:
+                        return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'{full_name} not found', 'stdout': '', 'stderr': ''}
+                    with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
+                        res = fn(**call_kw)
+        else:
+            fn = getattr(mod, full_name, None)
+            if fn is None:
+                return {'ok': False, 'exc_type': 'AttributeError', 'exc_msg': f'{full_name} not found', 'stdout': '', 'stderr': ''}
+            with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):
+                res = fn(**call_kw)
+        if inspect.iscoroutine(res):
+            res = asyncio.run(res)
+        elif inspect.isgenerator(res) or (hasattr(res, '__next__') and hasattr(res, '__iter__') and not isinstance(res, io.IOBase)):
+            res = list(itertools.islice(res, 16))
         return {'ok': True, 'val_token': _val_tok(res), 'repr': repr(res), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}
     except BaseException as exc:
         return {'ok': False, 'exc_type': type(exc).__qualname__, 'exc_msg': str(exc), 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}

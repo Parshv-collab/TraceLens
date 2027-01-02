@@ -391,6 +391,28 @@ def _decode_worker_verdict(
     return _mk_tier2_verdict(src_old, src_new, dom, VerdictStatus.UNKNOWN, " ".join(notes), input_origin=fallback_orig, nondeterminism=nondet_dict)
 
 
+def _strip_docstrings_tree(src: str) -> ast.Module | None:
+    if "__doc__" in src or "getdoc" in src:
+        return None
+    try:
+        mod = ast.parse(src)
+    except SyntaxError:
+        return None
+    for node in ast.walk(mod):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                node.body = node.body[1:]
+    return mod
+
+
+def _is_docstring_only_diff(src_old: str, src_new: str) -> bool:
+    if src_old.strip() == src_new.strip():
+        return False
+    o_mod, n_mod = _strip_docstrings_tree(src_old), _strip_docstrings_tree(src_new)
+    return o_mod is not None and n_mod is not None and ast.dump(o_mod) == ast.dump(n_mod)
+
+
 def compare_callables_sandboxed(
     src_old: str, src_new: str, *, func_name: str, assumptions: DomainAssumption | None = None,
     sandbox: OsSandbox | None = None, contract_inputs: list[dict[str, Any]] | None = None,
@@ -402,6 +424,12 @@ def compare_callables_sandboxed(
 ) -> SemanticVerdict:
     """Compare arbitrary Python callables strictly inside a verified OsSandbox (fail-closed)."""
     dom = assumptions or DomainAssumption()
+    if _is_docstring_only_diff(src_old, src_new):
+        return _mk_tier2_verdict(
+            src_old, src_new, dom, VerdictStatus.EQUIVALENT,
+            "AST equivalent after stripping docstrings/comments (no runtime __doc__ reference detected).",
+            input_origin=InputOrigin.TYPE_ANNOTATION,
+        )
     eff_target = func_name.split(".")[-1]
     eff_prof = merge_effect_profiles(analyze_callable_effects(src_old, eff_target), analyze_callable_effects(src_new, eff_target))
     if eff_prof.has_blocking_sinks:

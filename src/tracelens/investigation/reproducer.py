@@ -73,9 +73,12 @@ def _py_literal(value: Any) -> str:
     return repr(value)
 
 
-def _read_target_source(file_path: str, module_name: str) -> str | None:
+def _read_target_source(file_path: str, module_name: str, repo_root: str | None = None) -> str | None:
     module_rel = module_name.replace(".", os.sep) + ".py"
-    candidates = [file_path]
+    candidates = [os.path.join(repo_root, file_path)] if repo_root else []
+    if repo_root:
+        candidates.extend([os.path.join(repo_root, "src", module_rel), os.path.join(repo_root, module_rel)])
+    candidates.append(file_path)
     for entry in sys.path:
         if entry:
             candidates.append(os.path.join(entry, module_rel))
@@ -103,10 +106,10 @@ def _decorator_names(decorators: list[ast.expr]) -> set[str]:
 
 
 def _locate_target_ast(
-    file_path: str, module_name: str, func_name: str,
+    file_path: str, module_name: str, func_name: str, source_text: str | None = None, repo_root: str | None = None,
 ) -> tuple[ast.FunctionDef | ast.AsyncFunctionDef | None, str, str | None]:
     """Return (function node, callable kind, class name) for the target when source is available."""
-    source = _read_target_source(file_path, module_name)
+    source = source_text if source_text is not None else _read_target_source(file_path, module_name, repo_root=repo_root)
     if source is None:
         return None, "function", None
     try:
@@ -211,12 +214,15 @@ def _build_repro_script(
     func_name: str,
     witness: dict[str, Any],
     replay: dict[str, Any],
+    *,
+    source_text: str | None = None,
+    repo_root: str | None = None,
 ) -> str:
     """Build a standalone Python minimal reproducer script for a verified witness."""
     module_name = file_path.removesuffix(".py").replace("/", ".").lstrip(".")
     if module_name.startswith("src."):
         module_name = module_name[4:]
-    fn_node, kind, class_name = _locate_target_ast(file_path, module_name, func_name)
+    fn_node, kind, class_name = _locate_target_ast(file_path, module_name, func_name, source_text=source_text, repo_root=repo_root)
     old_exc, new_exc = replay.get("old_exception"), replay.get("new_exception")
     expected = replay.get("old_value_repr") or repr(old_exc)
     actual = replay.get("new_value_repr") or repr(new_exc)
@@ -351,11 +357,14 @@ def _build_single_reproducer(
     if str(vdict.get("status", "")).upper() != "DIFFERENT":
         return None
     witness = vdict.get("verified_witness")
-    if not isinstance(witness, dict) or not witness:
+    if not isinstance(witness, dict):
         return None
     file_path = str(vdict.get("file") or meta.get("file") or "module.py")
     func_name = str(vdict.get("function") or meta.get("symbol") or "target_fn")
     replay = vdict.get("replay_outcome") or {}
+    if not witness and not replay.get("diverged"):
+        return None
+    old_s, new_s = (source_pairs or {}).get(file_path, (None, None))
     callers = _extract_impacted_callers(impact_analysis, func_name)
     prop_callers = _extract_propagated_callers(propagation_reports, file_path, func_name)
     for pc in prop_callers:
@@ -366,10 +375,9 @@ def _build_single_reproducer(
         "old_outcome": replay.get("old_value_repr") or replay.get("old_exception"),
         "new_outcome": replay.get("new_value_repr") or replay.get("new_exception"),
         "impacted_callers": callers, "propagated_callers": prop_callers, "dependency_changes": dep_changes,
-        "origin_commit": origin, "repro_script": _build_repro_script(file_path, func_name, witness, replay),
+        "origin_commit": origin, "repro_script": _build_repro_script(file_path, func_name, witness, replay, source_text=new_s or old_s, repo_root=repo_root),
         "patch_suggestion": _build_patch_suggestion(file_path, str(vdict.get("expr_old") or ""), str(vdict.get("expr_new") or "")),
     }
-    old_s, new_s = (source_pairs or {}).get(file_path, (None, None))
     ver = verify_reproducer(
         item, old_source=old_s, new_source=new_s, repo_root=repo_root,
         base_rev=base_rev, head_rev=head_rev, allow_execution=allow_execution,

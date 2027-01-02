@@ -234,7 +234,7 @@ def _process_working_tree_verdicts(ctx: InvestigationContext) -> None:
                 continue
             dom = lookup_mined_domain(ctx.mined_domains, rel_p, edit.symbol_new)
             verdict = compare_functions(o_calls[edit.symbol_old][2], n_calls[edit.symbol_new][2], assumptions=dom)
-            if verdict.status == VerdictStatus.UNSUPPORTED and edit.symbol_old == edit.symbol_new and "." not in edit.symbol_new:
+            if verdict.status == VerdictStatus.UNSUPPORTED and edit.symbol_old == edit.symbol_new:
                 if allow_sandbox:
                     verdict = compare_callables_sandboxed(o_txt, n_txt, func_name=edit.symbol_new, assumptions=dom, sandbox=sb)
                 else:

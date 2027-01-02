@@ -108,6 +108,21 @@ def _score_tl_extended(inv_d: dict[str, Any]) -> tuple[str, ...]:
     return tuple(f for f in EXTENDED_INTELLIGENCE_FIELDS if f in present)
 
 
+def _infer_class_method_name(src: str, method_name: str) -> str | None:
+    import ast
+    try:
+        mod = ast.parse(src)
+    except SyntaxError:
+        return None
+    matches = []
+    for node in mod.body:
+        if isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == method_name:
+                    matches.append(f"{node.name}.{method_name}")
+    return matches[0] if len(matches) == 1 else None
+
+
 def run_tracelens_case(
     case: Stage6BCase,
     *,
@@ -133,10 +148,13 @@ def run_tracelens_case(
         inv_d = inv.to_dict()
         verdicts = list(inv_d.get("semantic_verdicts") or ())
         t2_verdict = None
-        if not av["is_method"]:
-            old_src = get_file_at_revision(str(repo_dir), av["base_rev"], av["target_file"])
-            new_src = get_file_at_revision(str(repo_dir), av["head_rev"], av["target_file"])
-            if old_src and new_src:
+        old_src = get_file_at_revision(str(repo_dir), av["base_rev"], av["target_file"])
+        new_src = get_file_at_revision(str(repo_dir), av["head_rev"], av["target_file"])
+        if old_src and new_src:
+            t2_func = av["target_func"]
+            if av["is_method"] and "." not in t2_func:
+                t2_func = _infer_class_method_name(new_src, t2_func) or t2_func
+            if not av["is_method"] or "." in t2_func:
                 with tempfile.TemporaryDirectory(prefix=f"tl_pkg_{av['case_id']}_") as ptd:
                     owt, nwt = Path(ptd, "old_wt"), Path(ptd, "new_wt")
                     _extract_worktree(repo_dir, av["base_rev"], owt)
@@ -145,7 +163,7 @@ def run_tracelens_case(
                         p_old = owt / "src" if (owt / "src").is_dir() else owt
                         p_new = nwt / "src" if (nwt / "src").is_dir() else nwt
                         t2_verdict = compare_callables_sandboxed(
-                            old_src, new_src, func_name=av["target_func"], sandbox=sb,
+                            old_src, new_src, func_name=t2_func, sandbox=sb,
                             package_old_dir=p_old, package_new_dir=p_new, module_name=av["module_name"],
                         ).to_dict()
                     finally:
@@ -154,7 +172,7 @@ def run_tracelens_case(
 
         chosen = (
             t2_verdict
-            if (t2_verdict and t2_verdict.get("status") in ("DIFFERENT", "UNSUPPORTED", "UNKNOWN"))
+            if (t2_verdict and t2_verdict.get("status") in ("DIFFERENT", "EQUIVALENT", "UNSUPPORTED", "UNKNOWN"))
             else (verdicts[0] if verdicts else t2_verdict)
         )
         if verdicts and any(v.get("status") == "DIFFERENT" for v in verdicts):

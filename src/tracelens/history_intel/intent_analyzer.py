@@ -13,12 +13,12 @@ from tracelens.history_intel.bug_discovery import (
     HistoricalCandidate,
     HistoricalDiscoveryResult,
     HistoricalSnapshotPair,
-    _run_git,
     reconstruct_commit_snapshots,
 )
 from tracelens.intent.evaluator import _matches_req
 from tracelens.security import validate_git_ref
-from tracelens.source.git_scope import get_file_at_revision, is_test_file
+from tracelens.source.git_scope import is_test_file
+from tracelens.source.git_snapshot import _batch_read_git_blobs, _entries_to_tree, _list_git_py_blobs
 from tracelens.source.graph import ProjectGraph, build_project_graph, compute_change_impact
 
 _VAGUE_MSG_RE = re.compile(
@@ -226,16 +226,14 @@ def _summarize_ast_changes(snaps: tuple[HistoricalSnapshotPair, ...]) -> tuple[s
 
 def _load_historical_graph(repo_root: str, rev_sha: str) -> tuple[ProjectGraph | None, str]:
     validate_git_ref(rev_sha)
-    ls_res = _run_git(repo_root, ["ls-tree", "-r", "--name-only", rev_sha])
-    if ls_res.returncode != 0:
+    try:
+        entries = _list_git_py_blobs(repo_root, rev_sha)
+    except RuntimeError:
         return None, "unavailable"
-    files: dict[str, str] = {}
-    for rel in ls_res.stdout.splitlines():
-        rel_s = rel.strip()
-        if rel_s.endswith(".py"):
-            content = get_file_at_revision(repo_root, rev_sha, rel_s)
-            if content is not None:
-                files[rel_s] = content
+    if not entries:
+        return None, "unavailable"
+    blobs = _batch_read_git_blobs(repo_root, {sha for _, sha in entries})
+    files = _entries_to_tree(entries, blobs)
     if not files:
         return None, "unavailable"
     return build_project_graph(repo_root, files=files), f"historical_snapshot:{rev_sha}"
@@ -246,6 +244,8 @@ def _analyze_historical_callers(
     candidate: HistoricalCandidate,
     *,
     allow_current_context_fallback: bool = True,
+    precomputed_graph: ProjectGraph | None = None,
+    precomputed_rev: str | None = None,
 ) -> tuple[tuple[HistoricalCallerImpact, ...], str, list[str]]:
     limitations: list[str] = []
     if candidate.status == "unsupported" or not candidate.changed_functions:
@@ -253,7 +253,9 @@ def _analyze_historical_callers(
     graph: ProjectGraph | None = None
     graph_src = "unavailable"
     target_rev = candidate.commit_sha if candidate.status != "unsupported" else candidate.selected_parent_sha
-    if target_rev:
+    if precomputed_graph is not None and precomputed_rev and target_rev == precomputed_rev:
+        graph, graph_src = precomputed_graph, f"historical_snapshot:{target_rev}"
+    elif target_rev:
         graph, graph_src = _load_historical_graph(repo_root, target_rev)
     if graph is None and allow_current_context_fallback:
         graph = build_project_graph(repo_root)
@@ -306,6 +308,8 @@ def analyze_historical_intent(
     *,
     intent_contract: ChangeIntentContract | None = None,
     snapshots: tuple[HistoricalSnapshotPair, ...] | None = None,
+    precomputed_graph: ProjectGraph | None = None,
+    precomputed_rev: str | None = None,
 ) -> HistoricalIntentRecord:
     """Analyze historical intent and affected behaviour read-only (no target code execution)."""
     snaps = snapshots if snapshots is not None else reconstruct_commit_snapshots(discovery.repo_root, candidate)
@@ -366,7 +370,12 @@ def analyze_historical_intent(
             "Subsequent commit modified the same function.", "May clarify, amend, or supersede original fix.",
         ))
 
-    callers, scope, caller_lims = _analyze_historical_callers(discovery.repo_root, candidate)
+    callers, scope, caller_lims = _analyze_historical_callers(
+        discovery.repo_root,
+        candidate,
+        precomputed_graph=precomputed_graph,
+        precomputed_rev=precomputed_rev,
+    )
     limitations.extend(caller_lims)
 
     doc_items = [e for e in evidence if e.intent_kind == HistoricalIntentKind.DOCUMENTED_INTENT]

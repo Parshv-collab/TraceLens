@@ -380,6 +380,20 @@ def validate_historical_fix(
             intent_record=intent_record, discovery=discovery,
         )
 
+    if func_name == "<module>":
+        td_res = _try_changed_tests_result(
+            discovery, candidate, file_path, func_name,
+            intent_record=intent_record, sandbox=sb,
+            repeat_runs=repeat_runs, timeout_s=max(timeout_s, 15.0),
+            redaction=redaction_policy or RedactionPolicy(),
+        )
+        if td_res is not None:
+            return td_res
+        return _unsupported_result(
+            candidate, file_path, func_name,
+            "No changed non-test Python function to validate and changed tests did not demonstrate a regression.",
+            intent_record=intent_record, discovery=discovery,
+        )
     eff_prof = merge_effect_profiles(analyze_callable_effects(snap.old_source, func_name), analyze_callable_effects(snap.new_source, func_name))
     if eff_prof.has_blocking_sinks:
         sink_note = f"Blocking side-effect sinks detected ({eff_prof.format_chains(set(BLOCKING_EFFECT_KINDS))}); direct callable fuzzing skipped."

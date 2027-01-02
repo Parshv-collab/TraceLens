@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -14,6 +15,36 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from tracelens.contracts import PLATFORM_VERSION, SCHEMA_VERSION, ProvenanceManifest
+
+_CAMEL_SPLIT_RE = re.compile(r"([a-z0-9])([A-Z])")
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+
+
+@functools.lru_cache(maxsize=64)
+def _compiled_word_parts(words: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
+    parts: list[tuple[str, ...]] = []
+    for word in words:
+        wp = tuple(tok for tok in _NON_ALNUM_RE.split(word.lower()) if tok)
+        if wp:
+            parts.append(wp)
+    return tuple(parts)
+
+
+@functools.lru_cache(maxsize=8192)
+def _is_sensitive_name_cached(name: str, secret_words: tuple[str, ...]) -> bool:
+    camel_split = _CAMEL_SPLIT_RE.sub(r"\1_\2", name).lower()
+    tokens = [tok for tok in _NON_ALNUM_RE.split(camel_split) if tok]
+    token_set = set(tokens)
+    for wp in _compiled_word_parts(secret_words):
+        if wp == ("auth",):
+            if "auth" in token_set or "oauth" in token_set:
+                return True
+            continue
+        width = len(wp)
+        if any(tuple(tokens[i : i + width]) == wp for i in range(len(tokens) - width + 1)):
+            return True
+    return False
+
 
 DEFAULT_SECRET_NAME_WORDS: tuple[str, ...] = (
     "password",
@@ -179,21 +210,7 @@ class RedactionPolicy:
     redacted_marker: str = "[REDACTED]"
 
     def is_sensitive_name(self, name: str) -> bool:
-        camel_split = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).lower()
-        tokens = [tok for tok in re.split(r"[^a-z0-9]+", camel_split) if tok]
-        token_set = set(tokens)
-        for word in self.secret_name_words:
-            if word == "auth":
-                if "auth" in token_set or "oauth" in token_set:
-                    return True
-                continue
-            word_parts = tuple(tok for tok in re.split(r"[^a-z0-9]+", word.lower()) if tok)
-            if not word_parts:
-                continue
-            width = len(word_parts)
-            if any(tuple(tokens[i:i + width]) == word_parts for i in range(len(tokens) - width + 1)):
-                return True
-        return False
+        return _is_sensitive_name_cached(name, self.secret_name_words)
 
     def redact_text(self, text: str) -> str:
         """Scrub known secret patterns from arbitrary text."""
