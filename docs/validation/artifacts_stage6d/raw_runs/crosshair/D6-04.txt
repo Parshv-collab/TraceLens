@@ -1,0 +1,5 @@
+No differences found. (attempted 14 iterations)
+Consider increasing the --max_uninteresting_iterations option.
+
+/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/diff_behavior.py:80: UserWarning: As a string, `colalign` is interpreted as []. Did you mean `colglobalalign = ""` or `colalign = ("",)`?
+  ret = fn(*args.args, **args.kwargs)

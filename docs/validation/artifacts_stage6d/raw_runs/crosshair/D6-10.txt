@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "/tmp/stage6_cmp_venv/bin/crosshair", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/main.py", line 989, in main
+    sys.exit(unwalled_main(parsed_args))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/main.py", line 941, in unwalled_main
+    return diffbehavior(args, defaults.overlay(options), sys.stdout, sys.stderr)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/main.py", line 719, in diffbehavior
+    diffs = diff_behavior(fn1, fn2, options, exception_equivalence)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/diff_behavior.py", line 147, in diff_behavior
+    all_diffs.extend(
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/diff_behavior.py", line 207, in diff_behavior_with_signature
+    (verification_status, output) = run_iteration(
+                                    ^^^^^^^^^^^^^^
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/diff_behavior.py", line 264, in run_iteration
+    original_args = gen_args(sig)
+                    ^^^^^^^^^^^^^
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/core.py", line 784, in gen_args
+    value = proxy_maker(param.annotation, smt_name, allow_subtypes)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "proxy_arg___fp.py", line 727, in proxy_arg___fp
+  File "/tmp/stage6_cmp_venv/lib/python3.11/site-packages/crosshair/libimpl/builtinslib.py", line 5287, in <lambda>
+    register_type(typing.BinaryIO, lambda p: io.BytesIO(p(bytes)))
+                                             ^^^^^^^^^^^^^^^^^^^^
+TypeError: a bytes-like object is required, not 'SymbolicBytes'

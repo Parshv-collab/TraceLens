@@ -1,0 +1,72 @@
+parent_rc=1
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: /tmp/am_s6b_D6-11_yfrvdfd6/wt_old
+configfile: pyproject.toml
+plugins: appmap-4.0.0
+collected 3 items
+
+test/test_api.py .FF                                                     [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_tabulate_signature ____________________________
+
+    def test_tabulate_signature():
+        "API: tabulate() type signature is unchanged"
+>       assert type(tabulate) is type(lambda: None)
+E       AssertionError: assert <class 'FunctionWrapper'> is <class 'function'>
+E        +  where <class 'FunctionWrapper'> = type(tabulate)
+E        +  and   <class 'function'> = type(<function test_tabulate_signature.<locals>.<lambda> at 0x7288ea5cb2e0>)
+
+test/test_api.py:37: AssertionError
+____________________ test_simple_separated_format_signature ____________________
+
+    def test_simple_separated_format_signature():
+        "API: simple_separated_format() type signature is unchanged"
+>       assert type(simple_separated_format) is type(lambda: None)
+E       AssertionError: assert <class 'FunctionWrapper'> is <class 'function'>
+E        +  where <class 'FunctionWrapper'> = type(simple_separated_format)
+E        +  and   <class 'function'> = type(<function test_simple_separated_format_signature.<locals>.<lambda> at 0x7288ea305300>)
+
+test/test_api.py:65: AssertionError
+=========================== short test summary info ============================
+FAILED test/test_api.py::test_tabulate_signature - AssertionError: assert <cl...
+FAILED test/test_api.py::test_simple_separated_format_signature - AssertionEr...
+========================= 2 failed, 1 passed in 0.07s ==========================
+---
+head_rc=1
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: /tmp/am_s6b_D6-11_yfrvdfd6/wt_new
+configfile: pyproject.toml
+plugins: appmap-4.0.0
+collected 3 items
+
+test/test_api.py .FF                                                     [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_tabulate_signature ____________________________
+
+    def test_tabulate_signature():
+        "API: tabulate() type signature is unchanged"
+>       assert type(tabulate) is type(lambda: None)
+E       AssertionError: assert <class 'FunctionWrapper'> is <class 'function'>
+E        +  where <class 'FunctionWrapper'> = type(tabulate)
+E        +  and   <class 'function'> = type(<function test_tabulate_signature.<locals>.<lambda> at 0x7d06630cf2e0>)
+
+test/test_api.py:37: AssertionError
+____________________ test_simple_separated_format_signature ____________________
+
+    def test_simple_separated_format_signature():
+        "API: simple_separated_format() type signature is unchanged"
+>       assert type(simple_separated_format) is type(lambda: None)
+E       AssertionError: assert <class 'FunctionWrapper'> is <class 'function'>
+E        +  where <class 'FunctionWrapper'> = type(simple_separated_format)
+E        +  and   <class 'function'> = type(<function test_simple_separated_format_signature.<locals>.<lambda> at 0x7d0662e09300>)
+
+test/test_api.py:65: AssertionError
+=========================== short test summary info ============================
+FAILED test/test_api.py::test_tabulate_signature - AssertionError: assert <cl...
+FAILED test/test_api.py::test_simple_separated_format_signature - AssertionEr...
+========================= 2 failed, 1 passed in 0.07s ==========================
+appmap_files=3

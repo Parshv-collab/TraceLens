@@ -1,0 +1,30 @@
+parent_rc=0
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: /tmp/am_s6b_D6-04_xqa2ktqf/wt_old
+configfile: pyproject.toml
+plugins: appmap-4.0.0
+collected 232 items
+
+test/test_output.py .........s...........................s......s......s [ 22%]
+......s......s......s......s.......s.....s..s..s..s..s..s..s............ [ 53%]
+.....................................................................s.. [ 84%]
+..................ssss..............                                     [100%]
+
+======================= 211 passed, 21 skipped in 13.10s =======================
+---
+head_rc=0
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: /tmp/am_s6b_D6-04_xqa2ktqf/wt_new
+configfile: pyproject.toml
+plugins: appmap-4.0.0
+collected 242 items
+
+test/test_output.py .........s...........................s......s......s [ 21%]
+......s......s......s......s.......s.....s..s..s..s..s..s..s............ [ 51%]
+........................................................................ [ 80%]
+.......s....................ssss..............                           [100%]
+
+======================= 221 passed, 21 skipped in 13.54s =======================
+appmap_files=240

@@ -1,0 +1,1839 @@
+{
+  "generated_at": "2027-01-02T05:46:02.389619+00:00",
+  "protocol_sha256": "7fedb0aed388e72ab4d5c61580a6f590299c5ed285cf8d2051d77b5b1ec8aa74",
+  "total_cases": 14,
+  "ground_truth_all_verified": true,
+  "metrics_overall": {
+    "TraceLens": {
+      "tool_name": "TraceLens",
+      "tool_version": "0.1.0",
+      "total_cases": 14,
+      "applicable_cases": 10,
+      "tp": 4,
+      "fp": 0,
+      "fn": 1,
+      "tn": 5,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.8889,
+      "actionable_yield": 4,
+      "reproducer_validity_rate": 1.0,
+      "mean_core_evidence_completeness": 0.4667,
+      "unsupported_rate": 0.2857,
+      "unknown_rate": 0.2857,
+      "false_equivalence_rate": 0.0,
+      "timeout_rate": 0.0,
+      "total_runtime_s": 380.0346,
+      "mean_runtime_s": 27.1453,
+      "mean_peak_memory_kb": 29899.9
+    },
+    "CrossHair": {
+      "tool_name": "CrossHair",
+      "tool_version": "0.0.104",
+      "total_cases": 14,
+      "applicable_cases": 6,
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "tn": 2,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "actionable_yield": 0,
+      "reproducer_validity_rate": null,
+      "mean_core_evidence_completeness": 0.1667,
+      "unsupported_rate": 0.4286,
+      "unknown_rate": 0.0,
+      "false_equivalence_rate": 1.0,
+      "timeout_rate": 0.0,
+      "total_runtime_s": 17.8966,
+      "mean_runtime_s": 1.2783,
+      "mean_peak_memory_kb": 0.0
+    },
+    "AppMap": {
+      "tool_name": "AppMap",
+      "tool_version": "4.0.0",
+      "total_cases": 14,
+      "applicable_cases": 12,
+      "tp": 0,
+      "fp": 0,
+      "fn": 6,
+      "tn": 6,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "actionable_yield": 0,
+      "reproducer_validity_rate": null,
+      "mean_core_evidence_completeness": 0.1667,
+      "unsupported_rate": 0.0,
+      "unknown_rate": 0.2857,
+      "false_equivalence_rate": 1.0,
+      "timeout_rate": 0.1429,
+      "total_runtime_s": 240.7367,
+      "mean_runtime_s": 17.1955,
+      "mean_peak_memory_kb": 0.0
+    },
+    "Pynguin": {
+      "tool_name": "Pynguin",
+      "tool_version": "0.48.0",
+      "total_cases": 14,
+      "applicable_cases": 5,
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "tn": 3,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "actionable_yield": 0,
+      "reproducer_validity_rate": null,
+      "mean_core_evidence_completeness": 0.5,
+      "unsupported_rate": 0.0,
+      "unknown_rate": 0.3571,
+      "false_equivalence_rate": 0.0,
+      "timeout_rate": 0.5714,
+      "total_runtime_s": 223.6645,
+      "mean_runtime_s": 15.976,
+      "mean_peak_memory_kb": 0.0
+    }
+  },
+  "tn_breakdown": {
+    "TraceLens": {
+      "tn_strict_equivalent": 2,
+      "tn_unknown_abstention": 3
+    },
+    "CrossHair": {
+      "tn_strict_equivalent": 2,
+      "tn_unknown_abstention": 0
+    },
+    "AppMap": {
+      "tn_strict_equivalent": 2,
+      "tn_unknown_abstention": 4
+    },
+    "Pynguin": {
+      "tn_strict_equivalent": 0,
+      "tn_unknown_abstention": 3
+    }
+  },
+  "matched_comparisons": {
+    "TraceLens_vs_CrossHair": {
+      "shared_applicable_cases": 2,
+      "shared_case_ids": [
+        "D6-03",
+        "D6-09"
+      ],
+      "tracelens": {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "total_cases": 2,
+        "applicable_cases": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "tn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "actionable_yield": 0,
+        "reproducer_validity_rate": null,
+        "mean_core_evidence_completeness": 0.25,
+        "unsupported_rate": 0.0,
+        "unknown_rate": 0.5,
+        "false_equivalence_rate": 0.0,
+        "timeout_rate": 0.0,
+        "total_runtime_s": 19.148,
+        "mean_runtime_s": 9.574,
+        "mean_peak_memory_kb": 7481.8
+      },
+      "competitor": {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "total_cases": 2,
+        "applicable_cases": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "tn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "actionable_yield": 0,
+        "reproducer_validity_rate": null,
+        "mean_core_evidence_completeness": 0.1667,
+        "unsupported_rate": 0.0,
+        "unknown_rate": 0.0,
+        "false_equivalence_rate": 1.0,
+        "timeout_rate": 0.0,
+        "total_runtime_s": 3.6636,
+        "mean_runtime_s": 1.8318,
+        "mean_peak_memory_kb": 0.0
+      }
+    },
+    "TraceLens_vs_AppMap": {
+      "shared_applicable_cases": 8,
+      "shared_case_ids": [
+        "D6-03",
+        "D6-06",
+        "D6-08",
+        "D6-09",
+        "D6-10",
+        "D6-12",
+        "D6-13",
+        "D6-14"
+      ],
+      "tracelens": {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "total_cases": 8,
+        "applicable_cases": 8,
+        "tp": 2,
+        "fp": 0,
+        "fn": 1,
+        "tn": 5,
+        "precision": 1.0,
+        "recall": 0.6667,
+        "f1": 0.8,
+        "actionable_yield": 2,
+        "reproducer_validity_rate": 1.0,
+        "mean_core_evidence_completeness": 0.375,
+        "unsupported_rate": 0.0,
+        "unknown_rate": 0.5,
+        "false_equivalence_rate": 0.0,
+        "timeout_rate": 0.0,
+        "total_runtime_s": 100.8127,
+        "mean_runtime_s": 12.6016,
+        "mean_peak_memory_kb": 20922.6
+      },
+      "competitor": {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "total_cases": 8,
+        "applicable_cases": 8,
+        "tp": 0,
+        "fp": 0,
+        "fn": 3,
+        "tn": 5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "actionable_yield": 0,
+        "reproducer_validity_rate": null,
+        "mean_core_evidence_completeness": 0.1667,
+        "unsupported_rate": 0.0,
+        "unknown_rate": 0.375,
+        "false_equivalence_rate": 1.0,
+        "timeout_rate": 0.0,
+        "total_runtime_s": 147.6215,
+        "mean_runtime_s": 18.4527,
+        "mean_peak_memory_kb": 0.0
+      }
+    },
+    "TraceLens_vs_Pynguin": {
+      "shared_applicable_cases": 5,
+      "shared_case_ids": [
+        "D6-06",
+        "D6-07",
+        "D6-09",
+        "D6-12",
+        "D6-13"
+      ],
+      "tracelens": {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "total_cases": 5,
+        "applicable_cases": 5,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "actionable_yield": 2,
+        "reproducer_validity_rate": 1.0,
+        "mean_core_evidence_completeness": 0.5,
+        "unsupported_rate": 0.0,
+        "unknown_rate": 0.2,
+        "false_equivalence_rate": 0.0,
+        "timeout_rate": 0.0,
+        "total_runtime_s": 49.0925,
+        "mean_runtime_s": 9.8185,
+        "mean_peak_memory_kb": 30250.2
+      },
+      "competitor": {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "total_cases": 5,
+        "applicable_cases": 5,
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "tn": 3,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "actionable_yield": 0,
+        "reproducer_validity_rate": null,
+        "mean_core_evidence_completeness": 0.5,
+        "unsupported_rate": 0.0,
+        "unknown_rate": 1.0,
+        "false_equivalence_rate": 0.0,
+        "timeout_rate": 0.0,
+        "total_runtime_s": 60.8265,
+        "mean_runtime_s": 12.1653,
+        "mean_peak_memory_kb": 0.0
+      }
+    }
+  },
+  "records": {
+    "TraceLens": [
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-01",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 100.1743,
+        "peak_memory_kb": 43514.2,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-01.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+          "v_status": "UNSUPPORTED"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-02",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 53.504,
+        "peak_memory_kb": 42594.2,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-02.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+          "v_status": "UNSUPPORTED"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-03",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": {
+          "__s": null,
+          "parse_float": {
+            "__tracelens_proxy__": "str_html"
+          }
+        },
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 17.1832,
+        "peak_memory_kb": 8254.8,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-03.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "UNVERIFIED_HISTORICAL_FIX",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-04",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 43.8758,
+        "peak_memory_kb": 46278.2,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-04.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+          "v_status": "UNSUPPORTED"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-05",
+        "split": "held_out",
+        "status": "regression",
+        "applicable": true,
+        "predicted_positive": true,
+        "witness": {
+          "test_files": [
+            "tests/test_format.py"
+          ],
+          "test_names": [
+            "test_strip_comments_single",
+            "test_strip_comments_multi",
+            "test_basic"
+          ]
+        },
+        "reproducer_valid": true,
+        "core_evidence_fields": [
+          "concrete_input",
+          "before_observation",
+          "after_observation",
+          "explanation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.8333,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 13.4239,
+        "peak_memory_kb": 39065.4,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-05.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "VALIDATED_HISTORICAL_FIX",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-06",
+        "split": "held_out",
+        "status": "regression",
+        "applicable": true,
+        "predicted_positive": true,
+        "witness": {
+          "test_files": [
+            "tests/test_split.py"
+          ],
+          "test_names": [
+            "test_split_begin_transaction",
+            "test_split_begin_transaction_formatted"
+          ]
+        },
+        "reproducer_valid": true,
+        "core_evidence_fields": [
+          "concrete_input",
+          "before_observation",
+          "after_observation",
+          "explanation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.8333,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 13.6779,
+        "peak_memory_kb": 38357.1,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-06.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "VALIDATED_HISTORICAL_FIX",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-07",
+        "split": "held_out",
+        "status": "regression",
+        "applicable": true,
+        "predicted_positive": true,
+        "witness": {
+          "test_files": [
+            "tests/test_format.py"
+          ],
+          "test_names": [
+            "test_basic",
+            "test_php_escapes_dollar_signs",
+            "test_php_dollar_escape_multiline",
+            "test_php_variable_name_keeps_dollar",
+            "test_python_dollar_signs_unchanged"
+          ]
+        },
+        "reproducer_valid": true,
+        "core_evidence_fields": [
+          "concrete_input",
+          "before_observation",
+          "after_observation",
+          "explanation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.8333,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 11.7396,
+        "peak_memory_kb": 37641.2,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-07.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "VALIDATED_HISTORICAL_FIX",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-08",
+        "split": "held_out",
+        "status": "regression",
+        "applicable": true,
+        "predicted_positive": true,
+        "witness": {
+          "test_files": [
+            "tests/test_parse.py"
+          ],
+          "test_names": [
+            "test_get_real_name_multi_part_dotted"
+          ]
+        },
+        "reproducer_valid": true,
+        "core_evidence_fields": [
+          "concrete_input",
+          "before_observation",
+          "after_observation",
+          "explanation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.8333,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 18.332,
+        "peak_memory_kb": 28897.8,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-08.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "VALIDATED_HISTORICAL_FIX",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-09",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "execution_path",
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.3333,
+        "extended_fields": [
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 1.9648,
+        "peak_memory_kb": 6708.7,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-09.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+          "v_status": "EQUIVALENT"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-10",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 14.0794,
+        "peak_memory_kb": 8807.1,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-10.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "FIX_NOT_CONFIRMED",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-11",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 56.5043,
+        "peak_memory_kb": 42124.1,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-11.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+          "v_status": "UNSUPPORTED"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-12",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "execution_path",
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.3333,
+        "extended_fields": [
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 8.5669,
+        "peak_memory_kb": 30127.9,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-12.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "FIX_NOT_CONFIRMED",
+          "v_status": "EQUIVALENT"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-13",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "relevant_callers",
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 13.1433,
+        "peak_memory_kb": 38415.8,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-13.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "FIX_NOT_CONFIRMED",
+          "v_status": "UNKNOWN"
+        }
+      },
+      {
+        "tool_name": "TraceLens",
+        "tool_version": "0.1.0",
+        "case_id": "D6-14",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [
+          "applicable_contract",
+          "intent_classification"
+        ],
+        "runtime_s": 13.8653,
+        "peak_memory_kb": 7811.6,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/tracelens/D6-14.txt",
+        "error_detail": "",
+        "metadata": {
+          "historical_classification": "HISTORICAL_ANALYSIS_UNSUPPORTED",
+          "v_status": "UNKNOWN"
+        }
+      }
+    ],
+    "CrossHair": [
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-01",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 3.3277,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-01.txt",
+        "error_detail": "",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-02",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 3.3623,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-02.txt",
+        "error_detail": "",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-03",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 3.3406,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-03.txt",
+        "error_detail": "",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-04",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 3.5479,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-04.txt",
+        "error_detail": "",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-05",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.0,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": null,
+        "raw_artifact_path": null,
+        "error_detail": "CrossHair diffbehavior requires top-level functions (method target)",
+        "metadata": {
+          "is_method": true,
+          "supported_construct": false,
+          "unsupported_reason": "CrossHair diffbehavior requires top-level functions (method target)"
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-06",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.0,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": null,
+        "raw_artifact_path": null,
+        "error_detail": "CrossHair diffbehavior requires top-level functions (method target)",
+        "metadata": {
+          "is_method": true,
+          "supported_construct": false,
+          "unsupported_reason": "CrossHair diffbehavior requires top-level functions (method target)"
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-07",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.0,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": null,
+        "raw_artifact_path": null,
+        "error_detail": "CrossHair diffbehavior requires top-level functions (method target)",
+        "metadata": {
+          "is_method": true,
+          "supported_construct": false,
+          "unsupported_reason": "CrossHair diffbehavior requires top-level functions (method target)"
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-08",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.0,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": null,
+        "raw_artifact_path": null,
+        "error_detail": "CrossHair diffbehavior requires top-level functions (method target)",
+        "metadata": {
+          "is_method": true,
+          "supported_construct": false,
+          "unsupported_reason": "CrossHair diffbehavior requires top-level functions (method target)"
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-09",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 0.3229,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-09.txt",
+        "error_detail": "",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-10",
+        "split": "held_out",
+        "status": "error",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.3071,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 1,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-10.txt",
+        "error_detail": "Traceback (most recent call last):\n  File \"/tmp/stage6_cmp_venv/bin/crosshair\", line 6, in <module>\n    sys.exit(main())\n             ^^^^^^\n  File \"/tmp/stage6_cmp_venv/lib/python3.11/site-packages/c",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-11",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 3.3809,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-11.txt",
+        "error_detail": "",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-12",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.0,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": null,
+        "raw_artifact_path": null,
+        "error_detail": "CrossHair diffbehavior requires top-level functions (method target)",
+        "metadata": {
+          "is_method": true,
+          "supported_construct": false,
+          "unsupported_reason": "CrossHair diffbehavior requires top-level functions (method target)"
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-13",
+        "split": "held_out",
+        "status": "unsupported",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.0,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": null,
+        "raw_artifact_path": null,
+        "error_detail": "CrossHair diffbehavior requires top-level functions (method target)",
+        "metadata": {
+          "is_method": true,
+          "supported_construct": false,
+          "unsupported_reason": "CrossHair diffbehavior requires top-level functions (method target)"
+        }
+      },
+      {
+        "tool_name": "CrossHair",
+        "tool_version": "0.0.104",
+        "case_id": "D6-14",
+        "split": "held_out",
+        "status": "error",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 0.3071,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 2,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/crosshair/D6-14.txt",
+        "error_detail": "Cannot determine signature of \"ch_old.tomli._parser.loads\"\nCannot determine signature of \"ch_new.tomli._parser.loads\"",
+        "metadata": {
+          "is_method": false,
+          "supported_construct": true,
+          "unsupported_reason": null
+        }
+      }
+    ],
+    "AppMap": [
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-01",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 6.9752,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-01.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 61,
+          "parent_recordings": 60,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-02",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 7.2737,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-02.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 63,
+          "parent_recordings": 62,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-03",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 0.9074,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-03.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 6,
+          "parent_recordings": 5,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-04",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 27.889,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-04.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 240,
+          "parent_recordings": 230,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-05",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 25.05,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-05.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-06",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 22.3473,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-06.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 43,
+          "parent_recordings": 41,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-07",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 25.0539,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-07.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-08",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 34.9185,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-08.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 84,
+          "parent_recordings": 83,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-09",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 9.5592,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 1,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-09.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 6,
+          "parent_recordings": 6,
+          "parent_returncode": 1,
+          "head_returncode": 1,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-10",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 9.4821,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 1,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-10.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 6,
+          "parent_recordings": 6,
+          "parent_returncode": 1,
+          "head_returncode": 1,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-11",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 0.8733,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 1,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-11.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 3,
+          "parent_recordings": 3,
+          "parent_returncode": 1,
+          "head_returncode": 1,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-12",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 23.49,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-12.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 41,
+          "parent_recordings": 41,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-13",
+        "split": "held_out",
+        "status": "equivalent",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 27.89,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-13.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 49,
+          "parent_recordings": 49,
+          "parent_returncode": 0,
+          "head_returncode": 0,
+          "collection_error": false
+        }
+      },
+      {
+        "tool_name": "AppMap",
+        "tool_version": "4.0.0",
+        "case_id": "D6-14",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "explanation"
+        ],
+        "core_evidence_completeness": 0.1667,
+        "extended_fields": [],
+        "runtime_s": 19.0272,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 1,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/appmap/D6-14.txt",
+        "error_detail": "",
+        "metadata": {
+          "appmap_recordings": 8,
+          "parent_recordings": 8,
+          "parent_returncode": 1,
+          "head_returncode": 1,
+          "collection_error": false
+        }
+      }
+    ],
+    "Pynguin": [
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-01",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0574,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-01.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-02",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0589,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-02.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-03",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0982,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-03.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-04",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0551,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-04.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-05",
+        "split": "held_out",
+        "status": "error",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 2.2509,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 1,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-05.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-06",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "before_observation",
+          "after_observation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.5,
+        "extended_fields": [],
+        "runtime_s": 12.2853,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-06.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-07",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "before_observation",
+          "after_observation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.5,
+        "extended_fields": [],
+        "runtime_s": 11.2689,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-07.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-08",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0741,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-08.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-09",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "before_observation",
+          "after_observation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.5,
+        "extended_fields": [],
+        "runtime_s": 9.7517,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-09.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-10",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0907,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-10.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-11",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0582,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-11.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-12",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "before_observation",
+          "after_observation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.5,
+        "extended_fields": [],
+        "runtime_s": 11.6582,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-12.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-13",
+        "split": "held_out",
+        "status": "unknown",
+        "applicable": true,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [
+          "before_observation",
+          "after_observation",
+          "reproduction_instructions"
+        ],
+        "core_evidence_completeness": 0.5,
+        "extended_fields": [],
+        "runtime_s": 15.8624,
+        "peak_memory_kb": 0.0,
+        "timed_out": false,
+        "exit_code": 0,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-13.txt",
+        "error_detail": "",
+        "metadata": {}
+      },
+      {
+        "tool_name": "Pynguin",
+        "tool_version": "0.48.0",
+        "case_id": "D6-14",
+        "split": "held_out",
+        "status": "timeout",
+        "applicable": false,
+        "predicted_positive": false,
+        "witness": null,
+        "reproducer_valid": null,
+        "core_evidence_fields": [],
+        "core_evidence_completeness": 0.0,
+        "extended_fields": [],
+        "runtime_s": 20.0944,
+        "peak_memory_kb": 0.0,
+        "timed_out": true,
+        "exit_code": null,
+        "raw_artifact_path": "docs/validation/artifacts_stage6d/raw_runs/pynguin/D6-14.txt",
+        "error_detail": "",
+        "metadata": {}
+      }
+    ]
+  }
+}

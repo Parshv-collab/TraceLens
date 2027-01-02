@@ -1,0 +1,26 @@
+parent_rc=0
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: /tmp/am_s6b_D6-02_8zo289ok/wt_old
+configfile: pyproject.toml
+plugins: appmap-4.0.0
+collected 62 items
+
+test/test_regression.py ...................ss.s.........s...s........... [ 77%]
+..........ss..                                                           [100%]
+
+======================== 55 passed, 7 skipped in 3.19s =========================
+---
+head_rc=0
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: /tmp/am_s6b_D6-02_8zo289ok/wt_new
+configfile: pyproject.toml
+plugins: appmap-4.0.0
+collected 63 items
+
+test/test_regression.py ...................ss.s.........s...s........... [ 76%]
+..........ss...                                                          [100%]
+
+======================== 56 passed, 7 skipped in 3.30s =========================
+appmap_files=63
